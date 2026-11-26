@@ -1,3 +1,4 @@
+import { createPinia } from "pinia";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { createAppRouter } from "./router";
@@ -12,7 +13,7 @@ getStore().catch(() => undefined);
 // The stored theme is applied before the first screen is drawn.
 applyTheme(await storedTheme(async () => (await getStore()).getSetting("theme")));
 
-createApp(App).use(createAppRouter()).mount("#app");
+createApp(App).use(createPinia()).use(createAppRouter()).mount("#app");
 
 // The service worker keeps the app for offline use. It is registered after the first screen, in the
 // built app only; a browser that cannot or will not run it leaves the app as it was.

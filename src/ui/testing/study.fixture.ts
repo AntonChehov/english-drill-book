@@ -2,6 +2,7 @@
 // books, the browser objects the DOM of the tests lacks, and the study screen mounted at an address.
 
 import { forceCloseDatabase, IDBFactory } from "fake-indexeddb";
+import { createPinia } from "pinia";
 import { expect, vi } from "vitest";
 import { createApp, h, type Component } from "vue";
 import { createMemoryHistory, createRouter, RouterView, type Router } from "vue-router";
@@ -126,11 +127,11 @@ interface Mounted {
 /** Lets what is waiting on a promise or a timer of the storage run. */
 export const flushPromises = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-/** Draws `root` with the router in a new element of the document. */
+/** Draws `root` with the router and a library of its own in a new element of the document. */
 function draw(root: Component, router: Router): { unmount(): void } {
   const element = document.createElement("div");
   document.body.append(element);
-  const app = createApp(root).use(router);
+  const app = createApp(root).use(createPinia()).use(router);
   app.mount(element);
   apps.push(app);
   return app;
