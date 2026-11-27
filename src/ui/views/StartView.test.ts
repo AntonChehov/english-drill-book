@@ -18,6 +18,7 @@ async function start(packs = false): Promise<string> {
   const pinia = createPinia();
   app.use(pinia);
   setActivePinia(pinia);
+  useLibrary().status = "ready";
   if (packs) {
     const kept = keptDemo([coursePack, drillsPack]);
     if (kept.kind !== "kept") throw new Error("the demo packs are not the kept demo");

@@ -171,15 +171,20 @@ test.describe("DATA-004 Failed writes", () => {
   );
 
   test(
-    "@req DATA-004 with storage refused, the start screen loads and the demo can be tried",
+    "@req DATA-004 with storage refused, the start screen explains the failed read and retries",
     { tag: "@demo" },
     async ({ page }) => {
       await refuseStorage(page);
       await page.goto(addressOf("/"));
 
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("English Drill Book");
+      await expect(startButton(page)).toHaveCount(0);
+      await expect(page.getByRole("alert")).toContainText("Не удалось прочитать книги");
+      await page.evaluate(() => {
+        (window as unknown as { storageAllowed: boolean }).storageAllowed = true;
+      });
+      await page.getByRole("button", { name: "Повторить" }).click();
       await expect(startButton(page)).toBeVisible();
-      await expect(page.getByRole("alert")).toHaveCount(0);
     },
   );
 });

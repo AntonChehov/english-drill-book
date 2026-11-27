@@ -67,6 +67,12 @@ export interface Store {
   getPacks(): Promise<unknown[]>;
   /** Puts the packs, replacing those with the same id, all or none. */
   putPacks(packs: readonly Pack[]): Promise<void>;
+  /** Writes demo packs only while the original demo is unchanged, or no own pack exists. */
+  putDemoPacks(packs: readonly Pack[], expected?: readonly unknown[]): Promise<boolean>;
+  /** Stores a zoom only while its pack exists, preserving other books' zooms. */
+  putPageZoom(pack: string, zoom: number): Promise<void>;
+  /** Stores a focus only while every program pack exists. */
+  putFocusTopic(topic: string, packs: readonly string[]): Promise<void>;
   /** Removes packs and their associated progress atomically. */
   removePacks(ids: readonly string[]): Promise<void>;
   /**
@@ -260,6 +266,67 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         return () => undefined;
       }),
 
+    putDemoPacks: (packs, expected) =>
+      write([STORES.packs], (tx) => {
+        let written = false;
+        const ids = new Set(packs.map(({ id }) => id));
+        tx.after(tx.store(STORES.packs).getAll() as IDBRequest<unknown[]>, (stored) => {
+          const demo = stored.filter(
+            (item) =>
+              typeof item === "object" &&
+              item !== null &&
+              "id" in item &&
+              typeof item.id === "string" &&
+              ids.has(item.id),
+          );
+          const allowed =
+            expected === undefined
+              ? stored.every(
+                  (item) =>
+                    typeof item === "object" &&
+                    item !== null &&
+                    "id" in item &&
+                    typeof item.id === "string" &&
+                    ids.has(item.id),
+                )
+              : JSON.stringify(demo) === JSON.stringify(expected);
+          if (!allowed) return;
+          for (const pack of packs) tx.store(STORES.packs).put(pack);
+          written = true;
+        });
+        return () => written;
+      }),
+
+    putPageZoom: (pack, zoom) =>
+      write([STORES.packs, STORES.settings], (tx) => {
+        tx.after(tx.store(STORES.packs).getKey(pack), (key) => {
+          if (key === undefined) return;
+          const settings = tx.store(STORES.settings);
+          tx.after(
+            settings.get("pageZoom") as IDBRequest<{ value: Record<string, number> } | undefined>,
+            (record) => {
+              settings.put({ name: "pageZoom", value: { ...record?.value, [pack]: zoom } });
+            },
+          );
+        });
+        return () => undefined;
+      }),
+
+    putFocusTopic: (topic, packs) =>
+      write([STORES.packs, STORES.settings], (tx) => {
+        let found = 0;
+        let checked = 0;
+        for (const pack of packs)
+          tx.after(tx.store(STORES.packs).getKey(pack), (key) => {
+            if (key !== undefined) found++;
+            if (++checked === packs.length) {
+              if (found !== packs.length) throw new StorageError("failed");
+              tx.store(STORES.settings).put({ name: "focusTopic", value: topic });
+            }
+          });
+        return () => undefined;
+      }),
+
     removePacks: (ids) =>
       write(
         [STORES.packs, STORES.attempts, STORES.derived, STORES.drafts, STORES.settings],
@@ -304,14 +371,17 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       ),
 
     appendAttempt: (attempt) =>
-      write([STORES.attempts, STORES.derived], (tx) => {
+      write([STORES.packs, STORES.attempts, STORES.derived], (tx) => {
         let state: ExerciseState = emptyExerciseState;
-        // `add`, never `put`: an attempt with an id already in the log is refused.
-        tx.after(tx.store(STORES.attempts).add(attempt), () =>
-          currentState(tx, [attempt.pack, attempt.exercise], attempt, (next) => {
-            state = next;
-          }),
-        );
+        tx.after(tx.store(STORES.packs).getKey(attempt.pack), (key) => {
+          if (key === undefined) throw new StorageError("failed");
+          // `add`, never `put`: an attempt with an id already in the log is refused.
+          tx.after(tx.store(STORES.attempts).add(attempt), () =>
+            currentState(tx, [attempt.pack, attempt.exercise], attempt, (next) => {
+              state = next;
+            }),
+          );
+        });
         return () => state;
       }),
 

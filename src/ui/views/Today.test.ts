@@ -141,7 +141,7 @@ describe("a failure to add the demo", () => {
 
   it("@req DATA-004 books read but not kept are not shown as added, and trying again only stores them", async () => {
     const store = await getStore();
-    vi.spyOn(store, "putPacks").mockRejectedValueOnce(new StorageError("quota"));
+    vi.spyOn(store, "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
     await openToday();
 
     await click(buttonNamed("Попробовать демо"));
@@ -156,14 +156,16 @@ describe("a failure to add the demo", () => {
     expect(await store.getPacks()).toHaveLength(2);
   });
 
-  it("@req PROD-011 a store that cannot be read leaves the demo to be added", async () => {
+  it("@req PROD-011 a store that cannot be read says so and retries", async () => {
     const store = await getStore();
     vi.spyOn(store, "getPacks").mockRejectedValueOnce(new Error("disk"));
 
     await openToday();
 
-    expect(buttonsNamed("Попробовать демо")).toHaveLength(1);
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+    expect(alertText()).toContain("Не удалось прочитать книги");
+    await click(buttonNamed("Повторить"));
+    await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
   });
 });
 
@@ -361,4 +363,82 @@ it("@req PROD-011 @req PROD-002 own and unreadable packs are shown without a dem
   expect(document.body.textContent).toContain("Книгу не удалось прочитать");
   expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
   expect(heading("Цель")).toBeUndefined();
+});
+
+it("@req PACK-007 Escape cancels even after focus leaves the confirmation", async () => {
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  await seededStore([...demoPacks, own]);
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Убрать демо")).toHaveLength(1));
+  await click(buttonNamed("Убрать демо"));
+  const link = [...document.querySelectorAll("a")].find((a) =>
+    a.getAttribute("href")?.includes("own-book"),
+  )!;
+  link.focus();
+  link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await flushPromises();
+  expect(document.activeElement).toBe(buttonNamed("Убрать демо"));
+  expect(buttonsNamed("Отмена")).toHaveLength(0);
+});
+
+it("@req PACK-007 an outdated demo remains removable beside an own book", async () => {
+  adding.run.mockRejectedValue(new DemoError({ kind: "unreadable", book: "Drills" }));
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  const old = demoPacks.map((pack) => ({ ...pack, version: "0.9.0" }));
+  await seededStore([...old, own]);
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Убрать демо")).toHaveLength(1));
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+  await click(buttonNamed("Убрать демо"));
+  await click(buttonNamed("Да, убрать"));
+  expect((await (await getStore()).getPacks()).map((p) => (p as { id: string }).id)).toEqual([
+    "own-book",
+  ]);
+});
+
+it("@req PACK-007 repair in flight cannot restore a demo removed in another tab", async () => {
+  let finish: ((packs: unknown) => void) | undefined;
+  adding.run.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  const store = await seededStore([demoPacks[0]!, own]);
+  await mountApp("/");
+  await vi.waitFor(() => expect(adding.run).toHaveBeenCalledOnce());
+  await store.removePacks(demoPacks.map(({ id }) => id));
+  finish?.(demoPacks);
+  await vi.waitFor(() => expect(adding.run).toHaveBeenCalledOnce());
+  await demoChecked();
+  expect((await store.getPacks()).map((p) => (p as { id: string }).id)).toEqual(["own-book"]);
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+});
+
+it("@req PROD-002 an own book added while the demo is reading prevents the demo write", async () => {
+  let finish: ((packs: unknown) => void) | undefined;
+  adding.run.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+  await openToday();
+  await click(buttonNamed("Попробовать демо"));
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  const store = await getStore();
+  await store.putPacks([own]);
+  finish?.(demoPacks);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("My practice"));
+  expect((await store.getPacks()).map((p) => (p as { id: string }).id)).toEqual(["own-book"]);
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+});
+
+it("@req PROD-002 no demo offer appears before an own-book read completes", async () => {
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  const store = await seededStore([own]);
+  const read = store.getPacks.bind(store);
+  let release: (() => void) | undefined;
+  vi.spyOn(store, "getPacks").mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => void read().then(resolve);
+      }),
+  );
+  await mountApp("/");
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+  release?.();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("My practice"));
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
 });

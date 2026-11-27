@@ -50,6 +50,7 @@ export const useLibrary = defineStore("library", () => {
   const books = shallowRef<readonly BookSummary[]>([]);
   const unreadable = shallowRef<readonly UnreadableBook[]>([]);
   const readFailure = shallowRef<unknown>();
+  const storedDemoIds = shallowRef<readonly string[]>([]);
   const adding = shallowRef<Adding>({ phase: "idle" });
   const demoBooks = computed(() => books.value.filter((book) => book.demo));
   const ownBooks = computed(() => books.value.filter((book) => !book.demo));
@@ -58,6 +59,8 @@ export const useLibrary = defineStore("library", () => {
   );
   const demoOffered = computed(
     () =>
+      status.value === "ready" &&
+      storedDemoIds.value.length === 0 &&
       demoBooks.value.length === 0 &&
       !unreadable.value.some(({ id }) => demoIds.includes(id)) &&
       ownBooks.value.length === 0 &&
@@ -75,8 +78,9 @@ export const useLibrary = defineStore("library", () => {
     unreadable.value = unreadable.value.filter(({ id }) => !ids.has(id));
   }
 
-  async function addDemo(): Promise<boolean> {
-    if (adding.value.phase === "reading") return false;
+  async function addDemo(expected?: readonly unknown[]): Promise<boolean> {
+    if (adding.value.phase === "reading" || (expected === undefined && status.value !== "ready"))
+      return false;
     const retry = adding.value.phase === "failed";
     let packs = adding.value.phase === "failed" ? adding.value.packs : undefined;
     adding.value = {
@@ -91,7 +95,19 @@ export const useLibrary = defineStore("library", () => {
           adding.value = { phase: "reading", message: progressMessage(progress), retry };
         });
       }
-      await add(packs);
+      const written = await (await getStore()).putDemoPacks(packs, expected);
+      if (!written) {
+        adding.value = { phase: "idle" };
+        status.value = "loading";
+        if (loading !== undefined) reload = true;
+        else void refresh();
+        return false;
+      }
+      revision++;
+      const ids = new Set(packs.map(({ id }) => id));
+      books.value = [...books.value.filter(({ id }) => !ids.has(id)), ...packs.map(summary)];
+      unreadable.value = unreadable.value.filter(({ id }) => !ids.has(id));
+      storedDemoIds.value = packs.map(({ id }) => id);
       adding.value = { phase: "idle" };
       return true;
     } catch (error) {
@@ -136,7 +152,9 @@ export const useLibrary = defineStore("library", () => {
         }
         books.value = nextBooks;
         unreadable.value = nextUnreadable;
-        if (kept.kind === "stale" && status.value === "loading") await addDemo();
+        const storedDemo = stored.filter((item) => demoIds.includes(idOf(item) ?? ""));
+        storedDemoIds.value = storedDemo.map((item) => idOf(item)!);
+        if (kept.kind === "stale" && status.value === "loading") await addDemo(storedDemo);
       } else {
         if (before !== revision) {
           reload = true;
@@ -144,6 +162,7 @@ export const useLibrary = defineStore("library", () => {
         }
         books.value = [];
         unreadable.value = [];
+        storedDemoIds.value = [];
       }
       readFailure.value = undefined;
       status.value = "ready";
@@ -166,12 +185,14 @@ export const useLibrary = defineStore("library", () => {
     return loading;
   }
   function refresh(): Promise<void> {
+    status.value = "loading";
     if (loading !== undefined) reload = true;
     return load();
   }
   async function removeDemo() {
     await (await getStore()).removePacks(demoIds);
     revision++;
+    storedDemoIds.value = [];
     books.value = books.value.filter(({ id }) => !demoIds.includes(id));
     unreadable.value = unreadable.value.filter(({ id }) => !demoIds.includes(id));
   }
@@ -180,6 +201,7 @@ export const useLibrary = defineStore("library", () => {
     books,
     unreadable,
     readFailure,
+    storedDemoIds,
     adding,
     demoBooks,
     ownBooks,

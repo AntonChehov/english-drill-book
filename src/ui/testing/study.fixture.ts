@@ -24,7 +24,7 @@ import { applyTheme } from "../theme";
 /** The two demo books as the app keeps them once added. */
 export const demoPacks = [coursePack, drillsPack] as unknown as Pack[];
 
-let connections: IDBOpenDBRequest[] = [];
+let connections: { request: IDBOpenDBRequest; outcome: Promise<IDBDatabase | undefined> }[] = [];
 let factory: IDBFactory = new IDBFactory();
 
 /** The screens mounted and not yet closed: one left running would write into a later test's storage. */
@@ -45,26 +45,17 @@ export async function freshStorage(): Promise<void> {
  */
 export async function clearSiteData(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
-  // A connection with a write still running closes when it ends; the app forgets it on the close.
+  // An open request can report "done" during its upgrade, before it succeeds. Wait for the
+  // outcome so that clearing the test storage does not abort a migration still in progress.
+  const opened = await Promise.all(connections.map(({ outcome }) => outcome));
   await Promise.all(
-    connections.map(
-      (connection) =>
-        new Promise<void>((resolve) => {
-          const close = () => {
-            // An open that failed, as one of a version too old, has no connection to close.
-            const database = (connection.result ?? undefined) as IDBDatabase | undefined;
-            if (database === undefined) return resolve();
+    opened.map((database) =>
+      database === undefined
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
             database.addEventListener("close", () => resolve(), { once: true });
             forceCloseDatabase(database as never);
-          };
-          // A test can end while the app is still opening the database: it is closed once the app
-          // has finished opening it.
-          if (connection.readyState === "done") close();
-          else {
-            connection.addEventListener("success", () => setImmediate(close), { once: true });
-            connection.addEventListener("error", () => resolve(), { once: true });
-          }
-        }),
+          }),
     ),
   );
   factory = new IDBFactory();
@@ -72,11 +63,20 @@ export async function clearSiteData(): Promise<void> {
   connections = [];
   vi.spyOn(factory, "open").mockImplementation((name, version) => {
     const request = open(name, version);
-    connections.push(request);
+    const outcome = new Promise<IDBDatabase | undefined>((resolve) => {
+      request.addEventListener("success", () => resolve(request.result), { once: true });
+      request.addEventListener("error", () => resolve(undefined), { once: true });
+    });
+    connections.push({ request, outcome });
     return request;
   });
   vi.stubGlobal("indexedDB", factory);
   vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+}
+
+/** The latest open request, for testing storage cleanup during an upgrade. */
+export function lastOpenRequest(): IDBOpenDBRequest {
+  return connections.at(-1)!.request;
 }
 
 /**

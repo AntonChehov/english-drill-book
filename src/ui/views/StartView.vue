@@ -5,6 +5,7 @@
 import { useTemplateRef } from "vue";
 import DailyChecklist from "../components/DailyChecklist.vue";
 import DemoBooks from "../components/DemoBooks.vue";
+import LibraryFailure from "../components/LibraryFailure.vue";
 import ProgramToday from "../components/ProgramToday.vue";
 import { useStoredProgress } from "../demo/program";
 import { useLibrary } from "../library/library";
@@ -26,6 +27,7 @@ const books = useStoredProgress();
     <ProgramToday ref="program" :books="books" />
     <DailyChecklist />
   </template>
+  <LibraryFailure />
   <DemoBooks @added="program?.focus()" />
   <BookCards
     v-if="

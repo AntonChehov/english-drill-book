@@ -10,9 +10,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setUp() {
+async function setUp(seed = true) {
   const factory = freshFactory();
   const store = await openStore({ factory });
+  if (seed) await store.putPacks([packOf("test-pack")]);
   return { factory, store };
 }
 
@@ -276,7 +277,7 @@ describe("failed writes", () => {
   });
 
   it("@req DATA-004 packs are put all or none", async () => {
-    const { store } = await setUp();
+    const { store } = await setUp(false);
     const broken = { ...packOf("second"), title: () => "cannot be stored" };
 
     await expect(store.putPacks([packOf("first"), broken as never])).rejects.toThrow(
@@ -352,7 +353,7 @@ describe("a connection the browser closes", () => {
 
 describe("packs, drafts and settings", () => {
   it("@req DATA-001 packs are kept and a pack put again replaces the one with its id", async () => {
-    const { store } = await setUp();
+    const { store } = await setUp(false);
 
     await store.putPacks([packOf("first"), packOf("second")]);
     await store.putPacks([packOf("first", "1.1.0")]);
@@ -424,7 +425,7 @@ describe("packs, drafts and settings", () => {
 
     const again = await openStore({ factory });
 
-    expect(await again.getPacks()).toEqual([packOf("first")]);
+    expect(await again.getPacks()).toEqual([packOf("first"), packOf("test-pack")]);
     expect(await again.getAttempts("test-pack", "1.1")).toEqual([attempt]);
     expect(await again.getSetting("theme")).toBe("light");
   });
@@ -433,7 +434,7 @@ describe("packs, drafts and settings", () => {
 describe("@req PACK-007 removing packs", () => {
   vi.stubGlobal("IDBKeyRange", IDBKeyRange);
   it("removes their progress and settings, preserving another pack and skipping late drafts", async () => {
-    const { factory, store } = await setUp();
+    const { factory, store } = await setUp(false);
     await store.putPacks([packOf("demo-course"), packOf("own")]);
     await store.appendAttempt(attemptOf(1, { "1": "ok" }, "demo-course"));
     await store.appendAttempt(attemptOf(2, { "1": "ok" }, "own"));
@@ -453,7 +454,7 @@ describe("@req PACK-007 removing packs", () => {
     expect((await cached(factory)).map(({ pack }) => pack)).toEqual(["own"]);
   });
   it("rolls back the entire removal when a write fails", async () => {
-    const { factory, store } = await setUp();
+    const { factory, store } = await setUp(false);
     await store.putPacks([packOf("demo-course")]);
     await store.appendAttempt(attemptOf(1, { "1": "ok" }, "demo-course"));
     const before = await snapshot(factory);
@@ -467,5 +468,41 @@ describe("@req PACK-007 removing packs", () => {
     });
     await expect(store.removePacks(["demo-course"])).rejects.toThrow("Storage failed");
     expect(await snapshot(factory)).toEqual(before);
+  });
+});
+
+describe("@req PACK-007 writes after removal", () => {
+  it("rejects attempts and focus, skips late zoom and keeps another pack's zoom", async () => {
+    const { factory, store } = await setUp(false);
+    await store.putPacks([packOf("demo-course"), packOf("demo-drills"), packOf("own")]);
+    await store.putPageZoom("own", 1.5);
+    await store.removePacks(["demo-course", "demo-drills"]);
+    const before = await snapshot(factory);
+    await expect(store.appendAttempt(attemptOf(3, { "1": "ok" }, "demo-course"))).rejects.toThrow(
+      "Storage failed",
+    );
+    await store.putPageZoom("demo-course", 2);
+    await expect(store.putFocusTopic("t1", ["demo-course", "demo-drills"])).rejects.toThrow(
+      "Storage failed",
+    );
+    expect(await snapshot(factory)).toEqual(before);
+  });
+  it("does not repair a demo removed or changed after it was read", async () => {
+    const { store } = await setUp(false);
+    const demo = [packOf("demo-course"), packOf("demo-drills")];
+    const stale = [packOf("demo-course", "0.9.0")];
+    await store.putPacks([...stale, packOf("own")]);
+    await store.removePacks(["demo-course", "demo-drills"]);
+    expect(await store.putDemoPacks(demo, stale)).toBe(false);
+    expect(await store.getPacks()).toEqual([packOf("own")]);
+    await store.putPacks([packOf("demo-course", "0.8.0")]);
+    expect(await store.putDemoPacks(demo, stale)).toBe(false);
+    expect(await store.getPacks()).toEqual([packOf("demo-course", "0.8.0"), packOf("own")]);
+  });
+  it("refuses an interactive demo add when an own book was stored during reading", async () => {
+    const { store } = await setUp(false);
+    await store.putPacks([packOf("own")]);
+    expect(await store.putDemoPacks([packOf("demo-course"), packOf("demo-drills")])).toBe(false);
+    expect(await store.getPacks()).toEqual([packOf("own")]);
   });
 });

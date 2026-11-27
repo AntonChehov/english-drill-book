@@ -15,6 +15,7 @@ test("@req PACK-007 keyboard removal, reload and an open unit in another tab @de
   await remove.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Отмена" })).toBeFocused();
+  await page.getByRole("link", { name: "Темы", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(remove).toBeFocused();
   await page.keyboard.press("Enter");

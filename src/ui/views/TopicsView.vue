@@ -6,6 +6,7 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import type { Topic } from "../../domain/programs";
 import { chooseFocus, useProgram, useStoredProgress } from "../demo/program";
+import LibraryFailure from "../components/LibraryFailure.vue";
 import { useLibrary } from "../library/library";
 import { noteStorageFailure } from "../storage";
 
@@ -54,7 +55,8 @@ async function choose(topic: Topic) {
 
 <template>
   <h1>Темы</h1>
-  <p v-if="library.status !== 'loading' && demoBooks === undefined" class="lead">
+  <LibraryFailure />
+  <p v-if="library.status === 'ready' && demoBooks === undefined" class="lead">
     Темы появятся вместе с программой.
     <template v-if="library.demoOffered"
       >Попробовать демо можно на экране <RouterLink to="/">«Сегодня»</RouterLink>.</template

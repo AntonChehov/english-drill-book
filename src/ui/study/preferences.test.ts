@@ -1,3 +1,4 @@
+import { packOf } from "../../storage/db/db.fixture";
 import { IDBFactory } from "fake-indexeddb";
 import { effectScope, type EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ beforeEach(async () => {
   preferences = await import("./preferences");
   storage = await import("../storage");
   ({ StorageError } = await import("../../storage/db/errors"));
+  await (await storage.getStore()).putPacks([packOf("demo-drills"), packOf("demo-course")]);
   scope = effectScope();
 });
 

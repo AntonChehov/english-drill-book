@@ -89,7 +89,20 @@ export const notKeptMessage =
 
 /** Opens the start screen with storage refused and adds the demo, which cannot be kept. */
 export async function addDemoNotKept(page: Page) {
-  await refuseStorage(page);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      this: IDBObjectStore,
+      ...args: [unknown, IDBValidKey?]
+    ) {
+      if (
+        this.name === "packs" &&
+        !(window as unknown as { storageAllowed?: boolean }).storageAllowed
+      )
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      return put.apply(this, args);
+    };
+  });
   await page.goto(addressOf("/"));
   await startButton(page).click();
   await expect(page.getByRole("alert")).toHaveText(notKeptMessage);

@@ -12,6 +12,7 @@ import {
   freshStorage,
   seededStore,
   mountStudy,
+  mountApp,
   stubObservers,
   stubScreen,
   textOf,
@@ -118,7 +119,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
 
   it("@req DATA-004 books read but not kept are not shown as added, and the reason is said", async () => {
     await mountStudy(drills);
-    vi.spyOn(await getStore(), "putPacks").mockRejectedValueOnce(new StorageError("quota"));
+    vi.spyOn(await getStore(), "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
 
     await click(buttonNamed("Добавить демо-книги и открыть раздел"));
 
@@ -141,5 +142,16 @@ it("@req PROD-002 an own book suppresses the demo offer at a demo address", asyn
   await seededStore([{ ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
   await mountStudy(drills);
   expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден");
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
+});
+
+it("@req PROD-002 a demo offer disappears when an own book arrives in another tab", async () => {
+  await mountApp(drills);
+  await vi.waitFor(() =>
+    expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(1),
+  );
+  await (await getStore()).putPacks([{ ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден"));
   expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
 });

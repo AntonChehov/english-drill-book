@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useLibrary } from "../library/library";
 import BookCards from "./BookCards.vue";
 
@@ -23,7 +23,8 @@ const demoUnreadable = computed(() =>
 const showOffer = computed(
   () =>
     library.demoOffered ||
-    (library.program === undefined &&
+    (library.status === "ready" &&
+      library.program === undefined &&
       library.ownBooks.length === 0 &&
       library.unreadable.length === demoUnreadable.value.length &&
       (library.demoBooks.length > 0 || demoUnreadable.value.length > 0)),
@@ -47,6 +48,17 @@ async function cancel() {
   await nextTick();
   remove.value?.focus();
 }
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && confirming.value && !removing.value) {
+    event.preventDefault();
+    void cancel();
+  }
+}
+watch(confirming, (open) => {
+  if (open) document.addEventListener("keydown", onKeydown);
+  else document.removeEventListener("keydown", onKeydown);
+});
+onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 async function confirm() {
   if (removing.value) return;
   removing.value = true;
@@ -63,7 +75,7 @@ async function confirm() {
 
 <template>
   <section
-    v-if="showOffer || library.demoBooks.length || demoUnreadable.length"
+    v-if="showOffer || library.storedDemoIds.length"
     class="demo"
     :class="{ 'offer card': showOffer }"
     aria-labelledby="demo-heading"
@@ -98,11 +110,7 @@ async function confirm() {
       :books="library.demoBooks"
       :unreadable="demoUnreadable"
     />
-    <div
-      v-if="library.demoBooks.length || demoUnreadable.length"
-      class="removal"
-      @keydown.esc.prevent="cancel"
-    >
+    <div v-if="library.storedDemoIds.length" class="removal">
       <button v-if="!confirming" ref="remove" type="button" :disabled="reading" @click="ask">
         Убрать демо
       </button>

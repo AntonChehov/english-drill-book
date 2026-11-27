@@ -136,6 +136,14 @@ export function useUnit(
     },
   );
 
+  watch(
+    () => [library.status, library.demoOffered] as const,
+    ([status, offered]) => {
+      if (phase.value === "demo-missing" && status === "ready" && !offered)
+        phase.value = "not-found";
+    },
+  );
+
   onMounted(() => void load());
 
   return {

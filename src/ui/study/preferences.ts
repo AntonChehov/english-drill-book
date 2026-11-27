@@ -91,7 +91,7 @@ export function useStudyPreferences() {
     zoomOf: (pack: string) => zooms.value[pack] ?? 1,
     setZoom(pack: string, zoom: number) {
       zooms.value = { ...zooms.value, [pack]: zoom };
-      later("zoom", () => keep((store) => store.putSetting("pageZoom", { ...zooms.value })));
+      later(`zoom:${pack}`, () => keep((store) => store.putPageZoom(pack, zooms.value[pack]!)));
     },
   };
 }

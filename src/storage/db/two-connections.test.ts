@@ -8,6 +8,7 @@ describe("two tabs", () => {
     const factory = freshFactory();
     const first = await openStore({ factory });
     const second = await openStore({ factory });
+    await first.putPacks([packOf("test-pack")]);
     const attempts = Array.from({ length: 8 }, (_, index) =>
       attemptOf(index + 1, { "1": index % 3 === 0 ? "ok" : "bad", [String(index % 4)]: "near" }),
     );
@@ -27,6 +28,7 @@ describe("two tabs", () => {
     const factory = freshFactory();
     const first = await openStore({ factory });
     const second = await openStore({ factory });
+    await first.putPacks([packOf("test-pack")]);
     const attempts = Array.from({ length: 10 }, (_, index) =>
       attemptOf(index + 1, { "1": index % 2 === 0 ? "ok" : "bad" }),
     );
