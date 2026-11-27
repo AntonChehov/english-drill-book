@@ -110,3 +110,12 @@ Verdict: approved
 ### Notes
 
 Reviewed commit `2c65ef045088ff4fb8472db2d2d53a4e182b7680`. In Chromium, the old confirmation closed on refresh. Submitting it before a refresh preserved both newly installed packs and a fresh attempt. After a refused repair write, retry saved both valid outdated packs once writes were allowed. All 74 targeted storage, Today and Study unit tests passed.
+
+## Round 5
+
+Reviewed: 99f1d9388eb9
+Verdict: approved
+
+### Notes
+
+Reviewed commit `3ad6c3da920f643a345d6425af81d330980dcaff`. The PACK-004 test now reloads the document after routing to Start and waits until IndexedDB returns both updated packs. The assertions still check Russian theory and help in storage, visible help, and the completed exercise and unit progress. The test passed all 12 runs in Chromium against the scratch production build.
