@@ -472,6 +472,22 @@ describe("@req PACK-007 removing packs", () => {
 });
 
 describe("@req PACK-007 writes after removal", () => {
+  it("keeps a reinstalled demo and its progress when an old confirmation is applied", async () => {
+    const { factory, store } = await setUp(false);
+    const demo = [packOf("demo-course"), packOf("demo-drills")];
+    const ids = demo.map(({ id }) => id);
+    await store.putPacks(demo);
+    const old = (await store.getLibrarySnapshot()).installations;
+    await store.removePacks(ids);
+    await store.putPacks(demo);
+    await store.appendAttempt(attemptOf(1, { "1": "ok" }, "demo-course"));
+    const before = await snapshot(factory);
+    expect(await store.removePacks(ids, old)).toBe(false);
+    expect(await snapshot(factory)).toEqual(before);
+    const current = (await store.getLibrarySnapshot()).installations;
+    expect(await store.removePacks(ids, current)).toBe(true);
+    expect(await store.getPacks()).toEqual([]);
+  });
   it("rejects attempts and focus, skips late zoom and keeps another pack's zoom", async () => {
     const { factory, store } = await setUp(false);
     await store.putPacks([packOf("demo-course"), packOf("demo-drills"), packOf("own")]);

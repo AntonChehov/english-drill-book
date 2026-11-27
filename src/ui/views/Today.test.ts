@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
 import { DemoError } from "../demo/add-demo";
 import { getStore } from "../storage";
+import { useLibrary } from "../library/library";
 import {
   buttonNamed,
   buttonsNamed,
@@ -469,4 +470,66 @@ it("@req PACK-007 retrying a failed repair keeps its original removal preconditi
   finish?.(demoPacks);
   await vi.waitFor(async () => expect(await store.getPacks()).toEqual([]));
   await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
+});
+
+it("@req PACK-007 a stale question cannot remove a newly installed demo", async () => {
+  const store = await seededStore();
+  await openToday();
+  await click(buttonNamed("Убрать демо"));
+  await store.removePacks(demoPacks.map(({ id }) => id));
+  await store.putPacks(demoPacks);
+  await markDoneElsewhere("demo-course", "1.1");
+  await click(buttonNamed("Да, убрать"));
+  await vi.waitFor(async () => expect(await store.getPacks()).toHaveLength(2));
+  expect(await store.getAttempts("demo-course", "1.1")).toHaveLength(1);
+  await vi.waitFor(() => expect(buttonsNamed("Да, убрать")).toHaveLength(0));
+});
+
+it("@req PACK-007 a question closes when a different installation is read", async () => {
+  const store = await seededStore();
+  await openToday();
+  await click(buttonNamed("Убрать демо"));
+  await store.removePacks(demoPacks.map(({ id }) => id));
+  await store.putPacks(demoPacks);
+  await useLibrary().refresh();
+  expect(buttonsNamed("Да, убрать")).toHaveLength(0);
+  expect(buttonsNamed("Убрать демо")).toHaveLength(1);
+});
+
+it("@req DATA-004 an older demo whose repair could not be saved offers a guarded retry", async () => {
+  const old = demoPacks.map((pack) => ({ ...pack, version: "0.9.0" }));
+  const store = await seededStore(old);
+  const put = vi.spyOn(store, "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать ещё раз")).toHaveLength(1));
+  expect(alertText()).toContain("на устройстве не хватает места");
+  await click(buttonNamed("Попробовать ещё раз"));
+  await vi.waitFor(() => expect(heading("Демо-книги добавлены")).toBeDefined());
+  expect(adding.run).toHaveBeenCalledTimes(1);
+  expect(put).toHaveBeenCalledTimes(2);
+  expect(put.mock.calls[1]![1]).toEqual(put.mock.calls[0]![1]);
+});
+
+it("@req DATA-004 repair can be retried beside an own book without replacing it", async () => {
+  const old = demoPacks.map((pack) => ({ ...pack, version: "0.9.0" }));
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  const store = await seededStore([...old, own]);
+  vi.spyOn(store, "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать ещё раз")).toHaveLength(1));
+  await click(buttonNamed("Попробовать ещё раз"));
+  await vi.waitFor(() => expect(heading("Демо-книги добавлены")).toBeDefined());
+  expect(await store.getPacks()).toContainEqual(own);
+});
+
+it("@req PACK-007 a retry using already-read packs cannot restore a removed demo", async () => {
+  const old = demoPacks.map((pack) => ({ ...pack, version: "0.9.0" }));
+  const store = await seededStore(old);
+  vi.spyOn(store, "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать ещё раз")).toHaveLength(1));
+  await store.removePacks(demoPacks.map(({ id }) => id));
+  await click(buttonNamed("Попробовать ещё раз"));
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
+  expect(await store.getPacks()).toEqual([]);
 });

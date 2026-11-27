@@ -84,8 +84,11 @@ export interface Store {
     packs: readonly string[],
     installations?: Readonly<Record<string, string | null>>,
   ): Promise<void>;
-  /** Removes packs and their associated progress atomically. */
-  removePacks(ids: readonly string[]): Promise<void>;
+  /** Removes packs and their progress atomically, only if the expected installations still match. */
+  removePacks(
+    ids: readonly string[],
+    expected?: Readonly<Record<string, string | null>>,
+  ): Promise<boolean>;
   /**
    * Adds an attempt to the log and returns the exercise's new state, written with it in the same
    * transaction. An attempt whose `id` is in the log already is refused and nothing changes.
@@ -409,52 +412,70 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         return () => undefined;
       }),
 
-    removePacks: (ids) =>
+    removePacks: (ids, expected) =>
       write(
         [STORES.packs, STORES.attempts, STORES.derived, STORES.drafts, STORES.settings],
         (tx) => {
-          for (const id of ids) {
-            const range = IDBKeyRange.bound([id], [id, []]);
-            tx.store(STORES.packs).delete(id);
-            const cursor = tx.store(STORES.attempts).index(INDEXES.exercise).openKeyCursor(range);
-            cursor.addEventListener("success", () => {
-              const row = cursor.result;
-              if (row !== null) {
-                tx.store(STORES.attempts).delete(row.primaryKey);
-                row.continue();
-              }
+          let removed = false;
+          const remove = () => {
+            removed = true;
+            for (const id of ids) {
+              const range = IDBKeyRange.bound([id], [id, []]);
+              tx.store(STORES.packs).delete(id);
+              const cursor = tx.store(STORES.attempts).index(INDEXES.exercise).openKeyCursor(range);
+              cursor.addEventListener("success", () => {
+                const row = cursor.result;
+                if (row !== null) {
+                  tx.store(STORES.attempts).delete(row.primaryKey);
+                  row.continue();
+                }
+              });
+              tx.store(STORES.derived).delete(range);
+              tx.store(STORES.drafts).delete(range);
+            }
+            const settings = tx.store(STORES.settings);
+            installations(tx, (current) => {
+              const next = { ...current };
+              for (const id of ids) delete next[id];
+              if (Object.keys(next).length) settings.put({ name: installationKey, value: next });
+              else settings.delete(installationKey);
             });
-            tx.store(STORES.derived).delete(range);
-            tx.store(STORES.drafts).delete(range);
+            if (
+              demoProgram.topics.some(
+                ({ lead, supplements }) =>
+                  ids.includes(lead.pack) || supplements.some(({ pack }) => ids.includes(pack)),
+              )
+            ) {
+              settings.delete("focusTopic");
+            }
+            tx.after(
+              settings.get("pageZoom") as IDBRequest<
+                { name: "pageZoom"; value: Record<string, number> } | undefined
+              >,
+              (record) => {
+                if (record === undefined) return;
+                const value = { ...record.value };
+                for (const id of ids) delete value[id];
+                if (Object.keys(value).length === 0) settings.delete("pageZoom");
+                else settings.put({ name: "pageZoom", value });
+              },
+            );
+          };
+          if (expected === undefined) remove();
+          else {
+            tx.after(tx.store(STORES.packs).getAllKeys(), (keys) => {
+              installations(tx, (current) => {
+                const present = new Set(keys);
+                const same = ids.every(
+                  (id) =>
+                    present.has(id) === Object.hasOwn(expected, id) &&
+                    (!present.has(id) || (current[id] ?? null) === expected[id]),
+                );
+                if (same && ids.some((id) => present.has(id))) remove();
+              });
+            });
           }
-          const settings = tx.store(STORES.settings);
-          installations(tx, (current) => {
-            const next = { ...current };
-            for (const id of ids) delete next[id];
-            if (Object.keys(next).length) settings.put({ name: installationKey, value: next });
-            else settings.delete(installationKey);
-          });
-          if (
-            demoProgram.topics.some(
-              ({ lead, supplements }) =>
-                ids.includes(lead.pack) || supplements.some(({ pack }) => ids.includes(pack)),
-            )
-          ) {
-            settings.delete("focusTopic");
-          }
-          tx.after(
-            settings.get("pageZoom") as IDBRequest<
-              { name: "pageZoom"; value: Record<string, number> } | undefined
-            >,
-            (record) => {
-              if (record === undefined) return;
-              const value = { ...record.value };
-              for (const id of ids) delete value[id];
-              if (Object.keys(value).length === 0) settings.delete("pageZoom");
-              else settings.put({ name: "pageZoom", value });
-            },
-          );
-          return () => undefined;
+          return () => removed;
         },
       ),
 

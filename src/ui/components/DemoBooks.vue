@@ -9,6 +9,7 @@ const action = useTemplateRef<HTMLButtonElement>("action");
 const remove = useTemplateRef<HTMLButtonElement>("remove");
 const cancelButton = useTemplateRef<HTMLButtonElement>("cancelButton");
 const confirming = ref(false);
+let confirmedInstallations: Readonly<Record<string, string | null>> | undefined;
 const removing = ref(false);
 const failed = ref(false);
 const reading = computed(() => library.adding.phase === "reading");
@@ -20,9 +21,18 @@ const retrying = computed(
 const demoUnreadable = computed(() =>
   library.unreadable.filter(({ id }) => id === "demo-course" || id === "demo-drills"),
 );
+const repairRetry = computed(
+  () =>
+    library.adding.phase !== "idle" &&
+    (library.adding.phase === "failed" || library.adding.retry) &&
+    library.adding.expected !== undefined &&
+    library.status === "ready" &&
+    library.storedDemoIds.length > 0,
+);
 const showOffer = computed(
   () =>
     library.demoOffered ||
+    repairRetry.value ||
     (library.status === "ready" &&
       library.program === undefined &&
       library.ownBooks.length === 0 &&
@@ -37,6 +47,9 @@ async function add() {
   else action.value?.focus();
 }
 async function ask() {
+  confirmedInstallations = Object.fromEntries(
+    library.storedDemoIds.map((id) => [id, library.installations[id] ?? null]),
+  );
   confirming.value = true;
   failed.value = false;
   await nextTick();
@@ -45,6 +58,7 @@ async function ask() {
 async function cancel() {
   if (removing.value) return;
   confirming.value = false;
+  confirmedInstallations = undefined;
   await nextTick();
   remove.value?.focus();
 }
@@ -58,13 +72,33 @@ watch(confirming, (open) => {
   if (open) document.addEventListener("keydown", onKeydown);
   else document.removeEventListener("keydown", onKeydown);
 });
+watch(
+  () => [library.storedDemoIds, library.installations] as const,
+  ([ids, installations]) => {
+    if (confirmedInstallations === undefined) return;
+    if (
+      ids.length !== Object.keys(confirmedInstallations).length ||
+      ids.some(
+        (id) =>
+          !Object.hasOwn(confirmedInstallations!, id) ||
+          installations[id] !== confirmedInstallations![id],
+      )
+    ) {
+      confirming.value = false;
+      confirmedInstallations = undefined;
+    }
+  },
+  { flush: "sync" },
+);
 onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 async function confirm() {
-  if (removing.value) return;
+  if (removing.value || confirmedInstallations === undefined) return;
+  const expected = confirmedInstallations;
   removing.value = true;
   try {
-    await library.removeDemo();
+    await library.removeDemo(expected);
     confirming.value = false;
+    confirmedInstallations = undefined;
   } catch {
     failed.value = true;
   } finally {

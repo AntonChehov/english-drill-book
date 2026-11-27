@@ -27,7 +27,12 @@ export interface BookSummary {
 
 type Adding =
   | { readonly phase: "idle" }
-  | { readonly phase: "reading"; readonly message: string; readonly retry: boolean }
+  | {
+      readonly phase: "reading";
+      readonly message: string;
+      readonly retry: boolean;
+      readonly expected?: LibrarySnapshot;
+    }
   | {
       readonly phase: "failed";
       readonly message: string;
@@ -97,13 +102,19 @@ export const useLibrary = defineStore("library", () => {
       phase: "reading",
       message: packs === undefined ? "Загружаем демо-книги…" : keepingMessage,
       retry,
+      expected,
     };
     try {
       if (packs === undefined) {
         const reader = await import("../demo/add-demo");
         packs = await reader.addDemo((progress) => {
           if (current === operation)
-            adding.value = { phase: "reading", message: progressMessage(progress), retry };
+            adding.value = {
+              phase: "reading",
+              message: progressMessage(progress),
+              retry,
+              expected,
+            };
         });
       }
       if (current !== operation) return false;
@@ -210,15 +221,21 @@ export const useLibrary = defineStore("library", () => {
     if (loading !== undefined) reload = true;
     return load();
   }
-  async function removeDemo() {
+  async function removeDemo(expected: Readonly<Record<string, string | null>>) {
+    const removed = await (await getStore()).removePacks(demoIds, expected);
+    if (!removed) {
+      void refresh();
+      return false;
+    }
     ++operation;
     adding.value = { phase: "idle" };
-    await (await getStore()).removePacks(demoIds);
     revision++;
     storedDemoIds.value = [];
     books.value = books.value.filter(({ id }) => !demoIds.includes(id));
     unreadable.value = unreadable.value.filter(({ id }) => !demoIds.includes(id));
+    return true;
   }
+
   return {
     status,
     books,
