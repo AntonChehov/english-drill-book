@@ -62,24 +62,35 @@ export interface DerivedRecord {
   readonly state: ExerciseState;
 }
 
+export interface LibrarySnapshot {
+  readonly packs: unknown[];
+  /** A null identity denotes a pack written before installation identities existed. */
+  readonly installations: Readonly<Record<string, string | null>>;
+}
+
 export interface Store {
   /** Every stored pack, as stored: the caller validates each before it uses it. */
   getPacks(): Promise<unknown[]>;
+  getLibrarySnapshot(): Promise<LibrarySnapshot>;
   /** Puts the packs, replacing those with the same id, all or none. */
   putPacks(packs: readonly Pack[]): Promise<void>;
   /** Writes demo packs only while the original demo is unchanged, or no own pack exists. */
-  putDemoPacks(packs: readonly Pack[], expected?: readonly unknown[]): Promise<boolean>;
+  putDemoPacks(packs: readonly Pack[], expected?: LibrarySnapshot): Promise<boolean>;
   /** Stores a zoom only while its pack exists, preserving other books' zooms. */
-  putPageZoom(pack: string, zoom: number): Promise<void>;
+  putPageZoom(pack: string, zoom: number, installation?: string | null): Promise<void>;
   /** Stores a focus only while every program pack exists. */
-  putFocusTopic(topic: string, packs: readonly string[]): Promise<void>;
+  putFocusTopic(
+    topic: string,
+    packs: readonly string[],
+    installations?: Readonly<Record<string, string | null>>,
+  ): Promise<void>;
   /** Removes packs and their associated progress atomically. */
   removePacks(ids: readonly string[]): Promise<void>;
   /**
    * Adds an attempt to the log and returns the exercise's new state, written with it in the same
    * transaction. An attempt whose `id` is in the log already is refused and nothing changes.
    */
-  appendAttempt(attempt: Attempt): Promise<ExerciseState>;
+  appendAttempt(attempt: Attempt, installation?: string | null): Promise<ExerciseState>;
   /** The attempts of an exercise in time order. */
   getAttempts(pack: string, exercise: string): Promise<Attempt[]>;
   /** The state of an exercise; a cached state that is missing or stale is rebuilt and kept. */
@@ -91,7 +102,7 @@ export interface Store {
    */
   getExerciseStates(pack: string, exercises: readonly string[]): Promise<ExerciseState[]>;
   getDraft(pack: string, exercise: string): Promise<Draft | undefined>;
-  putDraft(draft: Draft): Promise<void>;
+  putDraft(draft: Draft, installation?: string | null): Promise<void>;
   deleteDraft(pack: string, exercise: string): Promise<void>;
   getSetting<K extends keyof Settings>(name: K): Promise<Settings[K] | undefined>;
   putSetting<K extends keyof Settings>(name: K, value: Settings[K]): Promise<void>;
@@ -250,7 +261,72 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       return () => value;
     });
 
+  // Internal metadata, kept only while its pack exists. A reinstall gets a different identity so
+  // delayed writes from an earlier tab cannot affect it. It is not an exported learner setting.
+  const installationKey = "packInstallations";
+  type InstallationRecord = { value: Record<string, string> } | undefined;
+  const installations = (tx: Transaction, done: (value: Record<string, string>) => void) =>
+    tx.after(
+      tx.store(STORES.settings).get(installationKey) as IDBRequest<InstallationRecord>,
+      (record) => done(record?.value ?? {}),
+    );
+  function checkInstallation(
+    tx: Transaction,
+    pack: string,
+    expected: string | null | undefined,
+    done: (matches: boolean) => void,
+  ) {
+    tx.after(tx.store(STORES.packs).getKey(pack), (key) => {
+      if (key === undefined) return done(false);
+      if (expected === undefined) return done(true);
+      installations(tx, (ids) => done((ids[pack] ?? null) === expected));
+    });
+  }
+  function install(
+    tx: Transaction,
+    packs: readonly Pack[],
+    stored: readonly unknown[],
+    ids: Record<string, string>,
+  ) {
+    const existing = new Set(
+      stored.map((item) =>
+        typeof item === "object" && item !== null && "id" in item ? item.id : undefined,
+      ),
+    );
+    const next = { ...ids };
+    for (const pack of packs) {
+      if (!existing.has(pack.id)) next[pack.id] = crypto.randomUUID();
+      tx.store(STORES.packs).put(pack);
+    }
+    if (Object.keys(next).length)
+      tx.store(STORES.settings).put({ name: installationKey, value: next });
+  }
+
   return {
+    getLibrarySnapshot: () =>
+      run([STORES.packs, STORES.settings], "readonly", (tx) => {
+        let packs: unknown[] = [];
+        let ids: Record<string, string> = {};
+        tx.after(tx.store(STORES.packs).getAll(), (found) => {
+          packs = found;
+        });
+        installations(tx, (found) => {
+          ids = found;
+        });
+        return () => ({
+          packs,
+          installations: Object.fromEntries(
+            packs.flatMap((item) =>
+              typeof item === "object" &&
+              item !== null &&
+              "id" in item &&
+              typeof item.id === "string"
+                ? [[item.id, ids[item.id] ?? null]]
+                : [],
+            ),
+          ),
+        });
+      }),
     getPacks: () =>
       run([STORES.packs], "readonly", (tx) => {
         let packs: unknown[] = [];
@@ -261,46 +337,47 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     putPacks: (packs) =>
-      write([STORES.packs], (tx) => {
-        for (const pack of packs) tx.store(STORES.packs).put(pack);
+      write([STORES.packs, STORES.settings], (tx) => {
+        tx.after(tx.store(STORES.packs).getAll(), (stored) =>
+          installations(tx, (ids) => install(tx, packs, stored, ids)),
+        );
         return () => undefined;
       }),
 
     putDemoPacks: (packs, expected) =>
-      write([STORES.packs], (tx) => {
+      write([STORES.packs, STORES.settings], (tx) => {
         let written = false;
-        const ids = new Set(packs.map(({ id }) => id));
+        const demoIds = new Set(packs.map(({ id }) => id));
         tx.after(tx.store(STORES.packs).getAll() as IDBRequest<unknown[]>, (stored) => {
-          const demo = stored.filter(
-            (item) =>
-              typeof item === "object" &&
-              item !== null &&
-              "id" in item &&
-              typeof item.id === "string" &&
-              ids.has(item.id),
-          );
-          const allowed =
-            expected === undefined
-              ? stored.every(
-                  (item) =>
-                    typeof item === "object" &&
-                    item !== null &&
-                    "id" in item &&
-                    typeof item.id === "string" &&
-                    ids.has(item.id),
-                )
-              : JSON.stringify(demo) === JSON.stringify(expected);
-          if (!allowed) return;
-          for (const pack of packs) tx.store(STORES.packs).put(pack);
-          written = true;
+          installations(tx, (ids) => {
+            const demo = stored.filter(
+              (item) =>
+                typeof item === "object" &&
+                item !== null &&
+                "id" in item &&
+                typeof item.id === "string" &&
+                demoIds.has(item.id),
+            );
+            const allowed =
+              expected === undefined
+                ? stored.length === demo.length
+                : JSON.stringify(demo) === JSON.stringify(expected.packs) &&
+                  demo.every((item) => {
+                    const id = (item as { id: string }).id;
+                    return (ids[id] ?? null) === expected.installations[id];
+                  });
+            if (!allowed) return;
+            install(tx, packs, stored, ids);
+            written = true;
+          });
         });
         return () => written;
       }),
 
-    putPageZoom: (pack, zoom) =>
+    putPageZoom: (pack, zoom, installation) =>
       write([STORES.packs, STORES.settings], (tx) => {
-        tx.after(tx.store(STORES.packs).getKey(pack), (key) => {
-          if (key === undefined) return;
+        checkInstallation(tx, pack, installation, (matches) => {
+          if (!matches) return;
           const settings = tx.store(STORES.settings);
           tx.after(
             settings.get("pageZoom") as IDBRequest<{ value: Record<string, number> } | undefined>,
@@ -312,18 +389,23 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         return () => undefined;
       }),
 
-    putFocusTopic: (topic, packs) =>
+    putFocusTopic: (topic, packs, expected) =>
       write([STORES.packs, STORES.settings], (tx) => {
         let found = 0;
         let checked = 0;
         for (const pack of packs)
-          tx.after(tx.store(STORES.packs).getKey(pack), (key) => {
-            if (key !== undefined) found++;
-            if (++checked === packs.length) {
-              if (found !== packs.length) throw new StorageError("failed");
-              tx.store(STORES.settings).put({ name: "focusTopic", value: topic });
-            }
-          });
+          checkInstallation(
+            tx,
+            pack,
+            expected === undefined ? undefined : (expected[pack] ?? null),
+            (matches) => {
+              if (matches) found++;
+              if (++checked === packs.length) {
+                if (found !== packs.length) throw new StorageError("failed");
+                tx.store(STORES.settings).put({ name: "focusTopic", value: topic });
+              }
+            },
+          );
         return () => undefined;
       }),
 
@@ -346,6 +428,12 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
             tx.store(STORES.drafts).delete(range);
           }
           const settings = tx.store(STORES.settings);
+          installations(tx, (current) => {
+            const next = { ...current };
+            for (const id of ids) delete next[id];
+            if (Object.keys(next).length) settings.put({ name: installationKey, value: next });
+            else settings.delete(installationKey);
+          });
           if (
             demoProgram.topics.some(
               ({ lead, supplements }) =>
@@ -370,11 +458,11 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         },
       ),
 
-    appendAttempt: (attempt) =>
-      write([STORES.packs, STORES.attempts, STORES.derived], (tx) => {
+    appendAttempt: (attempt, installation) =>
+      write([STORES.packs, STORES.settings, STORES.attempts, STORES.derived], (tx) => {
         let state: ExerciseState = emptyExerciseState;
-        tx.after(tx.store(STORES.packs).getKey(attempt.pack), (key) => {
-          if (key === undefined) throw new StorageError("failed");
+        checkInstallation(tx, attempt.pack, installation, (matches) => {
+          if (!matches) throw new StorageError("failed");
           // `add`, never `put`: an attempt with an id already in the log is refused.
           tx.after(tx.store(STORES.attempts).add(attempt), () =>
             currentState(tx, [attempt.pack, attempt.exercise], attempt, (next) => {
@@ -418,10 +506,10 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
 
     getDraft: (pack, exercise) => getOne<Draft>(STORES.drafts, [pack, exercise]),
 
-    putDraft: (draft) =>
-      write([STORES.packs, STORES.drafts], (tx) => {
-        tx.after(tx.store(STORES.packs).getKey(draft.pack), (key) => {
-          if (key !== undefined) tx.store(STORES.drafts).put(draft);
+    putDraft: (draft, installation) =>
+      write([STORES.packs, STORES.settings, STORES.drafts], (tx) => {
+        checkInstallation(tx, draft.pack, installation, (matches) => {
+          if (matches) tx.store(STORES.drafts).put(draft);
         });
         return () => undefined;
       }),

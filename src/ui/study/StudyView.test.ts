@@ -423,7 +423,7 @@ describe("a part that fails", () => {
   });
 
   it("@req PROD-011 a read that fails says so with a button to read again", async () => {
-    vi.spyOn(await getStore(), "getPacks").mockRejectedValueOnce(new Error("disk"));
+    vi.spyOn(await getStore(), "getLibrarySnapshot").mockRejectedValueOnce(new Error("disk"));
 
     await mountStudy(drills);
 

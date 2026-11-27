@@ -18,7 +18,8 @@ const settled = (entry: ExerciseEntry) => !unsaved(entry) && !entry.busy;
 
 interface RereadOptions {
   /** The pack and the unit shown, once the unit is open. */
-  readonly shown: () => { readonly pack: Pack; readonly unit: Unit } | undefined;
+  readonly shown: () =>
+    { readonly pack: Pack; readonly unit: Unit; readonly installation: string | null } | undefined;
   readonly entries: Readonly<Ref<ExerciseEntry[]>>;
   /** Exercise id → done, for every exercise of the pack. */
   readonly done: Map<string, boolean>;
@@ -54,8 +55,9 @@ export function useReread({
     );
     try {
       const store = await getStore();
-      const packs = await store.getPacks();
+      const { packs, installations } = await store.getLibrarySnapshot();
       if (
+        installations[opened.pack.id] !== opened.installation ||
         !packs.some(
           (pack) =>
             typeof pack === "object" && pack !== null && "id" in pack && pack.id === opened.pack.id,

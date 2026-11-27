@@ -111,9 +111,7 @@ async function confirm() {
       :unreadable="demoUnreadable"
     />
     <div v-if="library.storedDemoIds.length" class="removal">
-      <button v-if="!confirming" ref="remove" type="button" :disabled="reading" @click="ask">
-        Убрать демо
-      </button>
+      <button v-if="!confirming" ref="remove" type="button" @click="ask">Убрать демо</button>
       <template v-else>
         <p>Убрать демо и его прогресс?</p>
         <button type="button" :disabled="removing" @click="confirm">Да, убрать</button>

@@ -15,6 +15,7 @@ export const unsaved = (entry: ExerciseEntry) => entry.stored !== entry.edits;
 export function useDrafts(
   pack: Readonly<Ref<Pack | undefined>>,
   entries: Readonly<Ref<ExerciseEntry[]>>,
+  installations: Readonly<Ref<Readonly<Record<string, string | null>>>>,
 ) {
   /** The last write of a draft failed, and no later write of it has succeeded. */
   const draftFailed = ref(false);
@@ -33,7 +34,10 @@ export function useDrafts(
     try {
       await (
         await getStore()
-      ).putDraft({ pack: pack.value.id, exercise: id, answers: { ...entry.answers } });
+      ).putDraft(
+        { pack: pack.value.id, exercise: id, answers: { ...entry.answers } },
+        installations.value[pack.value.id] ?? null,
+      );
       entry.stored = edits;
       failed.delete(id);
       draftFailed.value = failed.size > 0;

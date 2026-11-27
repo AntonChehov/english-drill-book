@@ -25,17 +25,24 @@ async function readFocus(): Promise<void> {
 }
 
 /** Stores `topic` as the focus; rejects with the store's error when it cannot be kept. */
-export async function chooseFocus(topic: Topic): Promise<void> {
+export async function chooseFocus(
+  topic: Topic,
+  installations: Readonly<Record<string, string | null>>,
+): Promise<void> {
   await (
     await getStore()
-  ).putFocusTopic(topic.id, [
-    ...new Set(
-      program.topics.flatMap(({ lead, supplements }) => [
-        lead.pack,
-        ...supplements.map(({ pack }) => pack),
-      ]),
-    ),
-  ]);
+  ).putFocusTopic(
+    topic.id,
+    [
+      ...new Set(
+        program.topics.flatMap(({ lead, supplements }) => [
+          lead.pack,
+          ...supplements.map(({ pack }) => pack),
+        ]),
+      ),
+    ],
+    installations,
+  );
   focusTopic.value = topic.id;
 }
 

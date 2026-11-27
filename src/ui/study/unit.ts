@@ -40,6 +40,7 @@ export function useUnit(
   const library = useLibrary();
   const phase = ref<UnitPhase>("loading");
   const pack = shallowRef<Pack>();
+  const installations = shallowRef<Readonly<Record<string, string | null>>>({});
   const unit = shallowRef<Unit>();
   const topic = shallowRef<TopicOfUnit>();
   const entries = ref<ExerciseEntry[]>([]);
@@ -49,12 +50,21 @@ export function useUnit(
   /** The demo book the address names, if it names one. */
   const demoBook = demoBooks.find((book) => book.profile.id === packId);
 
-  const { draftFailed, setAnswer, flush, writeUnsaved } = useDrafts(pack, entries);
-  const { announcement, check, reveal, change, markDone } = useAttempts(pack, done, flush);
+  const { draftFailed, setAnswer, flush, writeUnsaved } = useDrafts(pack, entries, installations);
+  const { announcement, check, reveal, change, markDone } = useAttempts(
+    pack,
+    done,
+    flush,
+    installations,
+  );
   useReread({
     shown: () =>
       phase.value === "ready" && pack.value !== undefined && unit.value !== undefined
-        ? { pack: pack.value, unit: unit.value }
+        ? {
+            pack: pack.value,
+            unit: unit.value,
+            installation: installations.value[pack.value.id] ?? null,
+          }
         : undefined,
     entries,
     done,
@@ -93,6 +103,7 @@ export function useUnit(
             : "not-found";
         return;
       }
+      installations.value = opened.installations;
       pack.value = opened.pack;
       unit.value = opened.unit;
       topic.value = opened.topic;
@@ -118,12 +129,15 @@ export function useUnit(
       await load();
     } else if (library.adding.phase === "failed") {
       adding.value = { phase: "failed", message: library.adding.message };
+    } else {
+      adding.value = { phase: "idle" };
     }
   }
   watch(
     () => library.adding,
     (value) => {
-      if (value.phase === "reading") adding.value = { phase: "adding", message: value.message };
+      if (value.phase === "reading" && adding.value.phase === "adding")
+        adding.value = { phase: "adding", message: value.message };
     },
   );
   watch(
@@ -136,11 +150,19 @@ export function useUnit(
     },
   );
 
+  let waitingOffer = false;
   watch(
     () => [library.status, library.demoOffered] as const,
     ([status, offered]) => {
-      if (phase.value === "demo-missing" && status === "ready" && !offered)
+      if (phase.value === "demo-missing" && status === "loading") {
+        waitingOffer = true;
+        phase.value = "loading";
+      } else if (waitingOffer && status !== "loading") {
+        waitingOffer = false;
+        phase.value = status === "failed" ? "failed" : offered ? "demo-missing" : "not-found";
+      } else if (phase.value === "demo-missing" && status === "ready" && !offered) {
         phase.value = "not-found";
+      }
     },
   );
 
@@ -149,6 +171,7 @@ export function useUnit(
   return {
     phase,
     pack,
+    installations,
     unit,
     topic,
     entries,

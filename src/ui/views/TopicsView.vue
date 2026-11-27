@@ -43,7 +43,7 @@ const failed = ref<string | undefined>();
 
 async function choose(topic: Topic) {
   try {
-    await chooseFocus(topic);
+    await chooseFocus(topic, library.installations);
     failed.value = undefined;
     await router.push("/");
   } catch (error) {

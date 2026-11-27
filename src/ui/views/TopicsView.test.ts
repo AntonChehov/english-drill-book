@@ -158,7 +158,7 @@ it("@req PROG-008 own books without a program do not offer the demo", async () =
 
 it("@req PROD-011 a library read failure is visible and retry restores Topics", async () => {
   const store = await seededStore();
-  vi.spyOn(store, "getPacks").mockRejectedValueOnce(new Error("disk"));
+  vi.spyOn(store, "getLibrarySnapshot").mockRejectedValueOnce(new Error("disk"));
   await openTopics();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
     "Не удалось прочитать книги",

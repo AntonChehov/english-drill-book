@@ -158,7 +158,7 @@ describe("a failure to add the demo", () => {
 
   it("@req PROD-011 a store that cannot be read says so and retries", async () => {
     const store = await getStore();
-    vi.spyOn(store, "getPacks").mockRejectedValueOnce(new Error("disk"));
+    vi.spyOn(store, "getLibrarySnapshot").mockRejectedValueOnce(new Error("disk"));
 
     await openToday();
 
@@ -428,9 +428,9 @@ it("@req PROD-002 an own book added while the demo is reading prevents the demo 
 it("@req PROD-002 no demo offer appears before an own-book read completes", async () => {
   const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
   const store = await seededStore([own]);
-  const read = store.getPacks.bind(store);
+  const read = store.getLibrarySnapshot.bind(store);
   let release: (() => void) | undefined;
-  vi.spyOn(store, "getPacks").mockImplementationOnce(
+  vi.spyOn(store, "getLibrarySnapshot").mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         release = () => void read().then(resolve);
@@ -441,4 +441,32 @@ it("@req PROD-002 no demo offer appears before an own-book read completes", asyn
   release?.();
   await vi.waitFor(() => expect(document.body.textContent).toContain("My practice"));
   expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+});
+
+it("@req PACK-007 a pending repair can be removed and does not return after it finishes", async () => {
+  let finish: ((packs: unknown) => void) | undefined;
+  adding.run.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+  const store = await seededStore([demoPacks[0]!]);
+  await openToday();
+  await vi.waitFor(() => expect(adding.run).toHaveBeenCalledOnce());
+  await click(buttonNamed("Убрать демо"));
+  await click(buttonNamed("Да, убрать"));
+  finish?.(demoPacks);
+  await flushPromises();
+  expect(await store.getPacks()).toEqual([]);
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(1);
+});
+
+it("@req PACK-007 retrying a failed repair keeps its original removal precondition", async () => {
+  adding.run.mockRejectedValueOnce(new DemoError({ kind: "unreadable", book: "Drills" }));
+  let finish: ((packs: unknown) => void) | undefined;
+  adding.run.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  const store = await seededStore([demoPacks[0]!]);
+  await openToday();
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать ещё раз")).toHaveLength(1));
+  await click(buttonNamed("Попробовать ещё раз"));
+  await store.removePacks(demoPacks.map(({ id }) => id));
+  finish?.(demoPacks);
+  await vi.waitFor(async () => expect(await store.getPacks()).toEqual([]));
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
 });

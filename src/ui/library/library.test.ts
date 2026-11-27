@@ -18,7 +18,7 @@ describe("library", () => {
   it("@req PACK-004 concurrent loads share a read", async () => {
     const store = await getStore();
     await store.putPacks(demoPacks);
-    const getPacks = vi.spyOn(store, "getPacks");
+    const getPacks = vi.spyOn(store, "getLibrarySnapshot");
     const library = useLibrary();
     await Promise.all([library.load(), library.load()]);
     expect(getPacks).toHaveBeenCalledOnce();
@@ -27,7 +27,7 @@ describe("library", () => {
   });
   it("@req PROD-011 reports read failure and can retry", async () => {
     const store = await getStore();
-    vi.spyOn(store, "getPacks").mockRejectedValueOnce(new Error("disk"));
+    vi.spyOn(store, "getLibrarySnapshot").mockRejectedValueOnce(new Error("disk"));
     const library = useLibrary();
     await library.load();
     expect(library.status).toBe("failed");

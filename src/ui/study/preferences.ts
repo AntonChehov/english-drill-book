@@ -3,7 +3,7 @@
 // gives the defaults and a failed write is not shown: the setting applies for the visit, and a lost
 // layout costs little.
 
-import { onScopeDispose, ref } from "vue";
+import { onScopeDispose, ref, type Ref } from "vue";
 import type { Store } from "../../storage/db";
 import { getStore, noteStorageFailure } from "../storage";
 import { clampSplit, clampZoom, DEFAULT_SPLIT } from "./layout";
@@ -26,7 +26,9 @@ const split = ref(DEFAULT_SPLIT);
 const collapsed = ref<Panel>();
 const zooms = ref<Record<string, number>>({});
 
-export function useStudyPreferences() {
+export function useStudyPreferences(
+  installations: Readonly<Ref<Readonly<Record<string, string | null>>>>,
+) {
   const waiting = new Map<string, { timer: ReturnType<typeof setTimeout>; write: () => void }>();
 
   /** Writes `write` after `DELAY` ms without another call of the same `name`. */
@@ -91,7 +93,10 @@ export function useStudyPreferences() {
     zoomOf: (pack: string) => zooms.value[pack] ?? 1,
     setZoom(pack: string, zoom: number) {
       zooms.value = { ...zooms.value, [pack]: zoom };
-      later(`zoom:${pack}`, () => keep((store) => store.putPageZoom(pack, zooms.value[pack]!)));
+      const installation = installations.value[pack] ?? null;
+      later(`zoom:${pack}`, () =>
+        keep((store) => store.putPageZoom(pack, zooms.value[pack]!, installation)),
+      );
     },
   };
 }

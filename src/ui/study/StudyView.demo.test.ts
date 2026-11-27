@@ -155,3 +155,31 @@ it("@req PROD-002 a demo offer disappears when an own book arrives in another ta
   await vi.waitFor(() => expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден"));
   expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
 });
+
+it("@req PROD-011 opens an own book while an unrelated demo repair waits for the network", async () => {
+  adding.run = () => new Promise(() => {});
+  await seededStore([demoPacks[0]!, { ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  await mountStudy("/study/own-book/1");
+  expect(textOf(document.querySelector("h1")!)).toContain("Раздел 1");
+});
+
+it("@req PROD-002 hides an existing offer during a refresh and restores it after a clean read", async () => {
+  await mountStudy(drills);
+  const store = await getStore();
+  const read = store.getLibrarySnapshot.bind(store);
+  let release: (() => void) | undefined;
+  vi.spyOn(store, "getLibrarySnapshot").mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => void read().then(resolve);
+      }),
+  );
+  const pending = useLibrary().refresh();
+  await Promise.resolve();
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
+  release?.();
+  await pending;
+  await vi.waitFor(() =>
+    expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(1),
+  );
+});
