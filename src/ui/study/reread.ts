@@ -26,6 +26,7 @@ interface RereadOptions {
   readonly editing: () => EditedField | undefined;
   readonly setAnswer: (entry: ExerciseEntry, item: string, text: string) => void;
   readonly writeUnsaved: () => void;
+  readonly missing: () => void;
 }
 
 /** Reads the unit again whenever the stored data may have changed, while the screen is open. */
@@ -36,6 +37,7 @@ export function useReread({
   editing,
   setAnswer,
   writeUnsaved,
+  missing,
 }: RereadOptions) {
   /**
    * Reads the unit again, as another tab may have changed it. An exercise is left as it is when
@@ -47,12 +49,23 @@ export function useReread({
   async function reread() {
     const opened = shown();
     if (opened === undefined) return;
-    writeUnsaved();
     const before = entries.value.map((entry) =>
       settled(entry) ? { edits: entry.edits, attempts: entry.attempts } : undefined,
     );
     try {
-      const read = await readUnit(await getStore(), opened.pack, opened.unit);
+      const store = await getStore();
+      const packs = await store.getPacks();
+      if (
+        !packs.some(
+          (pack) =>
+            typeof pack === "object" && pack !== null && "id" in pack && pack.id === opened.pack.id,
+        )
+      ) {
+        missing();
+        return;
+      }
+      writeUnsaved();
+      const read = await readUnit(store, opened.pack, opened.unit);
       const edited = editing();
       const kept = new Set<string>();
       read.exercises.forEach((fresh, index) => {

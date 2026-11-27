@@ -1,7 +1,7 @@
 // Helpers of the tests that mount screens in a DOM: a browser's storage in memory holding the demo
 // books, the browser objects the DOM of the tests lacks, and the study screen mounted at an address.
 
-import { forceCloseDatabase, IDBFactory } from "fake-indexeddb";
+import { forceCloseDatabase, IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { createPinia } from "pinia";
 import { expect, vi } from "vitest";
 import { createApp, h, type Component } from "vue";
@@ -15,7 +15,7 @@ import { rawOpen } from "../../storage/db/db.fixture";
 import { SCHEMA_VERSION } from "../../storage/db/schema";
 import App from "../App.vue";
 import { doneExercises } from "../demo/progress";
-import { demoState, partialDemo } from "../demo/state";
+import { useLibrary } from "../library/library";
 import { createAppRouter } from "../router";
 import { getStore, newerVersion } from "../storage";
 import StudyView from "../study/StudyView.vue";
@@ -76,6 +76,7 @@ export async function clearSiteData(): Promise<void> {
     return request;
   });
   vi.stubGlobal("indexedDB", factory);
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
 }
 
 /**
@@ -176,15 +177,13 @@ export async function mountApp(address: string): Promise<Mounted> {
  * would leave the reading to run into the next one.
  */
 export async function demoChecked(): Promise<void> {
-  await vi.waitFor(() => expect(demoState.value.phase).not.toBe("loading"), { interval: 5 });
+  await vi.waitFor(() => expect(useLibrary().status).not.toBe("loading"), { interval: 5 });
   await flushPromises();
 }
 
 /** Closes the app and clears what it keeps in memory between screens, as when a page is opened. */
 export function resetApp(): void {
   for (const app of apps.splice(0)) app.unmount();
-  demoState.value = { phase: "loading" };
-  partialDemo.value = { books: [], unreadable: [] };
   newerVersion.value = false;
   doneExercises.clear();
   applyTheme("system");

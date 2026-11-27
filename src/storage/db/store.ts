@@ -4,6 +4,7 @@
 // one transaction; every function settles when its transaction has committed or not, and rejects
 // with a `StorageError`.
 
+import { demoProgram } from "../../domain/programs";
 import type { Pack } from "../../domain/packs/types";
 import {
   compareAttempts,
@@ -66,6 +67,8 @@ export interface Store {
   getPacks(): Promise<unknown[]>;
   /** Puts the packs, replacing those with the same id, all or none. */
   putPacks(packs: readonly Pack[]): Promise<void>;
+  /** Removes packs and their associated progress atomically. */
+  removePacks(ids: readonly string[]): Promise<void>;
   /**
    * Adds an attempt to the log and returns the exercise's new state, written with it in the same
    * transaction. An attempt whose `id` is in the log already is refused and nothing changes.
@@ -257,6 +260,49 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         return () => undefined;
       }),
 
+    removePacks: (ids) =>
+      write(
+        [STORES.packs, STORES.attempts, STORES.derived, STORES.drafts, STORES.settings],
+        (tx) => {
+          for (const id of ids) {
+            const range = IDBKeyRange.bound([id], [id, []]);
+            tx.store(STORES.packs).delete(id);
+            const cursor = tx.store(STORES.attempts).index(INDEXES.exercise).openKeyCursor(range);
+            cursor.addEventListener("success", () => {
+              const row = cursor.result;
+              if (row !== null) {
+                tx.store(STORES.attempts).delete(row.primaryKey);
+                row.continue();
+              }
+            });
+            tx.store(STORES.derived).delete(range);
+            tx.store(STORES.drafts).delete(range);
+          }
+          const settings = tx.store(STORES.settings);
+          if (
+            demoProgram.topics.some(
+              ({ lead, supplements }) =>
+                ids.includes(lead.pack) || supplements.some(({ pack }) => ids.includes(pack)),
+            )
+          ) {
+            settings.delete("focusTopic");
+          }
+          tx.after(
+            settings.get("pageZoom") as IDBRequest<
+              { name: "pageZoom"; value: Record<string, number> } | undefined
+            >,
+            (record) => {
+              if (record === undefined) return;
+              const value = { ...record.value };
+              for (const id of ids) delete value[id];
+              if (Object.keys(value).length === 0) settings.delete("pageZoom");
+              else settings.put({ name: "pageZoom", value });
+            },
+          );
+          return () => undefined;
+        },
+      ),
+
     appendAttempt: (attempt) =>
       write([STORES.attempts, STORES.derived], (tx) => {
         let state: ExerciseState = emptyExerciseState;
@@ -303,8 +349,10 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
     getDraft: (pack, exercise) => getOne<Draft>(STORES.drafts, [pack, exercise]),
 
     putDraft: (draft) =>
-      write([STORES.drafts], (tx) => {
-        tx.store(STORES.drafts).put(draft);
+      write([STORES.packs, STORES.drafts], (tx) => {
+        tx.after(tx.store(STORES.packs).getKey(draft.pack), (key) => {
+          if (key !== undefined) tx.store(STORES.drafts).put(draft);
+        });
         return () => undefined;
       }),
 

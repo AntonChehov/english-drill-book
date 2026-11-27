@@ -3,7 +3,7 @@
 
 import { reactive } from "vue";
 import { getStore, noteStorageFailure } from "../storage";
-import type { DemoBookSummary } from "./state";
+import type { BookSummary } from "../library/library";
 
 /** `pack/exercise` → done. Kept between visits of the start screen, read again on each. */
 export const doneExercises = reactive(new Map<string, boolean>());
@@ -11,7 +11,7 @@ export const doneExercises = reactive(new Map<string, boolean>());
 export const doneKey = (pack: string, exercise: string) => `${pack}/${exercise}`;
 
 /** Reads whether each exercise of `books` is done. A store that cannot be read changes nothing. */
-export async function readDone(books: readonly DemoBookSummary[]): Promise<void> {
+export async function readDone(books: readonly BookSummary[]): Promise<void> {
   try {
     const store = await getStore();
     const read = await Promise.all(

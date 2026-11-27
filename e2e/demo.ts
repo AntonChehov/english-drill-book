@@ -29,10 +29,9 @@ export const failedLoad = /Failed to load resource|NetworkError|network connecti
  * that `pnpm build` writes, so the test does not depend on hashed names.
  */
 export function pdfLibraryFiles(): string[] {
-  const manifest = JSON.parse(readFileSync("dist/.vite/manifest.json", "utf8")) as Record<
-    string,
-    { file: string; src?: string }
-  >;
+  const manifest = JSON.parse(
+    readFileSync(`${process.env["PREVIEW_OUT_DIR"] ?? "dist"}/.vite/manifest.json`, "utf8"),
+  ) as Record<string, { file: string; src?: string }>;
   return Object.values(manifest)
     .filter((chunk) => chunk.src?.includes("node_modules/") && chunk.src.includes("pdfjs-dist"))
     .map((chunk) => chunk.file);

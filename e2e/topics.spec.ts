@@ -84,7 +84,7 @@ test.describe("PROG-008 Topics", () => {
 clean.describe("PROG-008 Topics before the demo", () => {
   clean("@req PROG-008 a clean browser is told to add the demo on Today", async ({ page }) => {
     await page.goto(addressOf("/topics"));
-    await expect(page.getByText("Темы появятся, когда вы добавите демо-книги")).toBeVisible();
+    await expect(page.getByText("Темы появятся вместе с программой")).toBeVisible();
     await page.getByRole("link", { name: "«Сегодня»" }).click();
     await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeVisible();
   });

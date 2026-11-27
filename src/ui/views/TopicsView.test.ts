@@ -5,6 +5,7 @@ import { getStore } from "../storage";
 import {
   click,
   demoChecked,
+  demoPacks,
   clearSiteData,
   freshStorage,
   markDoneElsewhere,
@@ -51,7 +52,7 @@ describe("Topics", () => {
 
     expect(textOf(document.querySelector("h1")!)).toBe("Темы");
     expect(textOf(document.querySelector(".lead")!)).toBe(
-      "Темы появятся, когда вы добавите демо-книги на экране «Сегодня».",
+      "Темы появятся вместе с программой. Попробовать демо можно на экране «Сегодня».",
     );
     expect(document.querySelector(".lead a")?.getAttribute("href")).toBe("/");
     expect(document.querySelector(".topic")).toBeNull();
@@ -141,4 +142,16 @@ describe("Topics", () => {
     await vi.waitFor(() => expect(document.querySelector(".topic")).toBeNull());
     expect(document.querySelector(".lead")?.textContent).toContain("Темы появятся");
   });
+});
+
+it("@req PROG-008 own books without a program do not offer the demo", async () => {
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  await seededStore([own]);
+  await mountApp("/topics");
+  await demoChecked();
+  expect(document.body.textContent).toContain("Темы появятся вместе с программой");
+  expect(document.body.textContent).not.toContain("Попробовать демо");
+  expect([...document.querySelectorAll("a")].some((link) => textOf(link) === "«Сегодня»")).toBe(
+    false,
+  );
 });

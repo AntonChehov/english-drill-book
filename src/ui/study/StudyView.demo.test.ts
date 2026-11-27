@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
 import type { Pack } from "../../domain/packs/types";
-import { demoState } from "../demo/state";
+import { useLibrary } from "../library/library";
 import { getStore } from "../storage";
 import {
   buttonNamed,
@@ -10,6 +10,7 @@ import {
   click,
   demoPacks,
   freshStorage,
+  seededStore,
   mountStudy,
   stubObservers,
   stubScreen,
@@ -37,7 +38,6 @@ const drills = "/study/demo-drills/1";
 
 beforeEach(async () => {
   adding.run = async () => demoPacks;
-  demoState.value = { phase: "loading" };
   await freshStorage();
   stubObservers();
   stubScreen(false);
@@ -70,7 +70,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
       expect(textOf(document.querySelector("h1")!)).toBe("Раздел 1. Глагол to be: am, is, are"),
     );
     expect(document.activeElement).toBe(document.querySelector("h1"));
-    expect(demoState.value.phase).toBe("added");
+    expect(useLibrary().demoBooks).toHaveLength(2);
     expect(await (await getStore()).getPacks()).toHaveLength(2);
   });
 
@@ -127,7 +127,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
         "на устройстве не хватает места",
       ),
     );
-    expect(demoState.value.phase).not.toBe("added");
+    expect(useLibrary().demoBooks).toHaveLength(0);
   });
 
   it("@req PROD-008 a unit of a book that is not a demo book is just not found", async () => {
@@ -135,4 +135,11 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
 
     expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден");
   });
+});
+
+it("@req PROD-002 an own book suppresses the demo offer at a demo address", async () => {
+  await seededStore([{ ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  await mountStudy(drills);
+  expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден");
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
 });

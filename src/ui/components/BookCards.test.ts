@@ -3,10 +3,10 @@ import { renderToString } from "vue/server-renderer";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneExercises, doneKey } from "../demo/progress";
-import type { DemoBookSummary } from "../demo/state";
+import type { BookSummary } from "../library/library";
 import BookCards from "./BookCards.vue";
 
-const books: DemoBookSummary[] = [
+const books: Pick<BookSummary, "id" | "title" | "units">[] = [
   { id: "whole", title: "Whole", units: [{ id: "1", title: "Один", exercises: ["1.1", "1.2"] }] },
   {
     id: "partial",

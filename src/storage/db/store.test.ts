@@ -1,4 +1,4 @@
-import { forceCloseDatabase, IDBObjectStore } from "fake-indexeddb";
+import { forceCloseDatabase, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DERIVATION, deriveExercise, emptyExerciseState, newAttempt } from "../../domain/progress";
 import { attemptOf, freshFactory, packOf, rawOpen, snapshot } from "./db.fixture";
@@ -364,6 +364,7 @@ describe("packs, drafts and settings", () => {
     const { store } = await setUp();
     const draft = { pack: "test-pack", exercise: "1.1", answers: { "1": "boxes" } };
 
+    await store.putPacks([packOf("test-pack")]);
     await store.putDraft(draft);
     expect(await store.getDraft("test-pack", "1.1")).toEqual(draft);
     await store.putDraft({ ...draft, answers: { "1": "boxes", "2": "cites" } });
@@ -426,5 +427,45 @@ describe("packs, drafts and settings", () => {
     expect(await again.getPacks()).toEqual([packOf("first")]);
     expect(await again.getAttempts("test-pack", "1.1")).toEqual([attempt]);
     expect(await again.getSetting("theme")).toBe("light");
+  });
+});
+
+describe("@req PACK-007 removing packs", () => {
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  it("removes their progress and settings, preserving another pack and skipping late drafts", async () => {
+    const { factory, store } = await setUp();
+    await store.putPacks([packOf("demo-course"), packOf("own")]);
+    await store.appendAttempt(attemptOf(1, { "1": "ok" }, "demo-course"));
+    await store.appendAttempt(attemptOf(2, { "1": "ok" }, "own"));
+    await store.putDraft({ pack: "demo-course", exercise: "1.1", answers: { "1": "demo" } });
+    await store.putDraft({ pack: "own", exercise: "1.1", answers: { "1": "own" } });
+    await store.putSetting("focusTopic", "t1");
+    await store.putSetting("pageZoom", { "demo-course": 2, own: 1.5 });
+    await store.removePacks(["demo-course"]);
+    await store.putDraft({ pack: "demo-course", exercise: "1.1", answers: { "1": "late" } });
+    expect(await store.getPacks()).toEqual([packOf("own")]);
+    expect(await store.getAttempts("demo-course", "1.1")).toEqual([]);
+    expect(await store.getAttempts("own", "1.1")).toHaveLength(1);
+    expect(await store.getDraft("demo-course", "1.1")).toBeUndefined();
+    expect(await store.getDraft("own", "1.1")).toBeDefined();
+    expect(await store.getSetting("focusTopic")).toBeUndefined();
+    expect(await store.getSetting("pageZoom")).toEqual({ own: 1.5 });
+    expect((await cached(factory)).map(({ pack }) => pack)).toEqual(["own"]);
+  });
+  it("rolls back the entire removal when a write fails", async () => {
+    const { factory, store } = await setUp();
+    await store.putPacks([packOf("demo-course")]);
+    await store.appendAttempt(attemptOf(1, { "1": "ok" }, "demo-course"));
+    const before = await snapshot(factory);
+    const original = IDBObjectStore.prototype.delete;
+    vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementation(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      if (this.name === "derived") throw new Error("refused");
+      return original.call(this, key);
+    });
+    await expect(store.removePacks(["demo-course"])).rejects.toThrow("Storage failed");
+    expect(await snapshot(factory)).toEqual(before);
   });
 });

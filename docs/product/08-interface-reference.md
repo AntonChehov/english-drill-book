@@ -14,16 +14,11 @@ On a narrow screen the top bar gives way to a compact bar fixed to the top of th
 
 ## Сегодня (Today)
 
-The first screen once a book is added. From top to bottom:
+On a clean start, two equally prominent cards offer the demo and explain that adding own books comes in the next update. The own-book card has no action yet.
 
-1. **Goal card.** A large badge with the current level; the goal as "A1 → B2"; one line "до B1: ещё N тем · пройдено X из Y тем"; a ladder with one row per level: its name, a bar of passed topics with a mark at the pass threshold, "X / Y тем".
-2. **Today card**, the main one. The header "Сегодня" with a link "другая тема" to Темы. The book and unit number in small print, the topic's title with its level as a tag. Then the lesson as numbered steps:
-   - **1. The course: the rule and its exercises · done / total**, with a primary button **Открыть юнит**, and a row of chips, one per exercise, labelled with its number and coloured by state: not started, started, done. A chip opens the unit at that exercise.
-   - **2. The drill book: practice · done / needed for the topic to pass**, with a row of chips "Упр. N", one per exercise chosen for this topic. A chip opens that exercise. When more are offered than needed, a note says so. When none are matched: "Для этой темы упражнения не подобраны — достаточно курса."
-   - **Topic status**: не начата, в процессе, пройдена.
-3. Beside it, in a second column on a wide screen: **Другие дела дня**, a checklist for the day, and **Прогресс по учебникам**, one bar per book with "X / Y тем".
+With the demo added, its program is active: a goal card shows the current level and level ladder, and a Today card shows the topic, its status, the course unit and exercise links. A daily checklist and the book cards follow. Each book card lists its units and done counts. **Убрать демо** asks for confirmation inline before deleting the demo and its progress.
 
-Before milestone 2 brings programs and levels, Today shows the Today card for the first unit not yet finished, and the progress of the books; the goal card and the checklist are absent.
+Own books are listed alongside the demo when both are stored. Without the demo there is no program: Today lists the own books and their units, without the goal, Today or checklist cards. Once an own book is stored, the demo is no longer offered.
 
 ## Темы (Topics)
 

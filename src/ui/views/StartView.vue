@@ -6,11 +6,14 @@ import { useTemplateRef } from "vue";
 import DailyChecklist from "../components/DailyChecklist.vue";
 import DemoBooks from "../components/DemoBooks.vue";
 import ProgramToday from "../components/ProgramToday.vue";
-import { demoBooks as books, useStoredProgress } from "../demo/program";
+import { useStoredProgress } from "../demo/program";
+import { useLibrary } from "../library/library";
+import BookCards from "../components/BookCards.vue";
 
 const program = useTemplateRef<InstanceType<typeof ProgramToday>>("program");
 
-useStoredProgress();
+const library = useLibrary();
+const books = useStoredProgress();
 </script>
 
 <template>
@@ -24,15 +27,36 @@ useStoredProgress();
     <DailyChecklist />
   </template>
   <DemoBooks @added="program?.focus()" />
-  <p v-if="books === undefined" class="own-books">
-    Свои книги можно будет добавить в библиотеке&nbsp;— она появится в следующей версии.
-  </p>
+  <BookCards
+    v-if="
+      library.ownBooks.length ||
+      library.unreadable.some((book) => !['demo-course', 'demo-drills'].includes(book.id))
+    "
+    :books="library.ownBooks"
+    :unreadable="
+      library.unreadable.filter((book) => !['demo-course', 'demo-drills'].includes(book.id))
+    "
+  />
+  <section v-if="library.demoOffered" class="own-books card">
+    <h2>Свои книги</h2>
+    <p>Свои книги можно будет добавить в следующей версии.</p>
+  </section>
 </template>
 
 <style scoped>
-.lead,
-.own-books {
+.lead {
   color: var(--color-muted);
+  margin: 0;
+}
+.own-books {
+  padding: 1rem;
+  margin: 1.5rem 0;
+}
+.own-books h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+.own-books p {
   margin: 0;
 }
 </style>

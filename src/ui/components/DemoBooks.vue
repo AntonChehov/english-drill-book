@@ -1,130 +1,120 @@
 <script setup lang="ts">
-// The demo section of the start screen: one button adds the two demo books, progress and failure
-// are said in place, and a failure offers to try again without a reload. The button stays where it
-// is while the books are read, inactive, so the focus stays on it. The books are shown as added
-// only once they are stored, and stay added after a reload and in other tabs.
-import { computed, nextTick, onMounted, onUnmounted, useTemplateRef } from "vue";
-import type { Pack } from "../../domain/packs/types";
-import {
-  failureMessage,
-  failureOf,
-  keepFailureMessage,
-  keepingMessage,
-  progressMessage,
-} from "../demo/messages";
-import { checkDemo } from "../demo/check";
-import { demoState, partialDemo, summaryOf } from "../demo/state";
-import { getStore, noteStorageFailure, onStoredDataChange } from "../storage";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { useLibrary } from "../library/library";
 import BookCards from "./BookCards.vue";
 
-const action = useTemplateRef<HTMLButtonElement>("action");
-/** The visitor added the demo: the start screen moves the focus to Today. */
+const library = useLibrary();
 const emit = defineEmits<{ added: [] }>();
-
-const reading = computed(() => demoState.value.phase === "reading");
+const action = useTemplateRef<HTMLButtonElement>("action");
+const remove = useTemplateRef<HTMLButtonElement>("remove");
+const cancelButton = useTemplateRef<HTMLButtonElement>("cancelButton");
+const confirming = ref(false);
+const removing = ref(false);
+const failed = ref(false);
+const reading = computed(() => library.adding.phase === "reading");
 const retrying = computed(
   () =>
-    demoState.value.phase === "failed" ||
-    (demoState.value.phase === "reading" && demoState.value.retry),
+    library.adding.phase === "failed" ||
+    (library.adding.phase === "reading" && library.adding.retry),
 );
-
-/** Reads the demo books from their PDFs into packs, saying which book is read. */
-async function readDemo(retry: boolean): Promise<readonly Pack[]> {
-  const { addDemo } = await import("../demo/add-demo");
-  return addDemo((progress) => {
-    demoState.value = { phase: "reading", message: progressMessage(progress), retry };
-  });
-}
-
-/**
- * Reads the demo books, unless they were read before a failure to keep them, and stores them.
- * `quietly` when the app does it by itself on start: the focus is left where it is.
- */
-async function add(quietly = false) {
+const demoUnreadable = computed(() =>
+  library.unreadable.filter(({ id }) => id === "demo-course" || id === "demo-drills"),
+);
+const showOffer = computed(
+  () =>
+    library.demoOffered ||
+    (library.program === undefined &&
+      library.ownBooks.length === 0 &&
+      library.unreadable.length === demoUnreadable.value.length &&
+      (library.demoBooks.length > 0 || demoUnreadable.value.length > 0)),
+);
+async function add() {
   if (reading.value) return;
-  const retry = retrying.value;
-  let packs = demoState.value.phase === "failed" ? demoState.value.packs : undefined;
-  demoState.value = {
-    phase: "reading",
-    message: packs === undefined ? "Загружаем демо-книги…" : keepingMessage,
-    retry,
-  };
+  const added = await library.addDemo();
+  await nextTick();
+  if (added) emit("added");
+  else action.value?.focus();
+}
+async function ask() {
+  confirming.value = true;
+  failed.value = false;
+  await nextTick();
+  cancelButton.value?.focus();
+}
+async function cancel() {
+  if (removing.value) return;
+  confirming.value = false;
+  await nextTick();
+  remove.value?.focus();
+}
+async function confirm() {
+  if (removing.value) return;
+  removing.value = true;
   try {
-    packs ??= await readDemo(retry);
-    await (await getStore()).putPacks(packs);
-    demoState.value = { phase: "added", books: summaryOf(packs) };
-    await nextTick();
-    if (!quietly) emit("added");
-  } catch (error) {
-    noteStorageFailure(error);
-    demoState.value =
-      packs === undefined
-        ? { phase: "failed", message: failureMessage(failureOf(error)) }
-        : { phase: "failed", message: keepFailureMessage(error), packs };
-    await nextTick();
-    if (!quietly) action.value?.focus();
+    await library.removeDemo();
+    confirming.value = false;
+  } catch {
+    failed.value = true;
+  } finally {
+    removing.value = false;
   }
 }
-
-const check = () => checkDemo(() => add(true));
-
-let stopWatching: (() => void) | undefined;
-onMounted(() => {
-  void check();
-  stopWatching = onStoredDataChange(() => void check());
-});
-onUnmounted(() => stopWatching?.());
 </script>
 
 <template>
   <section
+    v-if="showOffer || library.demoBooks.length || demoUnreadable.length"
     class="demo"
-    :class="{ 'offer card': demoState.phase !== 'added' }"
+    :class="{ 'offer card': showOffer }"
     aria-labelledby="demo-heading"
   >
-    <h2 id="demo-heading">
-      {{ demoState.phase === "added" ? "Демо-книги добавлены" : "Демо-книги" }}
-    </h2>
-
-    <p v-if="demoState.phase !== 'added'">
+    <h2 id="demo-heading">{{ library.program ? "Демо-книги добавлены" : "Демо-книги" }}</h2>
+    <p v-if="showOffer">
       Две короткие книги, написанные для этого приложения: курс грамматики и сборник упражнений к
       нему. Файлы загружаются с этого сайта, выбирать ничего не нужно.
     </p>
-    <p v-if="demoState.phase === 'failed'" class="failure" role="alert">
-      {{ demoState.message }}
+    <p v-if="library.adding.phase === 'failed'" class="failure" role="alert">
+      {{ library.adding.message }}
     </p>
     <button
-      v-if="demoState.phase !== 'added'"
+      v-if="showOffer"
       ref="action"
       type="button"
       class="action"
       :aria-disabled="reading ? 'true' : undefined"
-      @click="add()"
+      @click="add"
     >
       {{ retrying ? "Попробовать ещё раз" : "Попробовать демо" }}
     </button>
-
-    <!-- The live region is always in the page, so its first message is announced. -->
     <p class="status" role="status">
-      {{ demoState.phase === "reading" ? demoState.message : "" }}
+      {{ library.adding.phase === "reading" ? library.adding.message : "" }}
     </p>
-
+    <p v-if="library.program" class="kept">
+      Обе книги прочитаны и сохранены в этом браузере: они останутся здесь и после перезагрузки
+      страницы. Выберите раздел, чтобы открыть его страницы и упражнения.
+    </p>
     <BookCards
-      v-if="
-        (demoState.phase === 'idle' || demoState.phase === 'failed') &&
-        (partialDemo.books.length > 0 || partialDemo.unreadable.length > 0)
-      "
-      :books="partialDemo.books"
-      :unreadable="partialDemo.unreadable"
+      v-if="library.demoBooks.length || demoUnreadable.length"
+      :books="library.demoBooks"
+      :unreadable="demoUnreadable"
     />
-
-    <template v-if="demoState.phase === 'added'">
-      <p class="kept">
-        Обе книги прочитаны и сохранены в этом браузере: они останутся здесь и после перезагрузки
-        страницы. Выберите раздел, чтобы открыть его страницы и упражнения.
-      </p>
-      <BookCards :books="demoState.books" />
-    </template>
+    <div
+      v-if="library.demoBooks.length || demoUnreadable.length"
+      class="removal"
+      @keydown.esc.prevent="cancel"
+    >
+      <button v-if="!confirming" ref="remove" type="button" :disabled="reading" @click="ask">
+        Убрать демо
+      </button>
+      <template v-else>
+        <p>Убрать демо и его прогресс?</p>
+        <button type="button" :disabled="removing" @click="confirm">Да, убрать</button>
+        <button ref="cancelButton" type="button" :disabled="removing" @click="cancel">
+          Отмена
+        </button>
+      </template>
+      <p v-if="failed" role="alert" class="failure">Демо не удалось убрать. Попробуйте ещё раз.</p>
+    </div>
   </section>
 </template>
 
@@ -164,5 +154,14 @@ h2 {
 .kept {
   color: var(--color-muted);
   margin: 0;
+}
+.removal {
+  margin-top: 1rem;
+}
+.removal p {
+  margin: 0 0 0.5rem;
+}
+.removal button + button {
+  margin-left: 0.5rem;
 }
 </style>

@@ -2,11 +2,10 @@
 // exposes the views of the domain and the actions that append attempts. Components show what it
 // gives and call its actions; none of them reaches the store.
 
-import { computed, onMounted, reactive, ref, shallowRef } from "vue";
+import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import type { Pack, Unit } from "../../domain/packs/types";
 import { demoBooks } from "../../domain/books/demo/profiles";
-import { failureMessage, failureOf, keepFailureMessage, progressMessage } from "../demo/messages";
-import { demoState, summaryOf } from "../demo/state";
+import { useLibrary } from "../library/library";
 import { getStore, noteStorageFailure } from "../storage";
 import { useAttempts, viewOf } from "./attempts";
 import { useDrafts } from "./drafts";
@@ -38,6 +37,7 @@ export function useUnit(
   unitId: string,
   { editing }: { readonly editing: () => EditedField | undefined },
 ) {
+  const library = useLibrary();
   const phase = ref<UnitPhase>("loading");
   const pack = shallowRef<Pack>();
   const unit = shallowRef<Unit>();
@@ -61,6 +61,10 @@ export function useUnit(
     editing,
     setAnswer,
     writeUnsaved,
+    missing: () => {
+      phase.value = "not-found";
+      pack.value = undefined;
+    },
   });
 
   const unitIndex = computed(() =>
@@ -76,10 +80,17 @@ export function useUnit(
   async function load() {
     phase.value = "loading";
     try {
+      await library.load();
+      if (library.status === "failed") {
+        phase.value = "failed";
+        return;
+      }
       const opened = await openUnit(await getStore(), packId, unitId);
       if ("missing" in opened) {
         phase.value =
-          opened.missing === "pack" && demoBook !== undefined ? "demo-missing" : "not-found";
+          opened.missing === "pack" && demoBook !== undefined && library.demoOffered
+            ? "demo-missing"
+            : "not-found";
         return;
       }
       pack.value = opened.pack;
@@ -101,24 +112,29 @@ export function useUnit(
   async function addDemoAndOpen() {
     if (adding.value.phase === "adding") return;
     adding.value = { phase: "adding", message: "Загружаем демо-книги…" };
-    let packs: readonly Pack[] | undefined;
-    try {
-      const { addDemo } = await import("../demo/add-demo");
-      packs = await addDemo((step) => {
-        adding.value = { phase: "adding", message: progressMessage(step) };
-      });
-      await (await getStore()).putPacks(packs);
-      demoState.value = { phase: "added", books: summaryOf(packs) };
+    const added = await library.addDemo();
+    if (added) {
       adding.value = { phase: "idle" };
       await load();
-    } catch (error) {
-      noteStorageFailure(error);
-      adding.value = {
-        phase: "failed",
-        message: packs === undefined ? failureMessage(failureOf(error)) : keepFailureMessage(error),
-      };
+    } else if (library.adding.phase === "failed") {
+      adding.value = { phase: "failed", message: library.adding.message };
     }
   }
+  watch(
+    () => library.adding,
+    (value) => {
+      if (value.phase === "reading") adding.value = { phase: "adding", message: value.message };
+    },
+  );
+  watch(
+    () => library.books,
+    (books) => {
+      if (phase.value === "ready" && !books.some((book) => book.id === packId)) {
+        phase.value = "not-found";
+        pack.value = undefined;
+      }
+    },
+  );
 
   onMounted(() => void load());
 

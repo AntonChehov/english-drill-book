@@ -71,7 +71,9 @@ describe("Today with no demo added", () => {
     expect(textOf(document.querySelector("h1")!)).toBe("English Drill Book");
     expect(heading("Демо-книги")).toBeDefined();
     expect(buttonsNamed("Попробовать демо")).toHaveLength(1);
-    expect(document.body.textContent).toContain("она появится в следующей версии");
+    expect(document.body.textContent).toContain(
+      "Свои книги можно будет добавить в следующей версии",
+    );
     expect(heading("Цель")).toBeUndefined();
   });
 
@@ -97,7 +99,9 @@ describe("Today with no demo added", () => {
     expect(stored.map((pack) => pack.id)).toEqual(demoPacks.map((pack) => pack.id));
     expect(document.body.textContent).toContain("Everyday Grammar: A Demo Course");
     expect(document.body.textContent).toContain("Everyday Grammar: Demo Drills");
-    expect(document.body.textContent).not.toContain("она появится в следующей версии");
+    expect(document.body.textContent).not.toContain(
+      "Свои книги можно будет добавить в следующей версии",
+    );
   });
 
   it("@req PROG-014 once the demo is added the focus moves to Today and the program is shown above the books", async () => {
@@ -313,4 +317,48 @@ describe("the checklist of the day", () => {
     );
     expect(box.checked).toBe(false);
   });
+});
+
+describe("@req PACK-007 @req PROG-013 removing the demo", () => {
+  it("confirms inline, restores focus on cancel and keeps own books after removal", async () => {
+    const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+    await seededStore([...demoPacks, own]);
+    await openToday();
+    await vi.waitFor(() => expect(heading("Демо-книги добавлены")).toBeDefined());
+    await click(buttonNamed("Убрать демо"));
+    expect(document.activeElement).toBe(buttonNamed("Отмена"));
+    buttonNamed("Отмена").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await flushPromises();
+    expect(document.activeElement).toBe(buttonNamed("Убрать демо"));
+    await click(buttonNamed("Убрать демо"));
+    await click(buttonNamed("Да, убрать"));
+    await vi.waitFor(() => expect(heading("Цель")).toBeUndefined());
+    expect(document.body.textContent).toContain("My practice");
+    expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+    expect((await (await getStore()).getPacks()).map((p) => (p as { id: string }).id)).toEqual([
+      "own-book",
+    ]);
+  });
+  it("keeps the cards and says when removal fails", async () => {
+    const store = await seededStore();
+    await openToday();
+    await vi.waitFor(() => expect(buttonsNamed("Убрать демо")).toHaveLength(1));
+    vi.spyOn(store, "removePacks").mockRejectedValueOnce(new StorageError("failed"));
+    await click(buttonNamed("Убрать демо"));
+    await click(buttonNamed("Да, убрать"));
+    expect(alertText()).toContain("Демо не удалось убрать");
+    expect(await store.getPacks()).toHaveLength(2);
+  });
+});
+
+it("@req PROD-011 @req PROD-002 own and unreadable packs are shown without a demo offer", async () => {
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  await seededStore([own, { id: "broken", version: "0" } as never]);
+  await openToday();
+  expect(document.body.textContent).toContain("My practice");
+  expect(document.body.textContent).toContain("Книгу не удалось прочитать");
+  expect(buttonsNamed("Попробовать демо")).toHaveLength(0);
+  expect(heading("Цель")).toBeUndefined();
 });
