@@ -39,7 +39,13 @@ Topics SHALL list every topic in order, grouped by level, with its state (not st
 
 - **GIVEN** a clean browser
 - **WHEN** the learner opens «Темы»
-- **THEN** it says the topics appear once the demo is added and links to Today
+- **THEN** it says topics come with a program and links to Today, where the demo is offered
+
+#### Scenario: Own books without a program
+
+- **GIVEN** an own book is stored and the demo is not
+- **WHEN** the learner opens «Темы»
+- **THEN** it says topics come with a program and offers no demo
 
 #### Scenario: Reached from Today
 

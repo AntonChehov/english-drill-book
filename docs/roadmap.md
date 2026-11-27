@@ -88,3 +88,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-11-26 — `comment-cleanup` (pull request #45): comments state reasons in words, with no design or requirement references outside tests; the speed test runs alone after a warm-up; the owner writes the core of each slice. Archived.
 - 2026-11-26 — `ui-coverage` (pull request #46): tests for `src/ui` and `src/storage`, thresholds of 70 percent of lines and branches beside 95 percent. Archived.
 - 2026-11-26 — `study-split` (pull request #47): `useUnit` splits into reading, drafts, attempts and the reread, the state no longer reads the DOM, and the study and pages views split into components. Archived.
+- 2026-11-27 — M2 slice 1, library foundation (`library-store`, pull request #48): one Pinia library store, demo removal with its progress, and stored own books shown in Today when there is no program. Archived.
