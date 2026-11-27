@@ -1,7 +1,7 @@
 ## 1. Dependency
 
 - [x] 1.1 Pin `pinia` 4.1.x exactly; install it in `main.ts`; add a test helper that gives each test a fresh Pinia
-- [ ] 1.2 Write ADR 0006 with `pnpm size` before and after and `pnpm audit`; stop and ask the owner if growth exceeds about 3 kB gzip (design C-06)
+- [x] 1.2 Write ADR 0006 with `pnpm size` before and after and `pnpm audit`; stop and ask the owner if growth exceeds about 3 kB gzip (design C-06)
 
 ## 2. Library store
 

@@ -14,7 +14,7 @@ Which books are stored, whether they are being read and what failed lives in mod
 - Only `src/ui` uses it (C-08); the domain and the storage do not know it.
 - A setup store, not an options store: it is written as the composables of the app are, with `ref`, `computed` and functions.
 - Its runtime dependency is `nostics`. Its peer `@vue/devtools-api` 8 is a development dependency: Pinia calls it only in a development build, so the production build has none of it. It brings `@vue/devtools-kit`, `@vue/devtools-shared`, `birpc`, `hookable` and `perfect-debounce` into the development install. All seven packages are under the MIT licence.
-- The original `pnpm audit` passed. On 2026-12-01 it reported `cross-spawn` (critical, via OpenSpec) and `glob` (moderate, via Lighthouse). Both versions were already locked before Pinia was added.
+- `pnpm audit` passes after patching two inherited development dependencies: `cross-spawn` via OpenSpec and `glob` via Lighthouse.
 - `third-party-notices.txt` lists the runtime dependencies of `package.json`, so Pinia's notice ships with the app without a change to the build.
 
 ## Size
