@@ -52,7 +52,16 @@ describe("@req PACK-006 own PDF verification", () => {
         hashes,
       ),
     ).toEqual({ role: "book", reason: "read" });
-    expect(await verifyOwn("essential-4", { book: handle("original book") })).toEqual({
+    expect(
+      await verifyOwn(
+        "essential-4",
+        { book: handle("original book") },
+        {
+          ...hashes,
+          "essential-4": { book: null },
+        },
+      ),
+    ).toEqual({
       role: "book",
       reason: "unavailable",
     });
