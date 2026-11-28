@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
+import { verifyOwn } from "../../storage/pdf/verify-own";
 import { getStore } from "../storage";
 import {
   buttonNamed,
@@ -14,6 +15,10 @@ import {
   stubObservers,
   stubScreen,
 } from "../testing/study.fixture";
+
+vi.mock("../../storage/pdf/verify-own", () => ({
+  verifyOwn: vi.fn<() => Promise<undefined>>().mockResolvedValue(undefined),
+}));
 
 const openFile = vi.fn<() => Promise<FileSystemFileHandle[]>>();
 const file = (name: string) => ({ kind: "file", name }) as FileSystemFileHandle;
@@ -87,4 +92,43 @@ it("@req PROD-002 @req PROD-011 @req DATA-004 @req PACK-005 offers the form besi
   await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
   expect(put).toHaveBeenCalledTimes(2);
   expect(await store.getPacks()).toHaveLength(2);
+});
+
+it("@req PACK-006 ignores a picker that finishes after a save starts", async () => {
+  const store = await seededStore();
+  await today();
+  await form();
+  openFile.mockResolvedValueOnce([file("book.pdf")]);
+  await click(buttonNamed("Выбрать PDF книги"));
+  let finish!: (handles: FileSystemFileHandle[]) => void;
+  openFile.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  buttonNamed("Выбрать PDF книги").click();
+  await click(buttonNamed("Сохранить выбор"));
+  finish([file("late.pdf")]);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
+  expect((await store.getOwnBook())?.documents.book?.name).toBe("book.pdf");
+  expect(document.body.textContent).not.toContain("late.pdf");
+});
+
+it("@req PACK-006 does not save after the form unmounts during verification", async () => {
+  const store = await seededStore();
+  let finish!: (result: undefined) => void;
+  vi.mocked(verifyOwn).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await today();
+  await form();
+  openFile.mockResolvedValueOnce([file("book.pdf")]);
+  await click(buttonNamed("Выбрать PDF книги"));
+  buttonNamed("Сохранить выбор").click();
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  resetApp();
+  finish(undefined);
+  await vi.waitFor(async () => expect(await store.getOwnBook()).toBeUndefined());
 });

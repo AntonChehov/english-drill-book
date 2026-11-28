@@ -1,6 +1,34 @@
 import { test, expect } from "./fixtures";
 import { addDemo } from "./demo";
 import { completeInStore, todayCard } from "./study";
+import hashes from "../src/domain/books/own-hashes.json" with { type: "json" };
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((expected: string | null) => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (algorithm, data) => {
+      const bytes =
+        data instanceof ArrayBuffer
+          ? new Uint8Array(data)
+          : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      if (expected && new TextDecoder().decode(bytes) === "original fixture") {
+        return Uint8Array.from(expected.match(/../g)!, (pair) => parseInt(pair, 16)).buffer;
+      }
+      return digest(algorithm, data);
+    };
+    // The fake handles survive IndexedDB cloning; their test-only method must survive too.
+    // eslint-disable-next-line no-extend-native
+    Object.defineProperty(Object.prototype, "getFile", {
+      configurable: true,
+      value: async function (this: { name: string }) {
+        return new File(
+          [this.name === "wrong.pdf" ? "wrong fixture" : "original fixture"],
+          this.name,
+        );
+      },
+    });
+  }, hashes["essential-4"].book);
+});
 
 test.describe("own book selection", () => {
   test("@req PROD-002 @req PROD-007 @req DATA-001 @req PACK-005 keyboard selection preserves demo and progress without sending learner data", async ({
@@ -262,4 +290,42 @@ test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Ente
   await release();
   await expect(page.getByText("Выбор удалён")).toBeVisible();
   await expect(navigation).toBeFocused();
+});
+
+test("@req PACK-006 refuses a replacement and allows keyboard recovery", async ({ page }) => {
+  await page.addInitScript(() => {
+    const names = ["first.pdf", "wrong.pdf", "correct.pdf"];
+    Object.defineProperty(window, "showOpenFilePicker", {
+      value: async () => {
+        const index = Number(sessionStorage.getItem("fixtureIndex") ?? "0");
+        sessionStorage.setItem("fixtureIndex", String(index + 1));
+        return [{ kind: "file", name: names[index] }];
+      },
+    });
+  });
+  await addDemo(page);
+  await completeInStore(page, ["demo-course/1.1"]);
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
+  const save = page.getByRole("button", { name: "Сохранить выбор" });
+  await choose.click();
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await choose.click();
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("PDF книги: Файл не соответствует");
+  await page.reload();
+  await expect(todayCard(page)).toContainText("сделано 1 из 3");
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await expect(page.getByText("first.pdf")).toBeVisible();
+  await choose.focus();
+  await page.keyboard.press("Enter");
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await expect(page.getByText("correct.pdf")).toBeVisible();
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from "vue";
 import {
   editions,
   missingRoles,
@@ -7,9 +7,16 @@ import {
   type Documents,
   type EditionId,
 } from "../../domain/books/own";
+import { verifyOwn } from "../../storage/pdf/verify-own";
 import { canPickPdf, pickPdf } from "../../storage/pdf/picker";
 import { getStore, noteStorageFailure } from "../storage";
 
+let active = true;
+let revision = 0;
+onBeforeUnmount(() => {
+  active = false;
+  revision++;
+});
 const supported = canPickPdf();
 const opened = ref(false);
 const busy = ref(false);
@@ -55,12 +62,14 @@ async function open() {
   }
 }
 async function close() {
+  revision++;
   opened.value = false;
   error.value = "";
   await nextTick();
   action.value?.focus();
 }
 function changeEdition() {
+  revision++;
   documents.value = {};
   attempted.value = false;
   error.value = "";
@@ -68,14 +77,17 @@ function changeEdition() {
 }
 async function choose(role: DocumentRole) {
   error.value = "";
+  const currentRevision = ++revision;
   try {
     const handle = await pickPdf();
+    if (!active || !opened.value || busy.value || revision !== currentRevision) return;
     if (handle === "not-pdf") error.value = "Выберите файл PDF. Попробуйте ещё раз.";
     else if (handle) {
       documents.value = { ...documents.value, [role]: handle };
       message.value = "";
     }
   } catch {
+    if (!active || !opened.value || busy.value || revision !== currentRevision) return;
     error.value = "Не удалось выбрать файл. Попробуйте ещё раз.";
   }
 }
@@ -86,8 +98,23 @@ async function save() {
   message.value = "";
   if (missing.value.length) return;
   busy.value = true;
+  revision++;
+  const selection = { edition: edition.value, documents: documents.value };
   try {
-    await (await getStore()).putOwnBook({ edition: edition.value, documents: documents.value });
+    const failure = await verifyOwn(selection.edition, selection.documents);
+    if (!active) return;
+    if (failure) {
+      const detail = {
+        unavailable: "Проверка этого издания пока недоступна.",
+        read: "Не удалось прочитать файл. Выберите его ещё раз.",
+        mismatch: "Файл не соответствует выбранному изданию. Выберите другой файл.",
+      }[failure.reason];
+      error.value = `${labels[failure.role]}: ${detail}`;
+      return;
+    }
+    const store = await getStore();
+    if (!active) return;
+    await store.putOwnBook(selection);
     saved.value = true;
     message.value = "Выбор сохранён.";
   } catch (caught) {
