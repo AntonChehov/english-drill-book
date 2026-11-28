@@ -41,6 +41,13 @@ describe("@req PACK-006 own PDF verification", () => {
     ).toBeUndefined();
     expect(
       await verifyOwn(
+        "golitsynsky-9",
+        { exercises: handle("original exercises"), keys: handle("wrong keys") },
+        hashes,
+      ),
+    ).toEqual({ role: "keys", reason: "mismatch" });
+    expect(
+      await verifyOwn(
         "essential-4",
         {
           book: {

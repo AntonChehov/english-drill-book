@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
 import { verifyOwn } from "../../storage/pdf/verify-own";
 import { getStore } from "../storage";
+import * as storage from "../storage";
 import {
   buttonNamed,
   buttonsNamed,
@@ -116,6 +117,7 @@ it("@req PACK-006 ignores a picker that finishes after a save starts", async () 
 
 it("@req PACK-006 does not save after the form unmounts during verification", async () => {
   const store = await seededStore();
+  const put = vi.spyOn(store, "putOwnBook");
   let finish!: (result: undefined) => void;
   vi.mocked(verifyOwn).mockReturnValueOnce(
     new Promise((resolve) => {
@@ -126,9 +128,35 @@ it("@req PACK-006 does not save after the form unmounts during verification", as
   await form();
   openFile.mockResolvedValueOnce([file("book.pdf")]);
   await click(buttonNamed("Выбрать PDF книги"));
+  const get = vi.spyOn(storage, "getStore");
   buttonNamed("Сохранить выбор").click();
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   resetApp();
   finish(undefined);
-  await vi.waitFor(async () => expect(await store.getOwnBook()).toBeUndefined());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(get).not.toHaveBeenCalled();
+  expect(put).not.toHaveBeenCalled();
+  expect(await store.getOwnBook()).toBeUndefined();
+});
+
+it("@req PACK-006 does not save after the form unmounts while storage opens", async () => {
+  const store = await seededStore();
+  const put = vi.spyOn(store, "putOwnBook");
+  await today();
+  await form();
+  openFile.mockResolvedValueOnce([file("book.pdf")]);
+  await click(buttonNamed("Выбрать PDF книги"));
+  let finish!: (value: typeof store) => void;
+  const get = vi.spyOn(storage, "getStore").mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  buttonNamed("Сохранить выбор").click();
+  await vi.waitFor(() => expect(get).toHaveBeenCalled());
+  resetApp();
+  finish(store);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(put).not.toHaveBeenCalled();
+  expect(await store.getOwnBook()).toBeUndefined();
 });
