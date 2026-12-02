@@ -21,6 +21,7 @@ export const STORES = {
   settings: "settings",
   /** The daily blocks ticked on each day, from version 2. Key `day`. */
   days: "days",
+  ownBook: "ownBook",
 } as const;
 
 /** The indexes of the attempt log. */
@@ -47,8 +48,17 @@ const version2: Migration = (database) => {
   database.createObjectStore(STORES.days, { keyPath: "day" });
 };
 
+const version3: Migration = (database) => {
+  database.createObjectStore(STORES.ownBook);
+};
+
 /** `MIGRATIONS[n]` upgrades from version `n − 1` to `n`. */
-export const MIGRATIONS: readonly (Migration | undefined)[] = [undefined, version1, version2];
+export const MIGRATIONS: readonly (Migration | undefined)[] = [
+  undefined,
+  version1,
+  version2,
+  version3,
+];
 
 /** The version of the schema this build of the app writes. */
 export const SCHEMA_VERSION = MIGRATIONS.length - 1;

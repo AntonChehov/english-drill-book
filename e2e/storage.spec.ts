@@ -9,6 +9,7 @@ import {
   demoPdf,
   demoTitles,
   newerHeading,
+  newerSchemaVersion,
   pdfLibraryFiles,
   refuseStorage,
   retryButton,
@@ -202,7 +203,7 @@ test.describe("DATA-005 Versioned schema", () => {
       await expect(page.getByRole("button")).toHaveText(["Обновить страницу"]);
       await expect(page.getByRole("link")).toHaveCount(0);
       expect(await databaseOf(page)).toEqual({
-        version: 3,
+        version: newerSchemaVersion,
         stores: { future: [{ id: "kept", n: 1 }] },
       });
 
@@ -221,9 +222,9 @@ test.describe("DATA-005 Versioned schema", () => {
       await expect(addedHeading(other)).toBeVisible();
 
       const version = await other.evaluate(
-        (name) =>
+        ({ name, newer }) =>
           new Promise<number>((resolve, reject) => {
-            const request = indexedDB.open(name, 3);
+            const request = indexedDB.open(name, newer);
             request.addEventListener("blocked", () => reject(new Error("blocked")));
             request.addEventListener("error", () => reject(request.error));
             request.addEventListener("success", () => {
@@ -231,10 +232,10 @@ test.describe("DATA-005 Versioned schema", () => {
               resolve(request.result.version);
             });
           }),
-        databaseName,
+        { name: databaseName, newer: newerSchemaVersion },
       );
 
-      expect(version).toBe(3);
+      expect(version).toBe(newerSchemaVersion);
       await expect(newerHeading(page)).toBeVisible();
       await expect(page.getByRole("button")).toHaveText(["Обновить страницу"]);
     },

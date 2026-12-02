@@ -65,3 +65,16 @@ for (const [system, chosen] of [
     expect(await seriousViolations(page)).toEqual([]);
   });
 }
+
+test("@req PROD-007 the own-book form has no serious accessibility violations", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: async () => [] });
+  });
+  await page.goto(addressOf("/"));
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("button", { name: "Сохранить выбор" }).click();
+  expect(await seriousViolations(page)).toEqual([]);
+});

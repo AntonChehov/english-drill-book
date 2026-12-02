@@ -6,6 +6,7 @@ import { useTemplateRef } from "vue";
 import DailyChecklist from "../components/DailyChecklist.vue";
 import DemoBooks from "../components/DemoBooks.vue";
 import LibraryFailure from "../components/LibraryFailure.vue";
+import OwnBook from "../components/OwnBook.vue";
 import ProgramToday from "../components/ProgramToday.vue";
 import { useStoredProgress } from "../demo/program";
 import { useLibrary } from "../library/library";
@@ -39,26 +40,12 @@ const books = useStoredProgress();
       library.unreadable.filter((book) => !['demo-course', 'demo-drills'].includes(book.id))
     "
   />
-  <section v-if="library.demoOffered" class="own-books card">
-    <h2>Свои книги</h2>
-    <p>Свои книги можно будет добавить в следующей версии.</p>
-  </section>
+  <OwnBook />
 </template>
 
 <style scoped>
 .lead {
   color: var(--color-muted);
-  margin: 0;
-}
-.own-books {
-  padding: 1rem;
-  margin: 1.5rem 0;
-}
-.own-books h2 {
-  font-size: 1.25rem;
-  margin: 0 0 0.75rem;
-}
-.own-books p {
   margin: 0;
 }
 </style>

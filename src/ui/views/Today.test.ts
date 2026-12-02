@@ -66,14 +66,14 @@ const blockNamed = (title: string): HTMLInputElement => {
 };
 
 describe("Today with no demo added", () => {
-  it("@req PROD-002 offers the demo and says own books come in a later version", async () => {
+  it("@req PROD-002 offers the demo and explains which browsers can choose files", async () => {
     await openToday();
 
     expect(textOf(document.querySelector("h1")!)).toBe("English Drill Book");
     expect(heading("Демо-книги")).toBeDefined();
     expect(buttonsNamed("Попробовать демо")).toHaveLength(1);
     expect(document.body.textContent).toContain(
-      "Свои книги можно будет добавить в следующей версии",
+      "Выбор файлов доступен в Chrome и Edge на компьютере.",
     );
     expect(heading("Цель")).toBeUndefined();
   });

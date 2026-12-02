@@ -4,6 +4,7 @@
 // one transaction; every function settles when its transaction has committed or not, and rejects
 // with a `StorageError`.
 
+import type { OwnBook } from "../../domain/books/own";
 import { demoProgram } from "../../domain/programs";
 import type { Pack } from "../../domain/packs/types";
 import {
@@ -69,6 +70,9 @@ export interface LibrarySnapshot {
 }
 
 export interface Store {
+  getOwnBook(): Promise<OwnBook<FileSystemFileHandle> | undefined>;
+  putOwnBook(selection: OwnBook<FileSystemFileHandle>): Promise<void>;
+  clearOwnBook(): Promise<void>;
   /** Every stored pack, as stored: the caller validates each before it uses it. */
   getPacks(): Promise<unknown[]>;
   getLibrarySnapshot(): Promise<LibrarySnapshot>;
@@ -306,6 +310,17 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
   }
 
   return {
+    getOwnBook: () => getOne<OwnBook<FileSystemFileHandle>>(STORES.ownBook, "selection"),
+    putOwnBook: (selection) =>
+      write([STORES.ownBook], (tx) => {
+        tx.store(STORES.ownBook).put(selection, "selection");
+        return () => undefined;
+      }),
+    clearOwnBook: () =>
+      write([STORES.ownBook], (tx) => {
+        tx.store(STORES.ownBook).delete("selection");
+        return () => undefined;
+      }),
     getLibrarySnapshot: () =>
       run([STORES.packs, STORES.settings], "readonly", (tx) => {
         let packs: unknown[] = [];
