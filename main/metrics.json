@@ -2,36 +2,36 @@
   "size": {
     "js": {
       "files": [
-        "assets/index-D7PF_V-s.js",
+        "assets/index-121kWk6t.js",
         "assets/preload-helper-7y9sWmk5.js",
         "assets/profiles-NbxL-cWu.js",
-        "assets/program-BTP0NXhq.js",
-        "assets/router-BdaanQIX.js"
+        "assets/program-M15vVXwN.js",
+        "assets/router-CmHGRDPD.js"
       ],
-      "bytes": 157497,
-      "gzip": 59901,
+      "bytes": 164444,
+      "gzip": 62170,
       "budget": 120000
     },
     "css": {
       "files": [
         "assets/index--joFxLjD.css",
         "assets/program-Dx1LPTIC.css",
-        "assets/router-vZjMxxsq.css"
+        "assets/router-D0PgDB7o.css"
       ],
-      "bytes": 11455,
-      "gzip": 3090,
+      "bytes": 11809,
+      "gzip": 3169,
       "budget": 20000
     },
     "later": [
       {
-        "file": "assets/StudyView-CLfmwM3r.js",
-        "bytes": 51553,
-        "gzip": 18219
+        "file": "assets/StudyView-C9GMHKSk.js",
+        "bytes": 51550,
+        "gzip": 18209
       },
       {
-        "file": "assets/TopicsView-dNAOYdpS.js",
+        "file": "assets/TopicsView-Cdlrhysz.js",
         "bytes": 2656,
-        "gzip": 1451
+        "gzip": 1452
       },
       {
         "file": "assets/add-demo-DGmpH07M.js",
@@ -70,34 +70,34 @@
       }
     ]
   },
-  "sha": "c4e4c0630b7c6122dc10c31d3090be2e588e2e51",
+  "sha": "d91575a727f296dc7068520b097dff88c0b887d6",
   "tests": {
     "unit": {
-      "tests": 1028,
-      "passed": 1028,
+      "tests": 1040,
+      "passed": 1040,
       "failed": 0,
       "skipped": 0
     },
     "e2e": {
-      "tests": 399,
-      "passed": 396,
+      "tests": 406,
+      "passed": 403,
       "failed": 0,
       "skipped": 3
     }
   },
   "coverage": {
-    "lines": 95.8,
-    "branches": 89.82,
-    "functions": 95.1,
-    "statements": 94.66
+    "lines": 95.72,
+    "branches": 89.66,
+    "functions": 95.27,
+    "statements": 94.45
   },
   "lighthouse": {
-    "performance": 100,
+    "performance": 98,
     "accessibility": 100,
     "best-practices": 100,
     "seo": 91
   },
   "pipeline": {
-    "seconds": 191
+    "seconds": 213
   }
 }
