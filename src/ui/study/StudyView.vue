@@ -59,7 +59,7 @@ onUnmounted(() => {
 });
 
 const narrow = useNarrow();
-const preferences = useStudyPreferences();
+const preferences = useStudyPreferences(study.installations);
 /** The collapsed panel; none below 1024 px, where the panels are stacked. */
 const collapsed = computed(() => (narrow.value ? undefined : preferences.collapsed.value));
 

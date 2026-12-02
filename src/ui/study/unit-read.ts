@@ -53,6 +53,7 @@ export interface TopicOfUnit {
 /** A unit the store holds, read for the screen. */
 interface OpenedUnit {
   readonly pack: Pack;
+  readonly installations: Readonly<Record<string, string | null>>;
   readonly unit: Unit;
   readonly topic: TopicOfUnit | undefined;
   /** Exercise id and state, for every exercise of the pack. */
@@ -133,7 +134,7 @@ export async function openUnit(
   packId: string,
   unitId: string,
 ): Promise<OpenedUnit | MissingUnit> {
-  const packs = await store.getPacks();
+  const { packs, installations } = await store.getLibrarySnapshot();
   const found = packs.find((value) => idOf(value) === packId);
   if (found === undefined) return { missing: "pack" };
   const validation = validatePack(found);
@@ -142,6 +143,7 @@ export async function openUnit(
   const read = await readUnit(store, validation.pack, shown);
   return {
     pack: validation.pack,
+    installations,
     unit: shown,
     topic: topicOf(packs, validation.pack, shown),
     states: read.states,

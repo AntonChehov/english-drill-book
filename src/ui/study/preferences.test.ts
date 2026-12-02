@@ -1,5 +1,6 @@
+import { packOf } from "../../storage/db/db.fixture";
 import { IDBFactory } from "fake-indexeddb";
-import { effectScope, type EffectScope } from "vue";
+import { effectScope, shallowRef, type EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // What Study remembers is module state, kept for the visit: each test starts with a new module and
@@ -15,6 +16,7 @@ beforeEach(async () => {
   preferences = await import("./preferences");
   storage = await import("../storage");
   ({ StorageError } = await import("../../storage/db/errors"));
+  await (await storage.getStore()).putPacks([packOf("demo-drills"), packOf("demo-course")]);
   scope = effectScope();
 });
 
@@ -29,7 +31,8 @@ afterEach(() => {
 async function open() {
   const store = await storage.getStore();
   const reading = vi.spyOn(store, "getSetting");
-  const study = scope.run(() => preferences.useStudyPreferences())!;
+  const { installations } = await store.getLibrarySnapshot();
+  const study = scope.run(() => preferences.useStudyPreferences(shallowRef(installations)))!;
   await vi.waitFor(() => expect(reading).toHaveBeenCalledTimes(3));
   await Promise.allSettled(reading.mock.results.map((result) => result.value));
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -154,7 +157,7 @@ describe("what Study remembers of its layout", () => {
     const store = await storage.getStore();
     vi.spyOn(store, "getSetting").mockRejectedValue(new StorageError("newer-version"));
 
-    scope.run(() => preferences.useStudyPreferences());
+    scope.run(() => preferences.useStudyPreferences(shallowRef({})));
 
     await vi.waitFor(() => expect(storage.newerVersion.value).toBe(true));
   });

@@ -8,9 +8,12 @@ import { RouterLink, RouterView, useRoute } from "vue-router";
 import { nextBar, unitListOpen, type BarState } from "./bar";
 import FailureBoundary from "./components/FailureBoundary";
 import NewerVersion from "./components/NewerVersion.vue";
+import { useLibrary } from "./library/library";
 import { appName } from "./router";
-import { newerVersion } from "./storage";
+import { newerVersion, onStoredDataChange } from "./storage";
 
+const library = useLibrary();
+let stopLibrary: (() => void) | undefined;
 const route = useRoute();
 const wide = computed(() => route.meta.wide === true);
 
@@ -29,8 +32,17 @@ function onFocusOut(event: FocusEvent) {
 }
 
 watch([focusInside, unitListOpen], follow);
-onMounted(() => window.addEventListener("scroll", follow, { passive: true }));
-onUnmounted(() => window.removeEventListener("scroll", follow));
+onMounted(() => {
+  window.addEventListener("scroll", follow, { passive: true });
+  if (!newerVersion.value) {
+    void library.load();
+    stopLibrary = onStoredDataChange(() => void library.refresh());
+  }
+});
+onUnmounted(() => {
+  window.removeEventListener("scroll", follow);
+  stopLibrary?.();
+});
 </script>
 
 <template>

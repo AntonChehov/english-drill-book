@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
 import type { Pack } from "../../domain/packs/types";
-import { demoState } from "../demo/state";
+import { useLibrary } from "../library/library";
 import { getStore } from "../storage";
 import {
   buttonNamed,
@@ -10,7 +10,9 @@ import {
   click,
   demoPacks,
   freshStorage,
+  seededStore,
   mountStudy,
+  mountApp,
   stubObservers,
   stubScreen,
   textOf,
@@ -37,7 +39,6 @@ const drills = "/study/demo-drills/1";
 
 beforeEach(async () => {
   adding.run = async () => demoPacks;
-  demoState.value = { phase: "loading" };
   await freshStorage();
   stubObservers();
   stubScreen(false);
@@ -70,7 +71,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
       expect(textOf(document.querySelector("h1")!)).toBe("Раздел 1. Глагол to be: am, is, are"),
     );
     expect(document.activeElement).toBe(document.querySelector("h1"));
-    expect(demoState.value.phase).toBe("added");
+    expect(useLibrary().demoBooks).toHaveLength(2);
     expect(await (await getStore()).getPacks()).toHaveLength(2);
   });
 
@@ -118,7 +119,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
 
   it("@req DATA-004 books read but not kept are not shown as added, and the reason is said", async () => {
     await mountStudy(drills);
-    vi.spyOn(await getStore(), "putPacks").mockRejectedValueOnce(new StorageError("quota"));
+    vi.spyOn(await getStore(), "putDemoPacks").mockRejectedValueOnce(new StorageError("quota"));
 
     await click(buttonNamed("Добавить демо-книги и открыть раздел"));
 
@@ -127,7 +128,7 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
         "на устройстве не хватает места",
       ),
     );
-    expect(demoState.value.phase).not.toBe("added");
+    expect(useLibrary().demoBooks).toHaveLength(0);
   });
 
   it("@req PROD-008 a unit of a book that is not a demo book is just not found", async () => {
@@ -135,4 +136,50 @@ describe("a unit of the demo in a browser where the demo is not added", () => {
 
     expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден");
   });
+});
+
+it("@req PROD-002 an own book suppresses the demo offer at a demo address", async () => {
+  await seededStore([{ ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  await mountStudy(drills);
+  expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден");
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
+});
+
+it("@req PROD-002 a demo offer disappears when an own book arrives in another tab", async () => {
+  await mountApp(drills);
+  await vi.waitFor(() =>
+    expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(1),
+  );
+  await (await getStore()).putPacks([{ ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(textOf(document.querySelector("h1")!)).toBe("Раздел не найден"));
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
+});
+
+it("@req PROD-011 opens an own book while an unrelated demo repair waits for the network", async () => {
+  adding.run = () => new Promise(() => {});
+  await seededStore([demoPacks[0]!, { ...demoPacks[0]!, id: "own-book", title: "My practice" }]);
+  await mountStudy("/study/own-book/1");
+  expect(textOf(document.querySelector("h1")!)).toContain("Раздел 1");
+});
+
+it("@req PROD-002 hides an existing offer during a refresh and restores it after a clean read", async () => {
+  await mountStudy(drills);
+  const store = await getStore();
+  const read = store.getLibrarySnapshot.bind(store);
+  let release: (() => void) | undefined;
+  vi.spyOn(store, "getLibrarySnapshot").mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => void read().then(resolve);
+      }),
+  );
+  const pending = useLibrary().refresh();
+  await Promise.resolve();
+  expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(0);
+  release?.();
+  await pending;
+  await vi.waitFor(() =>
+    expect(buttonsNamed("Добавить демо-книги и открыть раздел")).toHaveLength(1),
+  );
 });

@@ -5,6 +5,7 @@ import { getStore } from "../storage";
 import {
   click,
   demoChecked,
+  demoPacks,
   clearSiteData,
   freshStorage,
   markDoneElsewhere,
@@ -51,7 +52,7 @@ describe("Topics", () => {
 
     expect(textOf(document.querySelector("h1")!)).toBe("Темы");
     expect(textOf(document.querySelector(".lead")!)).toBe(
-      "Темы появятся, когда вы добавите демо-книги на экране «Сегодня».",
+      "Темы появятся вместе с программой. Попробовать демо можно на экране «Сегодня».",
     );
     expect(document.querySelector(".lead a")?.getAttribute("href")).toBe("/");
     expect(document.querySelector(".topic")).toBeNull();
@@ -115,7 +116,7 @@ describe("Topics", () => {
 
   it("@req DATA-004 a choice that could not be kept is said beside the topic and the screen stays", async () => {
     const store = await seededStore();
-    vi.spyOn(store, "putSetting").mockRejectedValueOnce(new StorageError("failed"));
+    vi.spyOn(store, "putFocusTopic").mockRejectedValueOnce(new StorageError("failed"));
     const { router } = await openTopics();
     await vi.waitFor(() => expect(document.querySelector(".topic")).not.toBeNull());
 
@@ -141,4 +142,29 @@ describe("Topics", () => {
     await vi.waitFor(() => expect(document.querySelector(".topic")).toBeNull());
     expect(document.querySelector(".lead")?.textContent).toContain("Темы появятся");
   });
+});
+
+it("@req PROG-008 own books without a program do not offer the demo", async () => {
+  const own = { ...demoPacks[0]!, id: "own-book", title: "My practice" };
+  await seededStore([own]);
+  await mountApp("/topics");
+  await demoChecked();
+  expect(document.body.textContent).toContain("Темы появятся вместе с программой");
+  expect(document.body.textContent).not.toContain("Попробовать демо");
+  expect([...document.querySelectorAll("a")].some((link) => textOf(link) === "«Сегодня»")).toBe(
+    false,
+  );
+});
+
+it("@req PROD-011 a library read failure is visible and retry restores Topics", async () => {
+  const store = await seededStore();
+  vi.spyOn(store, "getLibrarySnapshot").mockRejectedValueOnce(new Error("disk"));
+  await openTopics();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    "Не удалось прочитать книги",
+  );
+  await click(
+    [...document.querySelectorAll("button")].find((button) => textOf(button) === "Повторить")!,
+  );
+  await vi.waitFor(() => expect(topicNamed("Глагол to be: am, is, are")).toBeDefined());
 });

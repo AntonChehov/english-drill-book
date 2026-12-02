@@ -2,17 +2,18 @@
 // Topics: every topic of the demo program in order, grouped by level, with its state and counts.
 // Choosing a topic not passed makes it the focus and returns to Today; a passed topic cannot be
 // chosen (owner's decision).
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import type { Topic } from "../../domain/programs";
-import { checkDemo } from "../demo/check";
-import { chooseFocus, demoBooks, useProgram, useStoredProgress } from "../demo/program";
-import { demoState } from "../demo/state";
-import { noteStorageFailure, onStoredDataChange } from "../storage";
+import { chooseFocus, useProgram, useStoredProgress } from "../demo/program";
+import LibraryFailure from "../components/LibraryFailure.vue";
+import { useLibrary } from "../library/library";
+import { noteStorageFailure } from "../storage";
 
 const router = useRouter();
 
-useStoredProgress();
+const library = useLibrary();
+const demoBooks = useStoredProgress();
 const { program, leadUnit, progress, today } = useProgram(() => demoBooks.value ?? []);
 
 const stateWords = { new: "не начата", started: "в процессе", passed: "✓ пройдена" } as const;
@@ -42,7 +43,7 @@ const failed = ref<string | undefined>();
 
 async function choose(topic: Topic) {
   try {
-    await chooseFocus(topic);
+    await chooseFocus(topic, library.installations);
     failed.value = undefined;
     await router.push("/");
   } catch (error) {
@@ -50,21 +51,16 @@ async function choose(topic: Topic) {
     failed.value = topic.id;
   }
 }
-
-// Opened first, as after a reload, Topics finds out itself whether the demo is stored.
-let stop: (() => void) | undefined;
-onMounted(() => {
-  void checkDemo();
-  stop = onStoredDataChange(() => void checkDemo());
-});
-onUnmounted(() => stop?.());
 </script>
 
 <template>
   <h1>Темы</h1>
-  <p v-if="demoState.phase === 'idle' || demoState.phase === 'failed'" class="lead">
-    Темы появятся, когда вы добавите демо-книги на экране
-    <RouterLink to="/">«Сегодня»</RouterLink>.
+  <LibraryFailure />
+  <p v-if="library.status === 'ready' && demoBooks === undefined" class="lead">
+    Темы появятся вместе с программой.
+    <template v-if="library.demoOffered"
+      >Попробовать демо можно на экране <RouterLink to="/">«Сегодня»</RouterLink>.</template
+    >
   </p>
   <template v-else-if="demoBooks !== undefined">
     <p class="lead">Выберите тему, чтобы заниматься ею на экране «Сегодня».</p>

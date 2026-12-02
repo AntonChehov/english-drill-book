@@ -7,9 +7,9 @@ import { RouterLink } from "vue-router";
 import { countOf } from "../../domain/plural";
 import { currentLevel, levelShares } from "../../domain/programs";
 import { isDone, useProgram } from "../demo/program";
-import type { DemoBookSummary } from "../demo/state";
+import type { BookSummary } from "../library/library";
 
-const props = defineProps<{ books: readonly DemoBookSummary[] }>();
+const props = defineProps<{ books: readonly BookSummary[] }>();
 
 const heading = useTemplateRef<HTMLElement>("heading");
 /** Moves the focus to «Сегодня», just before the main action, once the demo is added. */

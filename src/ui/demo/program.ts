@@ -11,7 +11,7 @@ import {
 import type { TopicProgress } from "../../domain/programs/progress";
 import { getStore, noteStorageFailure, onStoredDataChange } from "../storage";
 import { doneExercises, doneKey, readDone } from "./progress";
-import { demoState, type DemoBookSummary } from "./state";
+import { useLibrary, type BookSummary } from "../library/library";
 
 /** The stored focus topic; read again whenever the store may have changed. */
 const focusTopic = ref<string | undefined>();
@@ -25,37 +25,53 @@ async function readFocus(): Promise<void> {
 }
 
 /** Stores `topic` as the focus; rejects with the store's error when it cannot be kept. */
-export async function chooseFocus(topic: Topic): Promise<void> {
-  await (await getStore()).putSetting("focusTopic", topic.id);
+export async function chooseFocus(
+  topic: Topic,
+  installations: Readonly<Record<string, string | null>>,
+): Promise<void> {
+  await (
+    await getStore()
+  ).putFocusTopic(
+    topic.id,
+    [
+      ...new Set(
+        program.topics.flatMap(({ lead, supplements }) => [
+          lead.pack,
+          ...supplements.map(({ pack }) => pack),
+        ]),
+      ),
+    ],
+    installations,
+  );
   focusTopic.value = topic.id;
 }
 
 /** The stored demo books, while the demo is added. */
-export const demoBooks = computed(() =>
-  demoState.value.phase === "added" ? demoState.value.books : undefined,
-);
 
 /**
  * Reads the done states and the focus while the demo is added: on mount, when the books change
  * and whenever the store may have changed.
  */
-export function useStoredProgress(): void {
+export function useStoredProgress() {
+  const library = useLibrary();
+  const demoBooks = computed(() => (library.program === undefined ? undefined : library.demoBooks));
   function read() {
-    if (demoBooks.value === undefined) return;
-    void readDone(demoBooks.value);
+    if (library.books.length === 0) return;
+    void readDone(library.books);
     void readFocus();
   }
-  watch(demoBooks, read, { immediate: true });
+  watch(() => library.books, read, { immediate: true });
   let stop: (() => void) | undefined;
   onMounted(() => (stop = onStoredDataChange(read)));
   onUnmounted(() => stop?.());
+  return demoBooks;
 }
 
 export const isDone = (pack: string, exercise: string) =>
   doneExercises.get(doneKey(pack, exercise)) === true;
 
 /** Progress over the demo program for the stored `books`. */
-export function useProgram(books: () => readonly DemoBookSummary[]) {
+export function useProgram(books: () => readonly BookSummary[]) {
   // The program's packs, units and exercises exist in the stored demo books: CI checks the program
   // against the books' profiles, and the program is shown only while both are stored.
   const bookOf = (pack: string) => books().find((book) => book.id === pack)!;

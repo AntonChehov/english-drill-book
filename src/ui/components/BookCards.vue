@@ -7,12 +7,12 @@ import { RouterLink } from "vue-router";
 import type { UnreadableBook } from "../../domain/books/demo/kept";
 import { continueAt, isFinished, progressOf } from "../../domain/study/progress";
 import { doneExercises, doneKey } from "../demo/progress";
-import type { DemoBookSummary } from "../demo/state";
+import type { BookSummary } from "../library/library";
 import { prefetchStudy } from "../router";
 import CheckMark from "./CheckMark.vue";
 
 const props = defineProps<{
-  books: readonly DemoBookSummary[];
+  books: readonly Pick<BookSummary, "id" | "title" | "units">[];
   /** Books whose stored pack fails validation: a card that says so. */
   unreadable?: readonly UnreadableBook[];
 }>();

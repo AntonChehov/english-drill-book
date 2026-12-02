@@ -187,10 +187,22 @@ test.describe("PACK-004 A pack of the earlier version", () => {
     ]);
 
     await page.goto(addressOf("/"));
+    // Changing the hash alone does not start a new visit or re-read the library.
+    await page.reload();
     await expect(addedHeading(page)).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Раздел 1. Глагол to be: am, is, are" }),
     ).toHaveCount(2);
+    await expect
+      .poll(async () =>
+        ((await databaseOf(page)).stores["packs"] as { id: string; version: string }[]).map(
+          ({ id, version }) => ({ id, version }),
+        ),
+      )
+      .toEqual([
+        { id: "demo-course", version: "1.1.0" },
+        { id: "demo-drills", version: "1.1.0" },
+      ]);
     const packs = (await databaseOf(page)).stores["packs"] as {
       id: string;
       version: string;

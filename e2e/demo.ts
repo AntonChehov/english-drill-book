@@ -29,10 +29,9 @@ export const failedLoad = /Failed to load resource|NetworkError|network connecti
  * that `pnpm build` writes, so the test does not depend on hashed names.
  */
 export function pdfLibraryFiles(): string[] {
-  const manifest = JSON.parse(readFileSync("dist/.vite/manifest.json", "utf8")) as Record<
-    string,
-    { file: string; src?: string }
-  >;
+  const manifest = JSON.parse(
+    readFileSync(`${process.env["PREVIEW_OUT_DIR"] ?? "dist"}/.vite/manifest.json`, "utf8"),
+  ) as Record<string, { file: string; src?: string }>;
   return Object.values(manifest)
     .filter((chunk) => chunk.src?.includes("node_modules/") && chunk.src.includes("pdfjs-dist"))
     .map((chunk) => chunk.file);
@@ -90,7 +89,20 @@ export const notKeptMessage =
 
 /** Opens the start screen with storage refused and adds the demo, which cannot be kept. */
 export async function addDemoNotKept(page: Page) {
-  await refuseStorage(page);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      this: IDBObjectStore,
+      ...args: [unknown, IDBValidKey?]
+    ) {
+      if (
+        this.name === "packs" &&
+        !(window as unknown as { storageAllowed?: boolean }).storageAllowed
+      )
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      return put.apply(this, args);
+    };
+  });
   await page.goto(addressOf("/"));
   await startButton(page).click();
   await expect(page.getByRole("alert")).toHaveText(notKeptMessage);

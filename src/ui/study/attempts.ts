@@ -48,6 +48,7 @@ export function useAttempts(
   pack: Readonly<Ref<Pack | undefined>>,
   done: Map<string, boolean>,
   flush: (entry: ExerciseEntry) => void,
+  installations: Readonly<Ref<Readonly<Record<string, string | null>>>>,
 ) {
   /** What the polite live region says. */
   const announcement = ref("");
@@ -80,7 +81,9 @@ export function useAttempts(
     entry.busy = true;
     entry.notice = null;
     try {
-      const state = await (await getStore()).appendAttempt(attempt);
+      const state = await (
+        await getStore()
+      ).appendAttempt(attempt, installations.value[attempt.pack] ?? null);
       entry.failure = null;
       entry.attempts = [...entry.attempts, attempt];
       entry.state = state;
