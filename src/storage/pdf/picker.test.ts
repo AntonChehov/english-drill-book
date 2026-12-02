@@ -13,6 +13,7 @@ it("@req PACK-005 @req PROD-002 detects availability and uses a single PDF filte
   expect(await pickPdf()).toBe(handle);
   expect(open).toHaveBeenCalledWith({
     multiple: false,
+    excludeAcceptAllOption: true,
     types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
   });
 });
@@ -25,4 +26,14 @@ it("@req PACK-005 cancellation leaves the caller's partial selection alone", asy
       .mockRejectedValue(new DOMException("cancel", "AbortError")),
   );
   expect(await pickPdf()).toBeUndefined();
+});
+
+it("@req PACK-005 rejects other extensions and accepts PDF without regard to case", async () => {
+  const open = vi
+    .fn<() => Promise<FileSystemFileHandle[]>>()
+    .mockResolvedValueOnce([{ name: "package.json" } as FileSystemFileHandle])
+    .mockResolvedValueOnce([{ name: "original.PDF" } as FileSystemFileHandle]);
+  vi.stubGlobal("showOpenFilePicker", open);
+  expect(await pickPdf()).toBe("not-pdf");
+  expect(await pickPdf()).toEqual({ name: "original.PDF" });
 });

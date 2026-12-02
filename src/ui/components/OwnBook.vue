@@ -68,7 +68,11 @@ async function choose(role: DocumentRole) {
   error.value = "";
   try {
     const handle = await pickPdf();
-    if (handle) documents.value = { ...documents.value, [role]: handle };
+    if (handle === "not-pdf") error.value = "Выберите файл PDF. Попробуйте ещё раз.";
+    else if (handle) {
+      documents.value = { ...documents.value, [role]: handle };
+      message.value = "";
+    }
   } catch {
     error.value = "Не удалось выбрать файл. Попробуйте ещё раз.";
   }
@@ -79,6 +83,7 @@ async function save() {
   error.value = "";
   message.value = "";
   if (missing.value.length) return;
+  const focused = document.activeElement === saveButton.value;
   busy.value = true;
   try {
     await (await getStore()).putOwnBook({ edition: edition.value, documents: documents.value });
@@ -89,6 +94,8 @@ async function save() {
     error.value = "Не удалось сохранить выбор. Попробуйте ещё раз.";
   } finally {
     busy.value = false;
+    await nextTick();
+    if (focused && document.activeElement === document.body) saveButton.value?.focus();
   }
 }
 async function clear() {

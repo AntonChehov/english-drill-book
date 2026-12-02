@@ -83,3 +83,69 @@ test.describe("own selection offline", () => {
     await expect(page.getByText("offline-original.pdf")).toBeVisible();
   });
 });
+
+test("@req DATA-004 @req PACK-005 a replacement removes the saved confirmation and rejects non-PDF files", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const names = ["first.pdf", "package.json", "second.PDF"];
+    Object.defineProperty(window, "showOpenFilePicker", {
+      value: async () => [{ kind: "file", name: names.shift() }],
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
+  await choose.click();
+  await page.getByRole("button", { name: "Сохранить выбор" }).click();
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await choose.click();
+  await expect(page.getByRole("alert")).toContainText("Выберите файл PDF");
+  await expect(page.getByText("first.pdf")).toBeVisible();
+  await choose.click();
+  await expect(page.getByText("second.PDF")).toBeVisible();
+  await expect(page.getByText("Выбор сохранён")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await expect(page.getByText("first.pdf")).toBeVisible();
+});
+
+test("@req PROD-007 @req DATA-004 focus returns after a save and after an aborted transaction so Enter retries", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", {
+      value: async () => [{ kind: "file", name: "original.pdf" }],
+    });
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      this: IDBObjectStore,
+      ...args: [unknown, IDBValidKey?]
+    ) {
+      const result = put.apply(this, args);
+      const state = window as unknown as { abortOwnWrite?: boolean };
+      if (this.name === "ownBook" && state.abortOwnWrite) {
+        state.abortOwnWrite = false;
+        queueMicrotask(() => this.transaction.abort());
+      }
+      return result;
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await page.getByRole("button", { name: "Выбрать PDF книги" }).click();
+  const save = page.getByRole("button", { name: "Сохранить выбор" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await expect(save).toBeFocused();
+  await page.evaluate(() => {
+    (window as unknown as { abortOwnWrite: boolean }).abortOwnWrite = true;
+  });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Не удалось сохранить");
+  await expect(save).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await expect(save).toBeFocused();
+});

@@ -1,5 +1,6 @@
 type Picker = (options: {
   multiple: false;
+  excludeAcceptAllOption: true;
   types: { description: string; accept: Record<string, string[]> }[];
 }) => Promise<FileSystemFileHandle[]>;
 
@@ -13,16 +14,18 @@ export function canPickPdf(): boolean {
   return typeof picker() === "function";
 }
 
-export async function pickPdf(): Promise<FileSystemFileHandle | undefined> {
+export async function pickPdf(): Promise<FileSystemFileHandle | "not-pdf" | undefined> {
   const open = picker();
   if (!open) throw new Error("File picker unavailable");
   try {
-    return (
+    const handle = (
       await open({
         multiple: false,
+        excludeAcceptAllOption: true,
         types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
       })
     )[0];
+    return handle && !/\.pdf$/i.test(handle.name) ? "not-pdf" : handle;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return undefined;
     throw error;

@@ -25,7 +25,7 @@ const validAttempt = ajv.getSchema(`${exportSchema.$id}#/$defs/attempt`)!;
 
 const version1 = fixtures.find((fixture) => fixture.version === 1)!;
 
-describe("the fixtures of earlier versions", () => {
+describe("the fixtures of released and current versions", () => {
   it("@req DATA-005 there is a fixture of every released version, the current one included", () => {
     expect(fixtures.map((fixture) => fixture.version)).toEqual(
       Array.from({ length: SCHEMA_VERSION }, (_, index) => index + 1),
@@ -58,7 +58,7 @@ describe("the fixtures of earlier versions", () => {
   });
 });
 
-describe("older data", () => {
+describe("opening earlier and current data", () => {
   for (const fixture of fixtures) {
     it(`@req DATA-005 data of version ${fixture.version} opens with every attempt and pack still there`, async () => {
       const factory = freshFactory();
@@ -85,7 +85,7 @@ describe("older data", () => {
     });
   }
 
-  for (const fixture of fixtures) {
+  for (const fixture of fixtures.filter(({ version }) => version < SCHEMA_VERSION)) {
     it(`@req DATA-005 version ${fixture.version} preserves every record when upgrading to version 3`, async () => {
       const factory = freshFactory();
       await loadFixture(factory, fixture);
@@ -100,7 +100,7 @@ describe("older data", () => {
     });
   }
 
-  it("@req DATA-005 @req PROG-009 version 1 data opens at version 2 with an empty store of days", async () => {
+  it("@req DATA-005 @req PROG-009 version 1 data opens at version 3 with empty days and own-book stores", async () => {
     const factory = freshFactory();
     await loadFixture(factory, version1);
     const before = await snapshot(factory);
