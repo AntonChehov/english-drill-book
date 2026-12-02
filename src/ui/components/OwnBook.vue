@@ -22,6 +22,7 @@ const message = ref("");
 const action = useTemplateRef<HTMLButtonElement>("action");
 const editionInput = useTemplateRef<HTMLSelectElement>("editionInput");
 const saveButton = useTemplateRef<HTMLButtonElement>("saveButton");
+const clearButton = useTemplateRef<HTMLButtonElement>("clearButton");
 const current = computed(() => editions.find((item) => item.id === edition.value)!);
 const missing = computed(() => missingRoles(edition.value, documents.value));
 const labels: Record<DocumentRole, string> = {
@@ -41,10 +42,11 @@ async function open() {
     saved.value = selection !== undefined;
     attempted.value = false;
     message.value = "";
+    const focused = document.activeElement === action.value;
     opened.value = true;
     busy.value = false;
     await nextTick();
-    editionInput.value?.focus();
+    if (focused && document.activeElement === document.body) editionInput.value?.focus();
   } catch (caught) {
     noteStorageFailure(caught);
     error.value = "Не удалось прочитать выбор. Попробуйте ещё раз.";
@@ -83,7 +85,6 @@ async function save() {
   error.value = "";
   message.value = "";
   if (missing.value.length) return;
-  const focused = document.activeElement === saveButton.value;
   busy.value = true;
   try {
     await (await getStore()).putOwnBook({ edition: edition.value, documents: documents.value });
@@ -94,8 +95,6 @@ async function save() {
     error.value = "Не удалось сохранить выбор. Попробуйте ещё раз.";
   } finally {
     busy.value = false;
-    await nextTick();
-    if (focused && document.activeElement === document.body) saveButton.value?.focus();
   }
 }
 async function clear() {
@@ -104,13 +103,14 @@ async function clear() {
   error.value = "";
   try {
     await (await getStore()).clearOwnBook();
+    const focused = document.activeElement === clearButton.value;
     saved.value = false;
     documents.value = {};
     attempted.value = false;
     message.value = "Выбор удалён.";
     busy.value = false;
     await nextTick();
-    saveButton.value?.focus();
+    if (focused && document.activeElement === document.body) saveButton.value?.focus();
   } catch (caught) {
     noteStorageFailure(caught);
     error.value = "Не удалось удалить выбор. Попробуйте ещё раз.";
@@ -125,7 +125,7 @@ async function clear() {
     <h2 id="own-books-heading">Свои книги</h2>
     <p v-if="!supported">Выбор файлов доступен в Chrome и Edge на компьютере.</p>
     <template v-else>
-      <button v-if="!opened" ref="action" type="button" :disabled="busy" @click="open">
+      <button v-if="!opened" ref="action" type="button" :aria-disabled="busy" @click="open">
         Добавить свою книгу
       </button>
       <form v-else @submit.prevent="save">
@@ -155,8 +155,10 @@ async function clear() {
           </p>
         </div>
         <div class="actions">
-          <button ref="saveButton" type="submit" :disabled="busy">Сохранить выбор</button>
-          <button v-if="saved" type="button" :disabled="busy" @click="clear">Удалить выбор</button>
+          <button ref="saveButton" type="submit" :aria-disabled="busy">Сохранить выбор</button>
+          <button v-if="saved" ref="clearButton" type="button" :aria-disabled="busy" @click="clear">
+            Удалить выбор
+          </button>
           <button type="button" :disabled="busy" @click="close">Закрыть</button>
         </div>
       </form>

@@ -149,3 +149,117 @@ test("@req PROD-007 @req DATA-004 focus returns after a save and after an aborte
   await expect(page.getByText("Выбор сохранён")).toBeVisible();
   await expect(save).toBeFocused();
 });
+
+test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Enter retry without stealing focus", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", {
+      value: async () => [{ kind: "file", name: "original.pdf" }],
+    });
+    type State = {
+      mode?: "abort" | "hold";
+      holding?: boolean;
+      pending?: boolean;
+      pendingTx?: IDBTransaction;
+    };
+    const state = window as unknown as State;
+    const get = IDBObjectStore.prototype.get;
+    const remove = IDBObjectStore.prototype.delete;
+    function control(store: IDBObjectStore) {
+      if (store.name !== "ownBook" || !state.mode) return;
+      const mode = state.mode;
+      state.mode = undefined;
+      if (mode === "abort") queueMicrotask(() => store.transaction.abort());
+      else {
+        state.holding = true;
+        state.pending = true;
+        state.pendingTx = store.transaction;
+        const keepAlive = () => {
+          if (state.holding) get.call(store, "selection").addEventListener("success", keepAlive);
+        };
+        keepAlive();
+      }
+    }
+    IDBObjectStore.prototype.get = function (this: IDBObjectStore, key) {
+      const result = get.call(this, key);
+      control(this);
+      return result;
+    };
+    IDBObjectStore.prototype.delete = function (this: IDBObjectStore, key) {
+      const result = remove.call(this, key);
+      control(this);
+      return result;
+    };
+  });
+  const mode = (value: "abort" | "hold") =>
+    page.evaluate((next) => {
+      Object.assign(window, { mode: next, pending: false });
+    }, value);
+  const release = () => page.evaluate(() => Object.assign(window, { holding: false }));
+  const waitForPending = () =>
+    page.waitForFunction(() => (window as unknown as { pending: boolean }).pending);
+  const abortPending = () =>
+    page.evaluate(() => {
+      (window as unknown as { pendingTx: IDBTransaction }).pendingTx.abort();
+    });
+  const navigation = page.getByRole("link", { name: "Сегодня" });
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Добавить свою книгу" });
+  await mode("abort");
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Не удалось прочитать выбор");
+  await expect(open).toBeFocused();
+  await mode("hold");
+  await page.keyboard.press("Enter");
+  await waitForPending();
+  await navigation.focus();
+  await abortPending();
+  await expect(page.getByRole("alert")).toContainText("Не удалось прочитать выбор");
+  await expect(navigation).toBeFocused();
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Издание")).toBeFocused();
+  await page.getByRole("button", { name: "Выбрать PDF книги" }).click();
+  const save = page.getByRole("button", { name: "Сохранить выбор" });
+  await save.click();
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  const clear = page.getByRole("button", { name: "Удалить выбор" });
+  await mode("abort");
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Не удалось удалить выбор");
+  await expect(clear).toBeFocused();
+  await mode("hold");
+  await page.keyboard.press("Enter");
+  await waitForPending();
+  await navigation.focus();
+  await abortPending();
+  await expect(page.getByRole("alert")).toContainText("Не удалось удалить выбор");
+  await expect(navigation).toBeFocused();
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Выбор удалён")).toBeVisible();
+  await expect(save).toBeFocused();
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await mode("hold");
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await waitForPending();
+  await navigation.focus();
+  await release();
+  await expect(page.getByLabel("Издание")).toBeVisible();
+  await expect(navigation).toBeFocused();
+  await page.getByRole("button", { name: "Выбрать PDF книги" }).click();
+  await save.click();
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await mode("hold");
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await waitForPending();
+  await navigation.focus();
+  await release();
+  await expect(page.getByText("Выбор удалён")).toBeVisible();
+  await expect(navigation).toBeFocused();
+});
