@@ -39,10 +39,10 @@ async function start(packs = false): Promise<string> {
   return renderToString(app);
 }
 
-const line = "Свои книги можно будет добавить в следующей версии";
+const line = "Выбор файлов доступен в Chrome и Edge на компьютере.";
 
 describe("StartView", () => {
-  it("@req PROD-002 with no book added it offers the demo and says own books come in a later version, with no link", async () => {
+  it("@req PROD-002 with no book added it offers the demo and names supported browsers", async () => {
     const html = await start();
 
     expect(html).toContain("Попробовать демо");
@@ -51,7 +51,7 @@ describe("StartView", () => {
     expect(own).not.toContain("<a");
   });
 
-  it("@req PROD-002 once the demo is added the line is gone", async () => {
-    expect(await start(true)).not.toContain(line);
+  it("@req PROD-002 the compatibility message remains beside the demo", async () => {
+    expect(await start(true)).toContain(line);
   });
 });

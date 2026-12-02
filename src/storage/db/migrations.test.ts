@@ -85,6 +85,21 @@ describe("older data", () => {
     });
   }
 
+  for (const fixture of fixtures) {
+    it(`@req DATA-005 version ${fixture.version} preserves every record when upgrading to version 3`, async () => {
+      const factory = freshFactory();
+      await loadFixture(factory, fixture);
+      const before = await snapshot(factory);
+      (await openStore({ factory })).close();
+      const after = await snapshot(factory);
+      expect(after).toEqual({
+        ...before,
+        ...(fixture.version === 1 ? { days: [] } : {}),
+        ownBook: [],
+      });
+    });
+  }
+
   it("@req DATA-005 @req PROG-009 version 1 data opens at version 2 with an empty store of days", async () => {
     const factory = freshFactory();
     await loadFixture(factory, version1);
@@ -93,7 +108,7 @@ describe("older data", () => {
     (await openStore({ factory })).close();
 
     const after = await snapshot(factory);
-    expect(after).toEqual({ ...before, days: [] });
+    expect(after).toEqual({ ...before, days: [], ownBook: [] });
   });
 
   it("@req DATA-005 a test-only next version migrates the data of version 1 in place, losing nothing", async () => {

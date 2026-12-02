@@ -8,6 +8,7 @@ import { DATABASE_NAME, MIGRATIONS } from "./schema";
 import type { Migration } from "./idb";
 import version1 from "./fixtures/version-1.json";
 import version2 from "./fixtures/version-2.json";
+import version3 from "./fixtures/version-3.json";
 
 /** A database as an earlier version of the app wrote it. */
 export interface DatabaseFixture {
@@ -16,7 +17,7 @@ export interface DatabaseFixture {
     Record<
       string,
       {
-        readonly keyPath: string | string[];
+        readonly keyPath: string | string[] | null;
         readonly indexes: Readonly<Record<string, string | string[]>>;
         readonly records: readonly unknown[];
       }
@@ -28,6 +29,7 @@ export interface DatabaseFixture {
 export const fixtures: readonly DatabaseFixture[] = [
   version1 as DatabaseFixture,
   version2 as DatabaseFixture,
+  version3 as DatabaseFixture,
 ];
 
 /** A fresh, empty IndexedDB for one test. */
@@ -48,7 +50,7 @@ export function loadFixture(
     request.addEventListener("upgradeneeded", () => {
       const database = request.result;
       for (const [store, { keyPath, indexes, records }] of Object.entries(fixture.stores)) {
-        const created = database.createObjectStore(store, { keyPath });
+        const created = database.createObjectStore(store, keyPath === null ? {} : { keyPath });
         for (const [index, path] of Object.entries(indexes)) created.createIndex(index, path);
         for (const record of records) created.add(record);
       }
