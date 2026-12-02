@@ -1,0 +1,103 @@
+{
+  "size": {
+    "js": {
+      "files": [
+        "assets/index-121kWk6t.js",
+        "assets/preload-helper-7y9sWmk5.js",
+        "assets/profiles-NbxL-cWu.js",
+        "assets/program-M15vVXwN.js",
+        "assets/router-CmHGRDPD.js"
+      ],
+      "bytes": 164444,
+      "gzip": 62170,
+      "budget": 120000
+    },
+    "css": {
+      "files": [
+        "assets/index--joFxLjD.css",
+        "assets/program-Dx1LPTIC.css",
+        "assets/router-D0PgDB7o.css"
+      ],
+      "bytes": 11809,
+      "gzip": 3169,
+      "budget": 20000
+    },
+    "later": [
+      {
+        "file": "assets/StudyView-C9GMHKSk.js",
+        "bytes": 51550,
+        "gzip": 18209
+      },
+      {
+        "file": "assets/TopicsView-Cdlrhysz.js",
+        "bytes": 2656,
+        "gzip": 1452
+      },
+      {
+        "file": "assets/add-demo-DGmpH07M.js",
+        "bytes": 5716,
+        "gzip": 2350
+      },
+      {
+        "file": "assets/kept-NxX9MGkz.js",
+        "bytes": 640,
+        "gzip": 419
+      },
+      {
+        "file": "assets/pdf-YwugTw7Y.js",
+        "bytes": 444231,
+        "gzip": 132001
+      },
+      {
+        "file": "assets/pdf.worker.min-CIqJB0yW.mjs",
+        "bytes": 1271915,
+        "gzip": 379243
+      },
+      {
+        "file": "assets/static-files-CPpGVwzf.js",
+        "bytes": 2487,
+        "gzip": 1292
+      },
+      {
+        "file": "assets/validate-BHWPVxm9.js",
+        "bytes": 12359,
+        "gzip": 4843
+      },
+      {
+        "file": "assets/validate-Df6xEcz5.js",
+        "bytes": 90,
+        "gzip": 99
+      }
+    ]
+  },
+  "sha": "3251d034f8266b55cb1b0bb0a71f078387bd7672",
+  "tests": {
+    "unit": {
+      "tests": 1040,
+      "passed": 1040,
+      "failed": 0,
+      "skipped": 0
+    },
+    "e2e": {
+      "tests": 406,
+      "passed": 403,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "coverage": {
+    "lines": 95.72,
+    "branches": 89.66,
+    "functions": 95.27,
+    "statements": 94.45
+  },
+  "lighthouse": {
+    "performance": 99,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 91
+  },
+  "pipeline": {
+    "seconds": 168
+  }
+}
