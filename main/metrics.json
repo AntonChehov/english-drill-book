@@ -3,21 +3,22 @@
     "js": {
       "files": [
         "assets/digest-CdhoFEeY.js",
-        "assets/index-CC7Idhqw.js",
+        "assets/index-DTA7tqn5.js",
+        "assets/own-hashes-CxCcVb2R.js",
         "assets/preload-helper-7y9sWmk5.js",
         "assets/profiles-NbxL-cWu.js",
-        "assets/program-Dbh1aCnR.js",
-        "assets/router-CRF1_nLm.js"
+        "assets/program-BjrrudR0.js",
+        "assets/router-CnZ_j1iI.js"
       ],
-      "bytes": 166094,
-      "gzip": 63063,
+      "bytes": 168773,
+      "gzip": 63794,
       "budget": 120000
     },
     "css": {
       "files": [
         "assets/index--joFxLjD.css",
         "assets/program-Dx1LPTIC.css",
-        "assets/router-DrJ1YLcO.css"
+        "assets/router-BMo1k7D6.css"
       ],
       "bytes": 11809,
       "gzip": 3168,
@@ -25,19 +26,24 @@
     },
     "later": [
       {
-        "file": "assets/StudyView-CxPV2Ub2.js",
-        "bytes": 51550,
-        "gzip": 18207
+        "file": "assets/StudyView-BO3EG2ZE.js",
+        "bytes": 52226,
+        "gzip": 18405
       },
       {
-        "file": "assets/TopicsView-C7XwZ9KX.js",
+        "file": "assets/TopicsView-6mRkjQDq.js",
         "bytes": 2656,
         "gzip": 1451
       },
       {
-        "file": "assets/add-demo-BvahTCBK.js",
-        "bytes": 5431,
-        "gzip": 2253
+        "file": "assets/add-demo-Bg1W0jjW.js",
+        "bytes": 5463,
+        "gzip": 2264
+      },
+      {
+        "file": "assets/add-own-bu_W5SO3.js",
+        "bytes": 4919,
+        "gzip": 2255
       },
       {
         "file": "assets/kept-NxX9MGkz.js",
@@ -55,9 +61,14 @@
         "gzip": 379243
       },
       {
-        "file": "assets/static-files-CPpGVwzf.js",
-        "bytes": 2487,
-        "gzip": 1292
+        "file": "assets/static-files-C8Ta7wg8.js",
+        "bytes": 604,
+        "gzip": 359
+      },
+      {
+        "file": "assets/text-DJ_80n02.js",
+        "bytes": 1886,
+        "gzip": 1067
       },
       {
         "file": "assets/validate-BHWPVxm9.js",
@@ -71,26 +82,26 @@
       }
     ]
   },
-  "sha": "94cc9cf6a579c7cb10a55c65f28d626cd33e0c16",
+  "sha": "a34186b3e7424035d5f46a2a468b2b31bf335045",
   "tests": {
     "unit": {
-      "tests": 1045,
-      "passed": 1045,
+      "tests": 1058,
+      "passed": 1058,
       "failed": 0,
       "skipped": 0
     },
     "e2e": {
-      "tests": 407,
-      "passed": 404,
+      "tests": 408,
+      "passed": 405,
       "failed": 0,
       "skipped": 3
     }
   },
   "coverage": {
-    "lines": 95.62,
-    "branches": 89.58,
-    "functions": 95.28,
-    "statements": 94.35
+    "lines": 94.69,
+    "branches": 88.03,
+    "functions": 95.11,
+    "statements": 93.27
   },
   "lighthouse": {
     "performance": 98,
@@ -99,6 +110,6 @@
     "seo": 91
   },
   "pipeline": {
-    "seconds": 165
+    "seconds": 166
   }
 }
