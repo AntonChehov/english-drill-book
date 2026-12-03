@@ -88,7 +88,7 @@
   },
   "coverage": {
     "lines": 95.62,
-    "branches": 89.58,
+    "branches": 89.43,
     "functions": 95.28,
     "statements": 94.35
   },
@@ -99,6 +99,6 @@
     "seo": 91
   },
   "pipeline": {
-    "seconds": 180
+    "seconds": 175
   }
 }
