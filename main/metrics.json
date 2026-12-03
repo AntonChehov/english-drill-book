@@ -2,41 +2,42 @@
   "size": {
     "js": {
       "files": [
-        "assets/index-121kWk6t.js",
+        "assets/digest-CdhoFEeY.js",
+        "assets/index-CC7Idhqw.js",
         "assets/preload-helper-7y9sWmk5.js",
         "assets/profiles-NbxL-cWu.js",
-        "assets/program-M15vVXwN.js",
-        "assets/router-CmHGRDPD.js"
+        "assets/program-Dbh1aCnR.js",
+        "assets/router-CRF1_nLm.js"
       ],
-      "bytes": 164444,
-      "gzip": 62170,
+      "bytes": 166094,
+      "gzip": 63063,
       "budget": 120000
     },
     "css": {
       "files": [
         "assets/index--joFxLjD.css",
         "assets/program-Dx1LPTIC.css",
-        "assets/router-D0PgDB7o.css"
+        "assets/router-DrJ1YLcO.css"
       ],
       "bytes": 11809,
-      "gzip": 3169,
+      "gzip": 3168,
       "budget": 20000
     },
     "later": [
       {
-        "file": "assets/StudyView-C9GMHKSk.js",
+        "file": "assets/StudyView-CxPV2Ub2.js",
         "bytes": 51550,
-        "gzip": 18209
+        "gzip": 18207
       },
       {
-        "file": "assets/TopicsView-Cdlrhysz.js",
+        "file": "assets/TopicsView-C7XwZ9KX.js",
         "bytes": 2656,
-        "gzip": 1452
+        "gzip": 1451
       },
       {
-        "file": "assets/add-demo-DGmpH07M.js",
-        "bytes": 5716,
-        "gzip": 2350
+        "file": "assets/add-demo-BvahTCBK.js",
+        "bytes": 5431,
+        "gzip": 2253
       },
       {
         "file": "assets/kept-NxX9MGkz.js",
@@ -70,26 +71,26 @@
       }
     ]
   },
-  "sha": "d91575a727f296dc7068520b097dff88c0b887d6",
+  "sha": "94cc9cf6a579c7cb10a55c65f28d626cd33e0c16",
   "tests": {
     "unit": {
-      "tests": 1040,
-      "passed": 1040,
+      "tests": 1045,
+      "passed": 1045,
       "failed": 0,
       "skipped": 0
     },
     "e2e": {
-      "tests": 406,
-      "passed": 403,
+      "tests": 407,
+      "passed": 404,
       "failed": 0,
       "skipped": 3
     }
   },
   "coverage": {
-    "lines": 95.72,
-    "branches": 89.66,
-    "functions": 95.27,
-    "statements": 94.45
+    "lines": 95.62,
+    "branches": 89.58,
+    "functions": 95.28,
+    "statements": 94.35
   },
   "lighthouse": {
     "performance": 98,
@@ -98,6 +99,6 @@
     "seo": 91
   },
   "pipeline": {
-    "seconds": 213
+    "seconds": 165
   }
 }
