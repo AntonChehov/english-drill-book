@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/AntonChehov/english-drill-book/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* add library store ([#48](https://github.com/AntonChehov/english-drill-book/issues/48)) ([c4e4c06](https://github.com/AntonChehov/english-drill-book/commit/c4e4c0630b7c6122dc10c31d3090be2e588e2e51))
+* import golitsynsky content packs ([#51](https://github.com/AntonChehov/english-drill-book/issues/51)) ([a34186b](https://github.com/AntonChehov/english-drill-book/commit/a34186b3e7424035d5f46a2a468b2b31bf335045))
+* keep own book pdf selections ([#49](https://github.com/AntonChehov/english-drill-book/issues/49)) ([d91575a](https://github.com/AntonChehov/english-drill-book/commit/d91575a727f296dc7068520b097dff88c0b887d6))
+* verify own book pdf selections ([#50](https://github.com/AntonChehov/english-drill-book/issues/50)) ([94cc9cf](https://github.com/AntonChehov/english-drill-book/commit/94cc9cf6a579c7cb10a55c65f28d626cd33e0c16))
+
+
+### Bug Fixes
+
+* **ci:** deploy pages from a job of its own, with one retry ([#39](https://github.com/AntonChehov/english-drill-book/issues/39)) ([e99cfaa](https://github.com/AntonChehov/english-drill-book/commit/e99cfaadfe92b4094a238eb27232ee3644c6ff27))
+
 ## [0.2.0](https://github.com/AntonChehov/english-drill-book/compare/v0.1.0...v0.2.0) (2026-11-24)
 
 
