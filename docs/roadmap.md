@@ -90,3 +90,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-11-26 — `study-split` (pull request #47): `useUnit` splits into reading, drafts, attempts and the reread, the state no longer reads the DOM, and the study and pages views split into components. Archived.
 - 2026-11-27 — M2 slice 1, library foundation (`library-store`, pull request #48): one Pinia library store, demo removal with its progress, and stored own books shown in Today when there is no program. Archived.
 - 2026-12-02 — M2 own-book PDF selection and local file references (`add-own-book`).
+- 2026-12-02 — M2 own-book SHA-256 verification (`verify-own-book-pdfs`).
