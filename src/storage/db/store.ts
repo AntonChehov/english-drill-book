@@ -4,7 +4,7 @@
 // one transaction; every function settles when its transaction has committed or not, and rejects
 // with a `StorageError`.
 
-import type { OwnBook } from "../../domain/books/own";
+import type { Documents, OwnBook } from "../../domain/books/own";
 import { demoProgram } from "../../domain/programs";
 import type { Pack } from "../../domain/packs/types";
 import {
@@ -73,6 +73,8 @@ export interface Store {
   getOwnBook(): Promise<OwnBook<FileSystemFileHandle> | undefined>;
   putOwnBook(selection: OwnBook<FileSystemFileHandle>): Promise<void>;
   clearOwnBook(): Promise<void>;
+  getPackDocuments(pack: string): Promise<Documents<FileSystemFileHandle> | undefined>;
+  putOwnPack(pack: Pack, documents: Documents<FileSystemFileHandle>): Promise<void>;
   /** Every stored pack, as stored: the caller validates each before it uses it. */
   getPacks(): Promise<unknown[]>;
   getLibrarySnapshot(): Promise<LibrarySnapshot>;
@@ -321,6 +323,16 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         tx.store(STORES.ownBook).delete("selection");
         return () => undefined;
       }),
+    getPackDocuments: (pack) =>
+      getOne<Documents<FileSystemFileHandle>>(STORES.ownBook, ["pack", pack]),
+    putOwnPack: (pack, documents) =>
+      write([STORES.packs, STORES.settings, STORES.ownBook], (tx) => {
+        tx.store(STORES.ownBook).put(documents, ["pack", pack.id]);
+        tx.after(tx.store(STORES.packs).getAll(), (stored) =>
+          installations(tx, (ids) => install(tx, [pack], stored, ids)),
+        );
+        return () => undefined;
+      }),
     getLibrarySnapshot: () =>
       run([STORES.packs, STORES.settings], "readonly", (tx) => {
         let packs: unknown[] = [];
@@ -429,7 +441,14 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
 
     removePacks: (ids, expected) =>
       write(
-        [STORES.packs, STORES.attempts, STORES.derived, STORES.drafts, STORES.settings],
+        [
+          STORES.packs,
+          STORES.attempts,
+          STORES.derived,
+          STORES.drafts,
+          STORES.settings,
+          STORES.ownBook,
+        ],
         (tx) => {
           let removed = false;
           const remove = () => {
@@ -437,6 +456,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
             for (const id of ids) {
               const range = IDBKeyRange.bound([id], [id, []]);
               tx.store(STORES.packs).delete(id);
+              tx.store(STORES.ownBook).delete(["pack", id]);
               const cursor = tx.store(STORES.attempts).index(INDEXES.exercise).openKeyCursor(range);
               cursor.addEventListener("success", () => {
                 const row = cursor.result;

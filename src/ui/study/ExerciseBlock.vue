@@ -9,7 +9,12 @@ import ItemRow from "./ItemRow.vue";
 import { statusLabel } from "./messages";
 import type { ExerciseEntry } from "./unit";
 
-const props = defineProps<{ entry: ExerciseEntry; view: ExerciseView }>();
+const props = defineProps<{
+  entry: ExerciseEntry;
+  view: ExerciseView;
+  instructionLanguage?: string;
+  pageAvailable: boolean;
+}>();
 
 const emit = defineEmits<{
   answer: [item: string, text: string];
@@ -33,7 +38,7 @@ const answerOf = (item: string) => props.entry.answers[item] ?? "";
 
 // «Выполнить упражнение» goes away once the exercise is done: the focus it had, left on the page's
 // body, goes to the exercise's number, so that the learner stays in the exercise.
-const number = useTemplateRef<HTMLButtonElement>("number");
+const number = useTemplateRef<HTMLElement>("number");
 let marking = false;
 function markDone() {
   marking = true;
@@ -55,6 +60,7 @@ watch(
     <header class="head">
       <h3 :id="`${base}-heading`" class="heading">
         <button
+          v-if="pageAvailable"
           type="button"
           ref="number"
           class="number"
@@ -64,6 +70,10 @@ watch(
         >
           <span class="visually-hidden">Упражнение </span>{{ exercise.id }}
         </button>
+        <span v-else ref="number" class="number" tabindex="-1">
+          <span class="visually-hidden">Упражнение </span>{{ exercise.id }}
+        </span>
+        <span v-if="!pageAvailable" class="page-unavailable">Страница недоступна</span>
       </h3>
       <p class="state">
         <span class="status" :class="`is-${view.status}`">
@@ -75,7 +85,7 @@ watch(
         </span>
       </p>
     </header>
-    <p class="task" lang="en">{{ exercise.task }}</p>
+    <p class="task" :lang="instructionLanguage ?? 'en'">{{ exercise.task }}</p>
     <p v-if="exercise.help" class="help">{{ exercise.help }}</p>
 
     <template v-if="view.kind === 'items'">
@@ -192,15 +202,25 @@ watch(
   border: 1px solid transparent;
   border-radius: 0.375rem;
   color: var(--color-text);
-  cursor: pointer;
   font: inherit;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   padding: 0.125rem 0.625rem;
 }
 
-.number:hover {
+button.number {
+  cursor: pointer;
+}
+
+button.number:hover {
   border-color: var(--color-accent);
+}
+
+.page-unavailable {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  margin-left: 0.5rem;
 }
 
 .state {
@@ -284,6 +304,7 @@ watch(
   border-radius: 0.375rem;
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
+  white-space: pre-wrap;
 }
 
 .free-label {

@@ -50,7 +50,7 @@ defineExpose({ focusTitle: (options?: FocusOptions) => title.value?.focus(option
   </Teleport>
   <header class="unit-bar card">
     <div class="unit-main">
-      <p class="book" lang="en">{{ pack.title }}</p>
+      <p class="book" :lang="pack.instructionLanguage ?? pack.language">{{ pack.title }}</p>
       <div class="unit-line">
         <StepButton v-if="!narrow" direction="previous" :to="previous" @go="go" />
         <h1 ref="title" class="unit-title" tabindex="-1">

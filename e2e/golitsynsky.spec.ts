@@ -1,0 +1,119 @@
+import hashes from "../src/domain/books/own-hashes.json" with { type: "json" };
+import { golitsynskyFixture } from "./golitsynsky-fixture";
+import { expect, test } from "./fixtures";
+
+test.use({ serviceWorkers: "allow" });
+
+test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const exercisesBase64 = Buffer.from(await golitsynskyFixture("exercises")).toString("base64");
+  const keysBase64 = Buffer.from(await golitsynskyFixture("keys")).toString("base64");
+  await page.addInitScript(
+    ({ exercises, keys, expected }) => {
+      // The callback is serialized into the browser.
+      // oxlint-disable-next-line unicorn/consistent-function-scoping
+      const decode = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+      const practice = decode(exercises);
+      const answers = decode(keys);
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = async (algorithm, data) => {
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const same = (other: Uint8Array) =>
+          bytes.length === other.length && bytes.every((value, index) => value === other[index]);
+        const hash = same(practice)
+          ? expected.exercises
+          : same(answers)
+            ? expected.keys
+            : undefined;
+        return hash
+          ? Uint8Array.from(hash.match(/../g)!, (pair) => parseInt(pair, 16)).buffer
+          : digest(algorithm, data);
+      };
+      // Fake handles must retain their method after IndexedDB cloning.
+      // oxlint-disable-next-line no-extend-native
+      Object.defineProperty(Object.prototype, "getFile", {
+        configurable: true,
+        value: async function (this: { name: string }) {
+          return new File([this.name === "practice.pdf" ? practice : answers], this.name);
+        },
+      });
+      const names = ["practice.pdf", "answers.pdf"];
+      Object.defineProperty(window, "showOpenFilePicker", {
+        value: async () => [{ kind: "file", name: names.shift() }],
+      });
+    },
+    { exercises: exercisesBase64, keys: keysBase64, expected: hashes["golitsynsky-9"] },
+  );
+  const requests: { method: string; body: string | null }[] = [];
+  page.on("request", (request) =>
+    requests.push({ method: request.method(), body: request.postData() }),
+  );
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const before = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("button", { name: "Выбрать PDF упражнений" }).click();
+  await page.getByRole("button", { name: "Выбрать PDF ключей" }).click();
+  await page.getByRole("button", { name: "Сохранить выбор" }).click();
+  await expect(page.getByText("Выбор сохранён")).toBeVisible();
+  await page.getByLabel("Издание").selectOption("essential-4");
+  await expect(page.getByRole("button", { name: "Прочитать и добавить" })).toHaveCount(0);
+  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  const add = page.getByRole("button", { name: "Прочитать и добавить" });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  const success = page.getByRole("status").filter({ hasText: "Книга добавлена" });
+  await expect(success.or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
+  await expect(success).toBeVisible();
+  await expect(add).toBeFocused();
+  await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
+  await expect(
+    page
+      .getByRole("heading", { level: 3, name: "Голицынский (9-е издание)" })
+      .locator("span[lang]"),
+  ).toHaveAttribute("lang", "ru");
+  const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
+  expect(after - before).toBeLessThan(5_000_000);
+  await page.getByRole("link", { name: /Раздел 1\./u }).click();
+  await expect(page.locator(".task").first()).toHaveAttribute("lang", "ru");
+  await expect(page.locator(".unit-bar .book")).toHaveAttribute("lang", "ru");
+  const exercise = page.locator("#ex-1");
+  await expect(exercise.getByText("Страница недоступна")).toBeVisible();
+  await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toHaveCount(0);
+  const done = exercise.getByRole("button", { name: "Выполнить упражнение" });
+  await done.focus();
+  await page.keyboard.press("Enter");
+  await expect(exercise.getByRole("heading", { level: 3 }).locator(".number")).toBeFocused();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await page.getByRole("button", { name: "Удалить выбор" }).click();
+  await expect(page.getByText("Выбор удалён")).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText("1 из 567 упражнений сделано")).toBeVisible();
+  const names = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("english-drill-book");
+      request.addEventListener("success", () => resolve(request.result));
+      request.addEventListener("error", () => reject(request.error));
+    });
+    const transaction = database.transaction("ownBook");
+    const result = await new Promise<Record<string, { name: string }>>((resolve, reject) => {
+      const request = transaction.objectStore("ownBook").get(["pack", "golitsynsky-9"]);
+      request.addEventListener("success", () => resolve(request.result));
+      request.addEventListener("error", () => reject(request.error));
+    });
+    database.close();
+    return [result.exercises?.name, result.keys?.name];
+  });
+  expect(names).toEqual(["practice.pdf", "answers.pdf"]);
+  expect(requests.every(({ method, body }) => method === "GET" && body === null)).toBe(true);
+});

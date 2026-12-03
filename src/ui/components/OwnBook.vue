@@ -10,6 +10,7 @@ import {
 import { verifyOwn } from "../../storage/pdf/verify-own";
 import { canPickPdf, pickPdf } from "../../storage/pdf/picker";
 import { getStore, noteStorageFailure } from "../storage";
+import { useLibrary } from "../library/library";
 
 let active = true;
 let revision = 0;
@@ -17,12 +18,14 @@ onBeforeUnmount(() => {
   active = false;
   revision++;
 });
+const library = useLibrary();
 const supported = canPickPdf();
 const opened = ref(false);
 const busy = ref(false);
 const edition = ref<EditionId>("essential-4");
 const documents = shallowRef<Documents<FileSystemFileHandle>>({});
 const saved = ref(false);
+const savedEdition = ref<EditionId>();
 const attempted = ref(false);
 const error = ref("");
 const message = ref("");
@@ -47,6 +50,7 @@ async function open() {
     edition.value = selection?.edition ?? "essential-4";
     documents.value = selection?.documents ?? {};
     saved.value = selection !== undefined;
+    savedEdition.value = selection?.edition;
     attempted.value = false;
     message.value = "";
     const focused = document.activeElement === action.value;
@@ -116,11 +120,56 @@ async function save() {
     if (!active) return;
     await store.putOwnBook(selection);
     saved.value = true;
+    savedEdition.value = selection.edition;
     message.value = "Выбор сохранён.";
   } catch (caught) {
     noteStorageFailure(caught);
     error.value = "Не удалось сохранить выбор. Попробуйте ещё раз.";
   } finally {
+    busy.value = false;
+  }
+}
+async function importBook() {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  message.value = "Читаем файлы…";
+  try {
+    const selection = await (await getStore()).getOwnBook();
+    if (
+      !selection ||
+      selection.edition !== "golitsynsky-9" ||
+      missingRoles(selection.edition, selection.documents).length
+    ) {
+      error.value = "Сохранённый выбор изменился. Откройте форму заново.";
+      return;
+    }
+    const { readOwnPack, OwnPackError } = await import("../own/add-own");
+    try {
+      const pack = await readOwnPack(selection.documents);
+      await library.addOwn(pack, selection.documents);
+      if (active) message.value = "Книга добавлена в библиотеку.";
+    } catch (caught) {
+      if (!active) return;
+      if (caught instanceof OwnPackError)
+        error.value = `Не удалось прочитать книгу: ${caught.details}`;
+      else if (caught && typeof caught === "object" && "role" in caught && "reason" in caught) {
+        const role = caught.role as DocumentRole;
+        const detail =
+          caught.reason === "mismatch"
+            ? "Файл не соответствует выбранному изданию."
+            : "Не удалось прочитать файл.";
+        error.value = `${labels[role]}: ${detail}`;
+      } else {
+        noteStorageFailure(caught);
+        error.value = "Не удалось добавить книгу. Попробуйте ещё раз.";
+      }
+    }
+  } catch (caught) {
+    noteStorageFailure(caught);
+    if (active) error.value = "Не удалось прочитать сохранённый выбор. Попробуйте ещё раз.";
+  } finally {
+    if (active && error.value) message.value = "";
     busy.value = false;
   }
 }
@@ -132,6 +181,7 @@ async function clear() {
     await (await getStore()).clearOwnBook();
     const focused = document.activeElement === clearButton.value;
     saved.value = false;
+    savedEdition.value = undefined;
     documents.value = {};
     attempted.value = false;
     message.value = "Выбор удалён.";
@@ -156,7 +206,10 @@ async function clear() {
         Добавить свою книгу
       </button>
       <form v-else @submit.prevent="save">
-        <p>Упражнения из этих файлов станут доступны, когда появится чтение книг.</p>
+        <p v-if="edition === 'golitsynsky-9'">
+          Сохраните выбор, чтобы прочитать поддерживаемое издание.
+        </p>
+        <p v-else>Упражнения из этих файлов станут доступны, когда появится чтение книг.</p>
         <label for="own-edition">Издание</label>
         <select
           id="own-edition"
@@ -183,11 +236,26 @@ async function clear() {
         </div>
         <div class="actions">
           <button ref="saveButton" type="submit" :aria-disabled="busy">Сохранить выбор</button>
+          <button
+            v-if="savedEdition === 'golitsynsky-9' && edition === 'golitsynsky-9'"
+            type="button"
+            :aria-disabled="busy"
+            aria-describedby="own-import-description"
+            @click="importBook"
+          >
+            Прочитать и добавить
+          </button>
           <button v-if="saved" ref="clearButton" type="button" :aria-disabled="busy" @click="clear">
             Удалить выбор
           </button>
           <button type="button" :disabled="busy" @click="close">Закрыть</button>
         </div>
+        <p
+          v-if="savedEdition === 'golitsynsky-9' && edition === 'golitsynsky-9'"
+          id="own-import-description"
+        >
+          Будут прочитаны файлы из сохранённого выбора.
+        </p>
       </form>
       <p v-if="error" class="failure" role="alert">{{ error }}</p>
       <p v-if="message" role="status">{{ message }}</p>

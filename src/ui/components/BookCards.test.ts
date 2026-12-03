@@ -6,11 +6,17 @@ import { doneExercises, doneKey } from "../demo/progress";
 import type { BookSummary } from "../library/library";
 import BookCards from "./BookCards.vue";
 
-const books: Pick<BookSummary, "id" | "title" | "units">[] = [
-  { id: "whole", title: "Whole", units: [{ id: "1", title: "Один", exercises: ["1.1", "1.2"] }] },
+const books: Pick<BookSummary, "id" | "title" | "titleLanguage" | "units">[] = [
+  {
+    id: "whole",
+    title: "Whole",
+    titleLanguage: "en",
+    units: [{ id: "1", title: "Один", exercises: ["1.1", "1.2"] }],
+  },
   {
     id: "partial",
     title: "Partial",
+    titleLanguage: "en",
     units: [{ id: "1", title: "Один", exercises: ["1.1", "1.2"] }],
   },
 ];
