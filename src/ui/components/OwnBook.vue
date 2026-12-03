@@ -206,7 +206,10 @@ async function clear() {
         Добавить свою книгу
       </button>
       <form v-else @submit.prevent="save">
-        <p>Сохраните выбор, чтобы прочитать поддерживаемое издание.</p>
+        <p v-if="edition === 'golitsynsky-9'">
+          Сохраните выбор, чтобы прочитать поддерживаемое издание.
+        </p>
+        <p v-else>Упражнения из этих файлов станут доступны, когда появится чтение книг.</p>
         <label for="own-edition">Издание</label>
         <select
           id="own-edition"

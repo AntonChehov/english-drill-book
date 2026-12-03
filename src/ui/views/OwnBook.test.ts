@@ -77,6 +77,27 @@ it("@req PROD-002 @req PACK-005 the form keeps complete selection, rejects a par
   expect(document.body.textContent).not.toContain("book.pdf");
 });
 
+it.each(["essential-4", "english-4"] as const)(
+  "@req PACK-005 %s explains that study is unavailable after reopening the saved selection",
+  async (edition) => {
+    await today();
+    await form();
+    changeEdition(edition);
+    openFile.mockResolvedValueOnce([file("book.pdf")]);
+    await click(buttonNamed("Выбрать PDF книги"));
+    await click(buttonNamed("Сохранить выбор"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
+    resetApp();
+    await today();
+    await form();
+    expect(document.body.textContent).toContain("book.pdf");
+    expect(document.body.textContent).toContain(
+      "Упражнения из этих файлов станут доступны, когда появится чтение книг.",
+    );
+    expect(buttonsNamed("Прочитать и добавить")).toHaveLength(0);
+  },
+);
+
 it("@req PROD-002 @req PROD-011 @req DATA-004 @req PACK-005 offers the form beside demo and retries a refused write", async () => {
   const store = await seededStore();
   const put = vi.spyOn(store, "putOwnBook").mockRejectedValueOnce(new StorageError("quota"));

@@ -12,7 +12,7 @@ import { prefetchStudy } from "../router";
 import CheckMark from "./CheckMark.vue";
 
 const props = defineProps<{
-  books: readonly Pick<BookSummary, "id" | "title" | "units">[];
+  books: readonly Pick<BookSummary, "id" | "title" | "titleLanguage" | "units">[];
   /** Books whose stored pack fails validation: a card that says so. */
   unreadable?: readonly UnreadableBook[];
 }>();
@@ -52,7 +52,8 @@ onMounted(prefetchStudy);
   <ul class="books">
     <li v-for="book in cards" :key="book.id" class="book card" :class="{ finished: book.finished }">
       <h3>
-        <span lang="en">{{ book.title }}</span> <CheckMark :done="book.finished" still />
+        <span :lang="book.titleLanguage">{{ book.title }}</span>
+        <CheckMark :done="book.finished" still />
       </h3>
       <p class="total">
         {{ book.done }} из {{ book.total }} {{ exercisesAfter(book.total) }} сделано

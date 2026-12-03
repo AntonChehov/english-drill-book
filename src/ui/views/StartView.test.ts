@@ -25,6 +25,7 @@ async function start(packs = false): Promise<string> {
     useLibrary().books = kept.packs.map((pack) => ({
       id: pack.id,
       title: pack.title,
+      titleLanguage: pack.instructionLanguage ?? pack.language,
       demo: true,
       units: pack.units.map((unit) => ({
         id: unit.id,

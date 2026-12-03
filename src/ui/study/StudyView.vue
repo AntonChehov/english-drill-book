@@ -12,7 +12,7 @@ import FailureBoundary from "../components/FailureBoundary";
 import { appName } from "../router";
 import ExerciseBlock from "./ExerciseBlock.vue";
 import { blockIdOf, fieldBeingEdited } from "./focus";
-import { pagesOf } from "./pages";
+import { fileOf, pagesOf } from "./pages";
 import { useStudyPreferences, type Panel } from "./preferences";
 import SourcePages from "./SourcePages.vue";
 import SplitSeparator from "./SplitSeparator.vue";
@@ -98,10 +98,13 @@ async function restore(side: Panel) {
   else sources.value?.focusHide();
 }
 
+function exercisePage(entry: ExerciseEntry) {
+  if (pack.value === undefined || fileOf(pack.value) === undefined) return;
+  return pagesOf(entry.exercise.pages, pack.value).find((page) => pages.value.includes(page));
+}
+
 async function showPage(entry: ExerciseEntry) {
-  const first = pagesOf(entry.exercise.pages, pack.value).find((page) =>
-    pages.value.includes(page),
-  );
+  const first = exercisePage(entry);
   if (first === undefined) return;
   // The page asked for is on the panel that is collapsed: it is restored first.
   if (collapsed.value === "pages") {
@@ -278,6 +281,7 @@ watch(
             :entry="entry"
             :view="study.viewOf(entry)"
             :instruction-language="pack?.instructionLanguage"
+            :page-available="exercisePage(entry) !== undefined"
             @answer="(item, text) => study.setAnswer(entry, item, text)"
             @check="study.check(entry)"
             @reveal="(item) => study.reveal(entry, item)"

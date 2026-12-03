@@ -75,10 +75,23 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
   await expect(success).toBeVisible();
   await expect(add).toBeFocused();
   await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
+  await expect(
+    page
+      .getByRole("heading", { level: 3, name: "Голицынский (9-е издание)" })
+      .locator("span[lang]"),
+  ).toHaveAttribute("lang", "ru");
   const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
   expect(after - before).toBeLessThan(5_000_000);
   await page.getByRole("link", { name: /Раздел 1\./u }).click();
   await expect(page.locator(".task").first()).toHaveAttribute("lang", "ru");
+  await expect(page.locator(".unit-bar .book")).toHaveAttribute("lang", "ru");
+  const exercise = page.locator("#ex-1");
+  await expect(exercise.getByText("Страница недоступна")).toBeVisible();
+  await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toHaveCount(0);
+  const done = exercise.getByRole("button", { name: "Выполнить упражнение" });
+  await done.focus();
+  await page.keyboard.press("Enter");
+  await expect(exercise.getByRole("heading", { level: 3 }).locator(".number")).toBeFocused();
   await page.goto("/");
   await page.getByRole("button", { name: "Добавить свою книгу" }).click();
   await page.getByRole("button", { name: "Удалить выбор" }).click();

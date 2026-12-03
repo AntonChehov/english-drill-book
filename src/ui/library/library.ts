@@ -18,6 +18,7 @@ import type { LibrarySnapshot } from "../../storage/db/store";
 export interface BookSummary {
   readonly id: string;
   readonly title: string;
+  readonly titleLanguage: string;
   readonly units: readonly {
     readonly id: string;
     readonly title: string;
@@ -45,6 +46,7 @@ const demoIds = profiles.map(({ profile }) => profile.id);
 const summary = (pack: Pack): BookSummary => ({
   id: pack.id,
   title: pack.title,
+  titleLanguage: pack.instructionLanguage ?? pack.language,
   units: pack.units.map((unit) => ({
     id: unit.id,
     title: unit.title,
