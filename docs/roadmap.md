@@ -91,3 +91,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-11-27 — M2 slice 1, library foundation (`library-store`, pull request #48): one Pinia library store, demo removal with its progress, and stored own books shown in Today when there is no program. Archived.
 - 2026-12-02 — M2 own-book PDF selection and local file references (`add-own-book`).
 - 2026-12-02 — M2 own-book SHA-256 verification (`verify-own-book-pdfs`).
+- 2026-12-03 — M2 own-book import for Golitsynsky 9th edition (`parse-golitsynsky-pack`): build and validate the pack from the exercise and key PDFs on the device and retain both file references.
