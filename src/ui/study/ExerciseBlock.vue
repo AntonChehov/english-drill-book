@@ -9,7 +9,11 @@ import ItemRow from "./ItemRow.vue";
 import { statusLabel } from "./messages";
 import type { ExerciseEntry } from "./unit";
 
-const props = defineProps<{ entry: ExerciseEntry; view: ExerciseView }>();
+const props = defineProps<{
+  entry: ExerciseEntry;
+  view: ExerciseView;
+  instructionLanguage?: string;
+}>();
 
 const emit = defineEmits<{
   answer: [item: string, text: string];
@@ -75,7 +79,7 @@ watch(
         </span>
       </p>
     </header>
-    <p class="task" lang="en">{{ exercise.task }}</p>
+    <p class="task" :lang="instructionLanguage ?? 'en'">{{ exercise.task }}</p>
     <p v-if="exercise.help" class="help">{{ exercise.help }}</p>
 
     <template v-if="view.kind === 'items'">
@@ -284,6 +288,7 @@ watch(
   border-radius: 0.375rem;
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
+  white-space: pre-wrap;
 }
 
 .free-label {

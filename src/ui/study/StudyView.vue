@@ -277,6 +277,7 @@ watch(
             :key="entry.exercise.id"
             :entry="entry"
             :view="study.viewOf(entry)"
+            :instruction-language="pack?.instructionLanguage"
             @answer="(item, text) => study.setAnswer(entry, item, text)"
             @check="study.check(entry)"
             @reveal="(item) => study.reveal(entry, item)"

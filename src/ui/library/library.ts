@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from "vue";
 import { demoBooks as profiles } from "../../domain/books/demo/profiles";
 import type { UnreadableBook } from "../../domain/books/demo/kept";
 import type { Pack } from "../../domain/packs/types";
+import type { Documents } from "../../domain/books/own";
 import { demoProgram } from "../../domain/programs";
 import {
   failureMessage,
@@ -89,6 +90,13 @@ export const useLibrary = defineStore("library", () => {
     const ids = new Set(packs.map(({ id }) => id));
     books.value = [...books.value.filter(({ id }) => !ids.has(id)), ...packs.map(summary)];
     unreadable.value = unreadable.value.filter(({ id }) => !ids.has(id));
+  }
+
+  async function addOwn(pack: Pack, documents: Documents<FileSystemFileHandle>) {
+    await (await getStore()).putOwnPack(pack, documents);
+    revision++;
+    books.value = [...books.value.filter(({ id }) => id !== pack.id), summary(pack)];
+    unreadable.value = unreadable.value.filter(({ id }) => id !== pack.id);
   }
 
   async function addDemo(expected?: LibrarySnapshot): Promise<boolean> {
@@ -252,6 +260,7 @@ export const useLibrary = defineStore("library", () => {
     refresh,
     add,
     addDemo,
+    addOwn,
     removeDemo,
   };
 });
