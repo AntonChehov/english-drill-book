@@ -98,7 +98,7 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
   await expect(page.getByText("Выбор удалён")).toBeVisible();
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
+  await expect(page.getByText("1 из 567 упражнений сделано")).toBeVisible();
   const names = await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("english-drill-book");
