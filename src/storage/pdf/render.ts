@@ -70,27 +70,83 @@ async function layText(
  * when the library or its worker cannot be loaded, and pdf.js's own error when the file cannot be
  * read.
  */
-export async function openPdf(data: Uint8Array): Promise<PdfPages> {
+export async function openPdf(
+  data: Uint8Array | File,
+  onReadFailure?: () => void,
+  lifecycleSignal?: AbortSignal,
+): Promise<PdfPages> {
+  lifecycleSignal?.throwIfAborted();
   const pdfjs = await loadPdfLibrary();
   const port = await startWorker();
+  if (lifecycleSignal?.aborted) {
+    port.terminate();
+    lifecycleSignal.throwIfAborted();
+  }
   // The types of pdf.js 6.5 declare `port` as null only; the code takes a Worker there.
   const worker = new pdfjs.PDFWorker({ port: port as unknown as null });
+  let rejectRead!: (error: unknown) => void;
+  const readFailure = new Promise<never>((_, reject) => {
+    rejectRead = reject;
+  });
+  // PDF.js has no range-error callback; reject waiting work and close the transport ourselves.
+  const file = data instanceof File ? data : undefined;
+  const range =
+    file !== undefined
+      ? new (class extends pdfjs.PDFDataRangeTransport {
+          private stopped = false;
+          constructor() {
+            super(file!.size, null);
+          }
+          override requestDataRange(begin: number, end: number) {
+            void file!
+              .slice(begin, end)
+              .arrayBuffer()
+              .then(
+                (buffer) => {
+                  if (!this.stopped) this.onDataRange(begin, new Uint8Array(buffer));
+                },
+                (error: unknown) => {
+                  if (this.stopped) return;
+                  rejectRead(error);
+                  onReadFailure?.();
+                  stop();
+                },
+              );
+          }
+          override abort() {
+            this.stopped = true;
+          }
+        })()
+      : undefined;
   const task = pdfjs.getDocument({
-    data,
+    ...(range
+      ? { range, disableStream: true, disableAutoFetch: true }
+      : { data: data as Uint8Array }),
     worker,
     verbosity: 0,
     useWasm: false,
     enableXfa: false,
     disableWorkerRendering: true,
   });
+  let stopped = false;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    lifecycleSignal?.removeEventListener("abort", abort);
+    range?.abort();
     void task.destroy();
     worker.destroy();
     port.terminate();
   };
+  const abort = () => {
+    rejectRead(lifecycleSignal?.reason ?? new DOMException("Aborted", "AbortError"));
+    stop();
+  };
+  lifecycleSignal?.addEventListener("abort", abort, { once: true });
+  if (lifecycleSignal?.aborted) abort();
   let document: Awaited<typeof task.promise>;
   try {
-    document = await task.promise;
+    document = await Promise.race([task.promise, readFailure]);
   } catch (error) {
     stop();
     throw error;
@@ -100,13 +156,15 @@ export async function openPdf(data: Uint8Array): Promise<PdfPages> {
     count: document.numPages,
 
     async size(number) {
-      const { width, height } = (await document.getPage(number)).getViewport({ scale: 1 });
+      const { width, height } = (
+        await Promise.race([document.getPage(number), readFailure])
+      ).getViewport({ scale: 1 });
       return { width, height };
     },
 
     async draw(number, canvas, width, ratio, signal, text) {
       signal?.throwIfAborted();
-      const page = await document.getPage(number);
+      const page = await Promise.race([document.getPage(number), readFailure]);
       signal?.throwIfAborted();
       const pageWidth = page.getViewport({ scale: 1 }).width;
       const scale = (width * ratio) / pageWidth;
@@ -119,14 +177,15 @@ export async function openPdf(data: Uint8Array): Promise<PdfPages> {
       const cancel = () => render.cancel();
       signal?.addEventListener("abort", cancel, { once: true });
       try {
-        await render.promise;
+        await Promise.race([render.promise, readFailure]);
       } finally {
         signal?.removeEventListener("abort", cancel);
       }
       canvas.width = drawing.width;
       canvas.height = drawing.height;
       canvas.getContext("2d")?.drawImage(drawing, 0, 0);
-      if (text) await layText(pdfjs, page, text, width / pageWidth, signal);
+      if (text)
+        await Promise.race([layText(pdfjs, page, text, width / pageWidth, signal), readFailure]);
     },
 
     destroy: stop,

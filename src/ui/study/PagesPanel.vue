@@ -31,14 +31,26 @@ const view = useTemplateRef<HTMLDivElement>("view");
 const list = useTemplateRef<HTMLOListElement>("list");
 const heading = useTemplateRef<HTMLElement>("heading");
 const hideButton = useTemplateRef<HTMLButtonElement>("hideButton");
-const { book, failure, ratios, drawn, open, measure, observe, redraw, setCanvas, setLayer } =
-  usePageDrawing(props, view);
+const {
+  book,
+  failure,
+  ratios,
+  drawn,
+  open,
+  restoreAccess,
+  measure,
+  observe,
+  redraw,
+  setCanvas,
+  setLayer,
+} = usePageDrawing(props, view);
 let adding = false;
 
 const messages: Record<PagesFailure, string> = {
   offline: pagesOffline,
   failed: pagesFailed,
   missing: pagesMissing,
+  permission: "Разрешите доступ к PDF, чтобы увидеть страницы книги.",
 };
 
 /** The page numbers from `first` to `last`; none when `last` is below. */
@@ -144,7 +156,15 @@ watch(
     </div>
     <div v-if="failure" class="message card" role="alert">
       <p>{{ messages[failure] }}</p>
-      <button v-if="failure !== 'missing'" type="button" class="secondary" @click="open">
+      <button
+        v-if="failure === 'permission'"
+        type="button"
+        class="secondary"
+        @click="restoreAccess"
+      >
+        Разрешить доступ к PDF
+      </button>
+      <button v-else-if="failure !== 'missing'" type="button" class="secondary" @click="open">
         Повторить
       </button>
     </div>

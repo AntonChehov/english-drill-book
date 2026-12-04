@@ -12,7 +12,7 @@ import FailureBoundary from "../components/FailureBoundary";
 import { appName } from "../router";
 import ExerciseBlock from "./ExerciseBlock.vue";
 import { blockIdOf, fieldBeingEdited } from "./focus";
-import { fileOf, pagesOf } from "./pages";
+import { fileOf, pagesOf, unitPages } from "./pages";
 import { useStudyPreferences, type Panel } from "./preferences";
 import SourcePages from "./SourcePages.vue";
 import SplitSeparator from "./SplitSeparator.vue";
@@ -73,7 +73,7 @@ const showPagesButton = useTemplateRef<HTMLButtonElement>("showPagesButton");
 const showExercisesButton = useTemplateRef<HTMLButtonElement>("showExercisesButton");
 const hideExercisesButton = useTemplateRef<HTMLButtonElement>("hideExercisesButton");
 
-const pages = computed(() => pagesOf(unit.value?.pages, pack.value));
+const pages = computed(() => unitPages(unit.value, pack.value));
 
 /** The pages switched to the other source: their column is scrolled back if its top went by. */
 function keepPagesInView() {
@@ -99,7 +99,11 @@ async function restore(side: Panel) {
 }
 
 function exercisePage(entry: ExerciseEntry) {
-  if (pack.value === undefined || fileOf(pack.value) === undefined) return;
+  if (
+    pack.value === undefined ||
+    (fileOf(pack.value) === undefined && pack.value.id !== "golitsynsky-9")
+  )
+    return;
   return pagesOf(entry.exercise.pages, pack.value).find((page) => pages.value.includes(page));
 }
 
