@@ -135,6 +135,9 @@ test("@req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original syn
   await expect(access).toBeVisible();
   await access.click();
   await expect(access).toBeVisible();
+  await page.locator("#ex-1").getByRole("button", { name: "Упражнение 1" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(access).toBeFocused();
   const second = page.locator("#ex-2");
   await second.getByRole("textbox").first().fill("cat");
   await second.getByRole("button", { name: "Проверить" }).click();

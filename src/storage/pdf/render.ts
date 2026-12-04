@@ -84,12 +84,9 @@ export async function openPdf(
   }
   // The types of pdf.js 6.5 declare `port` as null only; the code takes a Worker there.
   const worker = new pdfjs.PDFWorker({ port: port as unknown as null });
-  let rejectRead!: (error: unknown) => void;
-  const readFailure = new Promise<never>((_, reject) => {
-    rejectRead = reject;
-  });
-  // PDF.js has no range-error callback; reject waiting work and close the transport ourselves.
   const file = data instanceof File ? data : undefined;
+  const closed = new AbortController();
+  // PDF.js has no range-error callback; abort waiting work when a local read fails.
   const range =
     file !== undefined
       ? new (class extends pdfjs.PDFDataRangeTransport {
@@ -107,9 +104,8 @@ export async function openPdf(
                 },
                 (error: unknown) => {
                   if (this.stopped) return;
-                  rejectRead(error);
                   onReadFailure?.();
-                  stop();
+                  stop(error);
                 },
               );
           }
@@ -118,6 +114,27 @@ export async function openPdf(
           }
         })()
       : undefined;
+  function wait<T>(work: Promise<T>): Promise<T> {
+    if (!range) return work;
+    if (closed.signal.aborted) {
+      void work.catch(() => undefined);
+      return Promise.reject(closed.signal.reason);
+    }
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => reject(closed.signal.reason);
+      closed.signal.addEventListener("abort", abort, { once: true });
+      work.then(
+        (value) => {
+          closed.signal.removeEventListener("abort", abort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          closed.signal.removeEventListener("abort", abort);
+          reject(error);
+        },
+      );
+    });
+  }
   const task = pdfjs.getDocument({
     ...(range
       ? { range, disableStream: true, disableAutoFetch: true }
@@ -129,26 +146,29 @@ export async function openPdf(
     disableWorkerRendering: true,
   });
   let stopped = false;
-  const stop = () => {
+  const stop = (reason: unknown = new DOMException("Closed", "AbortError")) => {
     if (stopped) return;
     stopped = true;
     lifecycleSignal?.removeEventListener("abort", abort);
+    closed.abort(reason);
     range?.abort();
-    void task.destroy();
-    worker.destroy();
-    port.terminate();
+    // PDF.js must receive the worker's termination reply before the port is stopped.
+    void task
+      .destroy()
+      .catch(() => undefined)
+      .finally(() => {
+        worker.destroy();
+        port.terminate();
+      });
   };
-  const abort = () => {
-    rejectRead(lifecycleSignal?.reason ?? new DOMException("Aborted", "AbortError"));
-    stop();
-  };
+  const abort = () => stop(lifecycleSignal?.reason);
   lifecycleSignal?.addEventListener("abort", abort, { once: true });
   if (lifecycleSignal?.aborted) abort();
   let document: Awaited<typeof task.promise>;
   try {
-    document = await Promise.race([task.promise, readFailure]);
+    document = await wait(task.promise);
   } catch (error) {
-    stop();
+    stop(error);
     throw error;
   }
 
@@ -156,15 +176,13 @@ export async function openPdf(
     count: document.numPages,
 
     async size(number) {
-      const { width, height } = (
-        await Promise.race([document.getPage(number), readFailure])
-      ).getViewport({ scale: 1 });
+      const { width, height } = (await wait(document.getPage(number))).getViewport({ scale: 1 });
       return { width, height };
     },
 
     async draw(number, canvas, width, ratio, signal, text) {
       signal?.throwIfAborted();
-      const page = await Promise.race([document.getPage(number), readFailure]);
+      const page = await wait(document.getPage(number));
       signal?.throwIfAborted();
       const pageWidth = page.getViewport({ scale: 1 }).width;
       const scale = (width * ratio) / pageWidth;
@@ -177,17 +195,16 @@ export async function openPdf(
       const cancel = () => render.cancel();
       signal?.addEventListener("abort", cancel, { once: true });
       try {
-        await Promise.race([render.promise, readFailure]);
+        await wait(render.promise);
       } finally {
         signal?.removeEventListener("abort", cancel);
       }
       canvas.width = drawing.width;
       canvas.height = drawing.height;
       canvas.getContext("2d")?.drawImage(drawing, 0, 0);
-      if (text)
-        await Promise.race([layText(pdfjs, page, text, width / pageWidth, signal), readFailure]);
+      if (text) await wait(layText(pdfjs, page, text, width / pageWidth, signal));
     },
 
-    destroy: stop,
+    destroy: () => stop(),
   };
 }

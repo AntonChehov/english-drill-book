@@ -12,7 +12,13 @@ const mocks = vi.hoisted(() => ({
       },
   terminated: vi.fn<() => void>(),
   workerDestroyed: vi.fn<() => void>(),
-  taskDestroyed: vi.fn<() => void>(),
+  taskDestroyed: vi.fn<() => Promise<void>>(),
+  getPage:
+    vi.fn<
+      (
+        number: number,
+      ) => Promise<{ getViewport(options: { scale: number }): { width: number; height: number } }>
+    >(),
   received: vi.fn<(begin: number, bytes: Uint8Array) => void>(),
   pending: false,
 }));
@@ -32,7 +38,9 @@ vi.mock("./text", () => ({
     getDocument: (options: unknown) => {
       mocks.options = options as typeof mocks.options;
       return {
-        promise: mocks.pending ? new Promise(() => {}) : Promise.resolve({ numPages: 3 }),
+        promise: mocks.pending
+          ? new Promise(() => {})
+          : Promise.resolve({ numPages: 3, getPage: mocks.getPage }),
         destroy: mocks.taskDestroyed,
       };
     },
@@ -43,6 +51,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.pending = false;
   mocks.options = undefined;
+  mocks.taskDestroyed.mockReset().mockResolvedValue();
+  mocks.getPage.mockReset().mockResolvedValue({ getViewport: () => ({ width: 10, height: 20 }) });
 });
 
 describe("local PDF ranges", () => {
@@ -58,8 +68,8 @@ describe("local PDF ranges", () => {
     expect(mocks.received.mock.calls[0]![1]).toHaveLength(65_536);
     pdf.destroy();
     expect(mocks.taskDestroyed).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mocks.terminated).toHaveBeenCalledOnce());
     expect(mocks.workerDestroyed).toHaveBeenCalledOnce();
-    expect(mocks.terminated).toHaveBeenCalledOnce();
   });
 
   it("@req DOC-001 cancels a document still opening when the panel closes", async () => {
@@ -70,7 +80,46 @@ describe("local PDF ranges", () => {
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(mocks.taskDestroyed).toHaveBeenCalledOnce();
-    expect(mocks.terminated).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mocks.terminated).toHaveBeenCalledOnce());
+  });
+
+  it("@req DOC-001 settles pending page work before asynchronously stopping the worker", async () => {
+    let finishDestroy!: () => void;
+    mocks.taskDestroyed.mockReturnValue(
+      new Promise((resolve) => {
+        finishDestroy = resolve;
+      }),
+    );
+    mocks.getPage.mockReturnValue(new Promise(() => {}));
+    const pdf = await openPdf(new File(["test"], "original.pdf"));
+    const size = pdf.size(1);
+    const draw = pdf.draw(1, document.createElement("canvas"), 100, 1);
+    pdf.destroy();
+    await expect(size).rejects.toMatchObject({ name: "AbortError" });
+    await expect(draw).rejects.toMatchObject({ name: "AbortError" });
+    expect(mocks.taskDestroyed).toHaveBeenCalledOnce();
+    expect(mocks.workerDestroyed).not.toHaveBeenCalled();
+    expect(mocks.terminated).not.toHaveBeenCalled();
+    finishDestroy();
+    await vi.waitFor(() => expect(mocks.terminated).toHaveBeenCalledOnce());
+    expect(mocks.workerDestroyed).toHaveBeenCalledOnce();
+  });
+
+  it("@req DOC-001 removes completed local listeners and adds none for demo pages", async () => {
+    const add = vi.spyOn(AbortSignal.prototype, "addEventListener");
+    const remove = vi.spyOn(AbortSignal.prototype, "removeEventListener");
+    const local = await openPdf(new File(["test"], "original.pdf"));
+    await local.size(1);
+    expect(add).toHaveBeenCalledWith("abort", expect.any(Function), { once: true });
+    expect(remove).toHaveBeenCalledWith("abort", add.mock.calls.at(-1)![1]);
+    local.destroy();
+    add.mockClear();
+    const demo = await openPdf(new Uint8Array([1]));
+    await demo.size(1);
+    expect(add).not.toHaveBeenCalled();
+    demo.destroy();
+    add.mockRestore();
+    remove.mockRestore();
   });
 
   it("@req DOC-001 reports a failed slice and closes the document", async () => {
@@ -83,6 +132,6 @@ describe("local PDF ranges", () => {
     mocks.options!.range.requestDataRange(0, 4);
     await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     expect(mocks.taskDestroyed).toHaveBeenCalledOnce();
-    expect(mocks.terminated).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mocks.terminated).toHaveBeenCalledOnce());
   });
 });
