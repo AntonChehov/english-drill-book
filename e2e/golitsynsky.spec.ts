@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 
 test.use({ serviceWorkers: "allow" });
 
-test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
+test("@req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
   page,
   context,
 }) => {
@@ -43,6 +43,21 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
           return new File([this.name === "practice.pdf" ? practice : answers], this.name);
         },
       });
+      // Fake handle methods survive IndexedDB cloning.
+      // oxlint-disable-next-line no-extend-native
+      Object.defineProperty(Object.prototype, "queryPermission", {
+        configurable: true,
+        value: async () => sessionStorage.getItem("pdf-permission") ?? "granted",
+      });
+      // oxlint-disable-next-line no-extend-native
+      Object.defineProperty(Object.prototype, "requestPermission", {
+        configurable: true,
+        value: async () => {
+          const result = sessionStorage.getItem("pdf-next-permission") ?? "denied";
+          sessionStorage.setItem("pdf-permission", result);
+          return result;
+        },
+      });
       const names = ["practice.pdf", "answers.pdf"];
       Object.defineProperty(window, "showOpenFilePicker", {
         value: async () => [{ kind: "file", name: names.shift() }],
@@ -50,9 +65,9 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
     },
     { exercises: exercisesBase64, keys: keysBase64, expected: hashes["golitsynsky-9"] },
   );
-  const requests: { method: string; body: string | null }[] = [];
+  const requests: { method: string; body: string | null; url: string }[] = [];
   page.on("request", (request) =>
-    requests.push({ method: request.method(), body: request.postData() }),
+    requests.push({ method: request.method(), body: request.postData(), url: request.url() }),
   );
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -86,8 +101,7 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
   await expect(page.locator(".task").first()).toHaveAttribute("lang", "ru");
   await expect(page.locator(".unit-bar .book")).toHaveAttribute("lang", "ru");
   const exercise = page.locator("#ex-1");
-  await expect(exercise.getByText("Страница недоступна")).toBeVisible();
-  await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toHaveCount(0);
+  await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toBeVisible();
   const done = exercise.getByRole("button", { name: "Выполнить упражнение" });
   await done.focus();
   await page.keyboard.press("Enter");
@@ -115,5 +129,41 @@ test("@req PACK-005 @req PACK-006 imports original synthetic PDFs, retains refer
     return [result.exercises?.name, result.keys?.name];
   });
   expect(names).toEqual(["practice.pdf", "answers.pdf"]);
+  await page.evaluate(() => sessionStorage.setItem("pdf-permission", "prompt"));
+  await page.getByRole("link", { name: /Раздел 1\./u }).click();
+  const access = page.getByRole("button", { name: "Разрешить доступ к PDF" });
+  await expect(access).toBeVisible();
+  await access.click();
+  await expect(access).toBeVisible();
+  await page.locator("#ex-1").getByRole("button", { name: "Упражнение 1" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(access).toBeFocused();
+  const second = page.locator("#ex-2");
+  await second.getByRole("textbox").first().fill("cat");
+  await second.getByRole("button", { name: "Проверить" }).click();
+  await expect(second).toContainText("верно 1 из 2");
+  await page.evaluate(() => sessionStorage.setItem("pdf-next-permission", "granted"));
+  await access.focus();
+  await page.keyboard.press("Enter");
+  await expect(access).toHaveCount(0);
+  await expect(page.locator(".pages canvas[data-drawn]").first()).toBeVisible();
+  await expect(second).toContainText("верно 1 из 2");
+  const numbers = await page
+    .locator(".pages li[data-page]")
+    .evaluateAll((items) => items.map((item) => Number(item.getAttribute("data-page"))));
+  expect(numbers).toEqual([...new Set(numbers)].toSorted((a, b) => a - b));
+  expect(numbers).toEqual(Array.from({ length: 69 }, (_, index) => index + 6));
+  await second.getByRole("button", { name: "Упражнение 2" }).focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page
+        .locator('.pages li[data-page="6"]')
+        .evaluate((item) => Math.abs(item.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(100);
+  await page.reload();
+  await expect(page.locator("#ex-2")).toContainText("верно 1 из 2");
+  expect(requests.every(({ url }) => !url.toLowerCase().includes(".pdf"))).toBe(true);
   expect(requests.every(({ method, body }) => method === "GET" && body === null)).toBe(true);
 });

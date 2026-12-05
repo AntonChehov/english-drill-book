@@ -3,7 +3,7 @@
 // without reloading the page.
 
 import { demoBooks } from "../../domain/books/demo/profiles";
-import type { Pack, PageRef } from "../../domain/packs/types";
+import type { Pack, PageRef, Unit } from "../../domain/packs/types";
 import { openPdf, type PdfPages } from "../../storage/pdf/render";
 import { PdfLibraryLoadError } from "../../storage/pdf/text";
 import { loadStaticFile, StaticFileError } from "../../storage/static-files";
@@ -17,7 +17,8 @@ export type PagesFailure =
   /** The file arrived and could not be drawn. */
   | "failed"
   /** The app has no file for this pack. */
-  | "missing";
+  | "missing"
+  | "permission";
 
 export class PagesError extends Error {
   constructor(readonly failure: PagesFailure) {
@@ -73,5 +74,15 @@ export function pageNumbers(pages: readonly PageRef[] | undefined, role = "book"
 
 /** The page numbers of `pages` in the document the pages of `pack` are drawn from. */
 export function pagesOf(pages: readonly PageRef[] | undefined, pack: Pack | undefined): number[] {
-  return pageNumbers(pages, pack?.source?.documents?.[0]?.role ?? "book");
+  return pageNumbers(pages, pack?.id === "golitsynsky-9" ? "exercises" : "book");
+}
+
+/** Existing imported packs carry their page references on each exercise. */
+export function unitPages(unit: Unit | undefined, pack: Pack | undefined): number[] {
+  return pagesOf(
+    pack?.id === "golitsynsky-9"
+      ? unit?.exercises.flatMap((exercise) => exercise.pages ?? [])
+      : unit?.pages,
+    pack,
+  );
 }

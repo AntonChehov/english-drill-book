@@ -3,6 +3,8 @@
 
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, type ShallowRef } from "vue";
 import type { Pack } from "../../domain/packs/types";
+import { openPdf } from "../../storage/pdf/render";
+import { getStore } from "../storage";
 import { bookOf, PagesError, type PagesFailure, type PdfPages } from "./pages";
 
 /** How long after the last change of the panel's width the pages are drawn again. */
@@ -32,6 +34,14 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
   let observer: IntersectionObserver | undefined;
   let resizer: ResizeObserver | undefined;
   let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+  type ReadHandle = FileSystemFileHandle & {
+    queryPermission(options: { mode: "read" }): Promise<PermissionState>;
+    requestPermission(options: { mode: "read" }): Promise<PermissionState>;
+  };
+  let handle: ReadHandle | undefined;
+  let generation = 0;
+  let disposed = false;
+  let opening: AbortController | undefined;
 
   async function draw(page: number) {
     const pdf = book.value;
@@ -64,7 +74,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
         }
       }
     } catch {
-      // Cancelled because the panel changed width or closed; a page that cannot be drawn stays blank.
+      if (!controller.signal.aborted && !disposed) failure.value = "failed";
     } finally {
       if (drawing.get(page) === controller) drawing.delete(page);
     }
@@ -106,18 +116,72 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
     ratios.value = next;
   }
 
-  /** Opens the book, fetched once for the app, and draws the pages near the viewport. */
+  /** Opens the local file for this panel; demo books remain shared by the app. */
   async function open() {
+    const current = ++generation;
+    opening?.abort();
+    opening = undefined;
     failure.value = undefined;
+    let pdf: PdfPages | undefined;
+    const local = source.pack.id === "golitsynsky-9";
     try {
-      const pdf = await bookOf(source.pack);
-      await measure(pdf, source.pages);
+      if (local) {
+        handle ??= (await (await getStore()).getPackDocuments(source.pack.id))?.exercises as
+          ReadHandle | undefined;
+        if (disposed || current !== generation) return;
+        if (!handle) throw new PagesError("missing");
+        if (
+          handle.queryPermission &&
+          (await handle.queryPermission({ mode: "read" })) !== "granted"
+        )
+          throw new PagesError("permission");
+        if (disposed || current !== generation) return;
+        if (book.value) pdf = book.value;
+        else {
+          const controller = new AbortController();
+          opening = controller;
+          pdf = await openPdf(
+            await handle.getFile(),
+            () => {
+              if (!disposed && (current === generation || book.value === pdf)) {
+                book.value = undefined;
+                failure.value = "failed";
+              }
+            },
+            controller.signal,
+          );
+          if (opening === controller) opening = undefined;
+        }
+      } else pdf = await bookOf(source.pack);
+      if (disposed || current !== generation) {
+        if (local && pdf !== book.value) pdf.destroy();
+        return;
+      }
       book.value = pdf;
+      await measure(pdf, source.pages);
+      if (disposed || current !== generation) return;
       await nextTick();
-      observe();
+      if (!disposed && current === generation) observe();
     } catch (error) {
-      failure.value = error instanceof PagesError ? error.failure : "failed";
+      if (local && pdf && (pdf !== book.value || (!disposed && current === generation))) {
+        pdf.destroy();
+        if (pdf === book.value) book.value = undefined;
+      }
+      if (!disposed && current === generation)
+        failure.value = error instanceof PagesError ? error.failure : "failed";
     }
+  }
+
+  function restoreAccess() {
+    // Call requestPermission in the activation handler, before any asynchronous work.
+    const requested = handle?.requestPermission({ mode: "read" });
+    if (!requested) return;
+    void requested.then(
+      (result) => {
+        if (result === "granted" && !disposed) void open();
+      },
+      () => undefined,
+    );
   }
 
   function setCanvas(page: number, element: unknown) {
@@ -147,11 +211,27 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
   });
 
   onUnmounted(() => {
+    disposed = true;
+    generation++;
+    opening?.abort();
+    if (source.pack.id === "golitsynsky-9") book.value?.destroy();
     observer?.disconnect();
     resizer?.disconnect();
     clearTimeout(redrawTimer);
     for (const controller of drawing.values()) controller.abort();
   });
 
-  return { book, failure, ratios, drawn, open, measure, observe, redraw, setCanvas, setLayer };
+  return {
+    book,
+    failure,
+    ratios,
+    drawn,
+    open,
+    restoreAccess,
+    measure,
+    observe,
+    redraw,
+    setCanvas,
+    setLayer,
+  };
 }
