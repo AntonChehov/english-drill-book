@@ -37,3 +37,12 @@ Verdict: approved
 ### Notes
 
 Reviewed the complete diff at `50d99bc94cd0c70c14d3bd281c9f1b492144bfed`. Disposal rejects pending local PDF work and waits for PDF.js teardown before terminating the worker. An unavailable exercise jump brings keyboard focus to the panel's recovery button or message. Completed local PDF operations remove their abort listeners, and demo operations skip that mechanism. The regression tests cover these paths. `git diff --check origin/main...HEAD` passed. Gate and browser results are from the handoff.
+
+## Round 3
+
+Reviewed: 5a9a1962a0ad
+Verdict: approved
+
+### Notes
+
+Reviewed the complete diff at `9c6f5cc9ac6f8e27cbe1e2afcef4f9117c9acd19`. Application code, tests and approved artifacts match round 2. The lockfile scopes `cross-spawn` 7.1.1 to OpenSpec and reuses Lighthouse's `chrome-launcher` 1.2.3 for Lighthouse CI, removing the CLI's `glob` 7 dependency chain. Node 22 loads `Launcher.getInstallations` through the CLI's CommonJS import. `pnpm audit --audit-level=high` reported no known vulnerabilities and `git diff --check origin/main...HEAD` passed. The handoff reports a byte-identical production build and a passing three-run Lighthouse smoke test.
