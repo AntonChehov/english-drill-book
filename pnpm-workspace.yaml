@@ -4,6 +4,8 @@ overrides:
   "@fission-ai/openspec>cross-spawn": 7.1.1
   # GHSA-qxr8-q827-836c: remove once Lighthouse's Sentry chain uses glob 14.0.6 or later.
   "@sentry/bundler-plugins>glob": 14.0.6
+  # GHSA-c6wh-w8c3-cv3g: use Lighthouse's launcher to drop the CLI's legacy glob chain.
+  "@lhci/cli>chrome-launcher": 1.2.3
   # GHSA-c475-qrg2-pj4r: basic-ftp <= 6.2.0, reached only through Lighthouse CI's
   # proxy-agent for ftp:// addresses, which the pipeline never uses. Remove once
   # get-uri depends on a patched version.
