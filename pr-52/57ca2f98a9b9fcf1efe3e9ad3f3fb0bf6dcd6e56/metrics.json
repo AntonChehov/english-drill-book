@@ -1,0 +1,115 @@
+{
+  "size": {
+    "js": {
+      "files": [
+        "assets/digest-CdhoFEeY.js",
+        "assets/index-dx-AjwFI.js",
+        "assets/own-hashes-CxCcVb2R.js",
+        "assets/preload-helper-7y9sWmk5.js",
+        "assets/profiles-NbxL-cWu.js",
+        "assets/program-BjrrudR0.js",
+        "assets/router-HuyZwgV-.js"
+      ],
+      "bytes": 168773,
+      "gzip": 63794,
+      "budget": 120000
+    },
+    "css": {
+      "files": [
+        "assets/index--joFxLjD.css",
+        "assets/program-Dx1LPTIC.css",
+        "assets/router-BMo1k7D6.css"
+      ],
+      "bytes": 11809,
+      "gzip": 3168,
+      "budget": 20000
+    },
+    "later": [
+      {
+        "file": "assets/StudyView-DzokX7Q7.js",
+        "bytes": 54670,
+        "gzip": 19251
+      },
+      {
+        "file": "assets/TopicsView-6mRkjQDq.js",
+        "bytes": 2656,
+        "gzip": 1451
+      },
+      {
+        "file": "assets/add-demo-Bg1W0jjW.js",
+        "bytes": 5463,
+        "gzip": 2264
+      },
+      {
+        "file": "assets/add-own-bu_W5SO3.js",
+        "bytes": 4919,
+        "gzip": 2255
+      },
+      {
+        "file": "assets/kept-NxX9MGkz.js",
+        "bytes": 640,
+        "gzip": 419
+      },
+      {
+        "file": "assets/pdf-YwugTw7Y.js",
+        "bytes": 444231,
+        "gzip": 132001
+      },
+      {
+        "file": "assets/pdf.worker.min-CIqJB0yW.mjs",
+        "bytes": 1271915,
+        "gzip": 379243
+      },
+      {
+        "file": "assets/static-files-C8Ta7wg8.js",
+        "bytes": 604,
+        "gzip": 359
+      },
+      {
+        "file": "assets/text-DJ_80n02.js",
+        "bytes": 1886,
+        "gzip": 1067
+      },
+      {
+        "file": "assets/validate-BHWPVxm9.js",
+        "bytes": 12359,
+        "gzip": 4843
+      },
+      {
+        "file": "assets/validate-Df6xEcz5.js",
+        "bytes": 90,
+        "gzip": 99
+      }
+    ]
+  },
+  "sha": "57ca2f98a9b9fcf1efe3e9ad3f3fb0bf6dcd6e56",
+  "tests": {
+    "unit": {
+      "tests": 1063,
+      "passed": 1063,
+      "failed": 0,
+      "skipped": 0
+    },
+    "e2e": {
+      "tests": 408,
+      "passed": 405,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "coverage": {
+    "lines": 93.78,
+    "branches": 85.74,
+    "functions": 94.48,
+    "statements": 92.23
+  },
+  "lighthouse": {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 91
+  },
+  "pipeline": {
+    "seconds": 187
+  }
+}
