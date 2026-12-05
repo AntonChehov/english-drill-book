@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@fission-ai/openspec>cross-spawn': 7.1.0
+  '@fission-ai/openspec>cross-spawn': 7.1.1
   '@sentry/bundler-plugins>glob': 14.0.6
   basic-ftp: 6.2.6
 
@@ -1222,8 +1222,8 @@ packages:
       typescript:
         optional: true
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   csp_evaluator@1.1.8:
@@ -2786,7 +2786,7 @@ snapshots:
       brace-expansion: 5.0.12
       chalk: 5.6.2
       commander: 14.0.3
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       diff: 9.0.0
       ora: 9.4.1
       picomatch: 4.0.7
@@ -3678,7 +3678,7 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0

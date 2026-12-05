@@ -1,7 +1,7 @@
 # Settings of pnpm for this single-package repository.
 overrides:
-  # GHSA-ghv9-86vm-4v8m: remove once OpenSpec uses cross-spawn 7.1.0 or later.
-  "@fission-ai/openspec>cross-spawn": 7.1.0
+  # GHSA-w3gc-668g-rf8f: remove once OpenSpec uses cross-spawn 7.1.1 or later.
+  "@fission-ai/openspec>cross-spawn": 7.1.1
   # GHSA-qxr8-q827-836c: remove once Lighthouse's Sentry chain uses glob 14.0.6 or later.
   "@sentry/bundler-plugins>glob": 14.0.6
   # GHSA-c475-qrg2-pj4r: basic-ftp <= 6.2.0, reached only through Lighthouse CI's
