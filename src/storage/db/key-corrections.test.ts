@@ -40,7 +40,7 @@ it("@req PLAY-022 a correction regrades an existing log, notifies another tab an
     factory,
     fixtures.find(({ version }) => version === 3)!,
   );
-  const notifyUpgrade = vi.fn();
+  const notifyUpgrade = vi.fn<() => void>();
   const oldTab = await openStore({
     factory,
     migrations: MIGRATIONS.slice(0, 4),
