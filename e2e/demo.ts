@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { SCHEMA_VERSION } from "../src/storage/db/schema";
 import { expect } from "./fixtures";
 import { addressOf } from "./views";
 
@@ -112,7 +113,7 @@ export async function addDemoNotKept(page: Page) {
  * Before the app starts, writes the app's database with a version above the app's, with a store
  * and a record of its own, as a newer version of the app would leave it.
  */
-export const newerSchemaVersion = 4;
+export const newerSchemaVersion = SCHEMA_VERSION + 1;
 
 export async function writeNewerData(page: Page, version = newerSchemaVersion) {
   await page.addInitScript(
