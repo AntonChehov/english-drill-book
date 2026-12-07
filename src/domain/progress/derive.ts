@@ -33,7 +33,13 @@ export interface ItemState {
   readonly result: Verdict;
 }
 
+export interface EffectiveCorrection {
+  readonly replacement?: string;
+  readonly additions: readonly string[];
+}
+
 export interface ExerciseState {
+  readonly corrections?: Readonly<Record<string, EffectiveCorrection>>;
   /**
    * Some check is complete, with the learner's changes to it, or the exercise was marked done. A
    * later wrong answer does not undo it; counting as wrong an item of the completing check does.

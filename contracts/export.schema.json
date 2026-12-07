@@ -61,6 +61,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "at", "pack", "packVersion", "exercise", "action", "answers", "results", "complete"],
+      "allOf": [{
+        "if": { "properties": { "action": { "const": "key-correction" } }, "required": ["action"] },
+        "then": { "required": ["correction"] },
+        "else": { "not": { "required": ["correction"] } }
+      }],
       "properties": {
         "id": {
           "type": "string",
@@ -71,7 +76,7 @@
         "pack": { "$ref": "#/$defs/slug" },
         "packVersion": { "$ref": "#/$defs/semver" },
         "exercise": { "$ref": "#/$defs/localId" },
-        "action": { "enum": ["check", "override", "reveal", "mark-done", "dismiss-mistake"] },
+        "action": { "enum": ["check", "override", "reveal", "mark-done", "dismiss-mistake", "key-correction"] },
         "answers": {
           "type": "object",
           "description": "Item id -> answer as typed. Text and open exercises use the single key \"text\".",
@@ -91,6 +96,16 @@
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "description": "For an override: id of the check attempt whose verdicts it changes."
+        },
+        "correction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item", "operation", "answer"],
+          "properties": {
+            "item": { "$ref": "#/$defs/localId" },
+            "operation": { "enum": ["add", "replace"] },
+            "answer": { "type": "string", "maxLength": 1000 }
+          }
         },
         "revealed": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/localId" } },
         "complete": { "type": "boolean", "description": "True when this attempt makes the exercise done (PLAY-009)." }

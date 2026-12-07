@@ -113,13 +113,20 @@ function itemsView(
         : verdict === "ok"
           ? "uncount"
           : "count";
+    const correction = Object.hasOwn(state.corrections ?? {}, item.id)
+      ? state.corrections?.[item.id]
+      : undefined;
+    const accepted = [
+      ...(correction?.replacement === undefined ? item.accept : [correction.replacement]),
+      ...(correction?.additions ?? []),
+    ];
     return {
       id: item.id,
       ...(item.prompt !== undefined && { prompt: item.prompt }),
       ...(item.choices !== undefined && { choices: item.choices }),
       verdict,
       byHand,
-      key: revealed.has(item.id) ? item.accept.join(" или ") : null,
+      key: revealed.has(item.id) ? accepted.join(" или ") : null,
       change,
     };
   });
