@@ -74,7 +74,8 @@ export function deriveCorrectedExercise(
       const before = deriveExercise(replayed);
       if (
         before.doneAt !== undefined &&
-        (preservedDoneAt === undefined || Date.parse(before.doneAt) < Date.parse(preservedDoneAt))
+        (preservedDoneAt === undefined ||
+          compareAttempts({ at: before.doneAt, id: "" }, { at: preservedDoneAt, id: "" }) < 0)
       ) {
         preservedDoneAt = before.doneAt;
       }
@@ -94,7 +95,8 @@ export function deriveCorrectedExercise(
   const state = deriveExercise(replayed);
   const doneAt =
     preservedDoneAt !== undefined &&
-    (state.doneAt === undefined || Date.parse(preservedDoneAt) < Date.parse(state.doneAt))
+    (state.doneAt === undefined ||
+      compareAttempts({ at: preservedDoneAt, id: "" }, { at: state.doneAt, id: "" }) < 0)
       ? preservedDoneAt
       : state.doneAt;
   return {

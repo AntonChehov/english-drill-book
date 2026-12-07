@@ -51,7 +51,7 @@ export const markedDoneMessage = (exercise: string) =>
 export const nothingToCheck = "Введите хотя бы один ответ, чтобы проверить упражнение.";
 
 /** What could not be kept, by the action that was refused. */
-export type KeptAction = "check" | "reveal" | "sample" | "change" | "mark-done";
+export type KeptAction = "check" | "reveal" | "sample" | "change" | "mark-done" | "key-correction";
 
 const subject: Record<KeptAction, string> = {
   check: "Результат проверки",
@@ -59,6 +59,7 @@ const subject: Record<KeptAction, string> = {
   sample: "Образец",
   change: "Изменение оценки",
   "mark-done": "Отметку «сделано»",
+  "key-correction": "Исправление ключа",
 };
 
 /**

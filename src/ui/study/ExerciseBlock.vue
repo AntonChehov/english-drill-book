@@ -21,6 +21,7 @@ const emit = defineEmits<{
   check: [];
   reveal: [item: string];
   change: [item: string, how: NonNullable<RowView["change"]>];
+  correctKey: [item: string, operation: "add" | "replace", answer: string];
   markDone: [];
   showPage: [];
   leave: [];
@@ -97,10 +98,12 @@ watch(
           :base="`${base}-${row.id}`"
           :answer="answerOf(row.id)"
           :busy="entry.busy"
+          :failed="entry.failure !== null"
           @answer="(text) => emit('answer', row.id, text)"
           @check="emit('check')"
           @reveal="emit('reveal', row.id)"
           @change="(how) => emit('change', row.id, how)"
+          @correct-key="(operation, answer) => emit('correctKey', row.id, operation, answer)"
           @leave="emit('leave')"
         />
       </ol>

@@ -168,7 +168,11 @@ export function newAttempt(input: AttemptInput): Attempt {
     ensure(typeof correction.item === "string" && isLocalId(correction.item), "correction");
     ensure(correction.operation === "add" || correction.operation === "replace", "correction");
     ensure(typeof correction.answer === "string" && correction.answer.length <= 1000, "correction");
-    attempt.correction = { ...correction };
+    attempt.correction = {
+      item: correction.item,
+      operation: correction.operation,
+      answer: correction.answer,
+    };
   }
   if (input.revealed !== undefined) {
     ensure(input.revealed.every(isLocalId), "revealed");

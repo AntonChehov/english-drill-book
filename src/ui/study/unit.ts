@@ -51,7 +51,7 @@ export function useUnit(
   const demoBook = demoBooks.find((book) => book.profile.id === packId);
 
   const { draftFailed, setAnswer, flush, writeUnsaved } = useDrafts(pack, entries, installations);
-  const { announcement, check, reveal, change, markDone } = useAttempts(
+  const { announcement, check, reveal, change, correctKey, markDone } = useAttempts(
     pack,
     done,
     flush,
@@ -71,6 +71,10 @@ export function useUnit(
     editing,
     setAnswer,
     writeUnsaved,
+    replacePack: (updatedPack, updatedUnit) => {
+      pack.value = updatedPack;
+      unit.value = updatedUnit;
+    },
     missing: () => {
       phase.value = "not-found";
       pack.value = undefined;
@@ -191,6 +195,7 @@ export function useUnit(
     check,
     reveal,
     change,
+    correctKey,
     markDone,
   };
 }

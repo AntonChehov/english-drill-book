@@ -290,6 +290,9 @@ watch(
             @check="study.check(entry)"
             @reveal="(item) => study.reveal(entry, item)"
             @change="(item, how) => study.change(entry, item, how)"
+            @correct-key="
+              (item, operation, answer) => study.correctKey(entry, item, operation, answer)
+            "
             @mark-done="study.markDone(entry)"
             @show-page="showPage(entry)"
             @leave="study.flush(entry)"

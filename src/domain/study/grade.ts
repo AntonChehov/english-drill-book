@@ -23,13 +23,14 @@ export function prepareKeys(
     const correction = Object.hasOwn(corrections, item.id) ? corrections[item.id] : undefined;
     const compiled = compileKey(correction?.replacement === undefined ? item.accept : []);
     if (!compiled.ok) return undefined;
-    const literals =
-      correction === undefined
-        ? []
-        : [
-            ...(correction.replacement === undefined ? [] : [correction.replacement]),
-            ...correction.additions,
-          ];
+    if (correction === undefined) {
+      keys.set(item.id, compiled.key);
+      continue;
+    }
+    const literals = [
+      ...(correction.replacement === undefined ? [] : [correction.replacement]),
+      ...correction.additions,
+    ];
     const texts = new Map(
       [...compiled.key.readings].map(([text, words]) => [text, new Set(words)]),
     );

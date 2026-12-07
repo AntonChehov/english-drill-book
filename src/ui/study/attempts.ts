@@ -3,11 +3,18 @@
 
 import { nextTick, ref, type Ref } from "vue";
 import type { Pack } from "../../domain/packs/types";
-import type { Attempt, ExerciseState } from "../../domain/progress";
+import {
+  compareAttempts,
+  newAttempt,
+  type Attempt,
+  type ExerciseState,
+} from "../../domain/progress";
 import {
   checkAttempt,
   markDoneAttempt,
   overrideAttempt,
+  prepareKeys,
+  notEarlierThan,
   revealAttempt,
   TEXT,
   viewOfExercise,
@@ -101,8 +108,13 @@ export function useAttempts(
   }
 
   function check(entry: ExerciseEntry) {
-    const { exercise, keys } = entry;
-    if (exercise.type !== "items" || keys === undefined || entry.busy) return;
+    const { exercise } = entry;
+    if (exercise.type !== "items" || entry.keys === undefined || entry.busy) return;
+    const keys =
+      entry.state.corrections === undefined
+        ? entry.keys
+        : prepareKeys(exercise, entry.state.corrections);
+    if (keys === undefined) return;
     flush(entry);
     if (Object.values(entry.answers).every((text) => text.trim() === "")) {
       entry.notice = nothingToCheck;
@@ -142,6 +154,31 @@ export function useAttempts(
     );
   }
 
+  function correctKey(
+    entry: ExerciseEntry,
+    item: string,
+    operation: "add" | "replace",
+    answer: string,
+  ) {
+    const latest = entry.attempts.toSorted(compareAttempts).at(-1);
+    const context = contextOf(entry);
+    void keep(
+      entry,
+      "key-correction",
+      () =>
+        newAttempt({
+          ...context,
+          at: latest === undefined ? context.at : notEarlierThan(context.at, latest.at),
+          action: "key-correction",
+          answers: {},
+          results: {},
+          complete: false,
+          correction: { item, operation, answer },
+        }),
+      () => `Пункт ${item}: ключ исправлен`,
+    );
+  }
+
   function markDone(entry: ExerciseEntry) {
     flush(entry);
     void keep(
@@ -152,5 +189,5 @@ export function useAttempts(
     );
   }
 
-  return { announcement, check, reveal, change, markDone };
+  return { announcement, check, reveal, change, correctKey, markDone };
 }

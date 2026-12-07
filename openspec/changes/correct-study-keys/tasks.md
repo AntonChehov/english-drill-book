@@ -8,4 +8,4 @@
 
 ## 2. Study controls
 
-- [ ] 2.1 Wire the labelled menu and inline editor to the checked item. Verify both actions by keyboard, failed-save recovery and offline persistence through Study with an original own-book fixture (`@req PLAY-022`).
+- [x] 2.1 Wire the labelled menu and inline editor to the checked item. Verify both actions by keyboard, failed-save recovery and offline persistence through Study with an original own-book fixture (`@req PLAY-022`).

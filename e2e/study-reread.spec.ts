@@ -193,3 +193,62 @@ test.describe("Study is read again", () => {
     },
   );
 });
+
+test("@req PLAY-022 a correction in another tab updates the checked result and future checks", async ({
+  page,
+  context,
+}) => {
+  await openUnit(page, "1");
+  const exercise = exerciseOf(page, "1.1");
+  await fieldOf(exercise, "1").fill("was");
+  await checkButton(exercise).click();
+  await expect(rowOf(exercise, "1")).toContainText("Неверно");
+  const other = await context.newPage();
+  await openUnit(other, "1");
+  const otherFirst = rowOf(exerciseOf(other, "1.1"), "1");
+  await otherFirst.getByRole("button", { name: "Ключ: пункт 1" }).click();
+  await otherFirst.getByRole("button", { name: "Мой ответ верный" }).click();
+  await expect(otherFirst).toContainText("Верно");
+  await page.bringToFront();
+  await regainFocus(page);
+  await expect(rowOf(exercise, "1")).toContainText("Верно");
+  await fieldOf(exercise, "1").fill("WAS");
+  await expect(rowOf(exercise, "1")).not.toContainText("Верно");
+  await checkButton(exercise).click();
+  await expect(rowOf(exercise, "1")).toContainText("Верно");
+
+  // A rebuild keeps the installation and item IDs, but can change its extracted key.
+  await other.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("english-drill-book");
+      request.addEventListener("success", () => resolve(request.result));
+      request.addEventListener("error", () => reject(request.error));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["packs", "derived"], "readwrite");
+      const packs = tx.objectStore("packs");
+      const request = packs.get("demo-course");
+      request.addEventListener("success", () => {
+        const pack = request.result as {
+          units: { exercises: { id: string; items?: { id: string; accept: string[] }[] }[] }[];
+        };
+        const rebuilt = pack.units
+          .flatMap((unit) => unit.exercises)
+          .find(({ id }) => id === "1.1")!;
+        rebuilt.items!.find(({ id }) => id === "1")!.accept = ["were"];
+        packs.put(pack);
+        tx.objectStore("derived").delete(["demo-course", "1.1"]);
+      });
+      tx.addEventListener("complete", () => resolve());
+      tx.addEventListener("error", () => reject(tx.error));
+    });
+    db.close();
+  });
+  await regainFocus(page);
+  await rowOf(exercise, "1").getByRole("button", { name: "Действия: пункт 1" }).click();
+  await rowOf(exercise, "1").getByRole("button", { name: "Показать ответ" }).click();
+  await expect(rowOf(exercise, "1")).toContainText("Ответ: were или was");
+  await fieldOf(exercise, "1").fill("were");
+  await checkButton(exercise).click();
+  await expect(rowOf(exercise, "1")).toContainText("Верно");
+});

@@ -4,7 +4,12 @@
 import type { Exercise, Pack, Unit } from "../../domain/packs/types";
 import { validatePack } from "../../domain/packs/validate";
 import { demoProgram, topicStep, type TopicStep } from "../../domain/programs";
-import { deriveExercise, type Attempt, type ExerciseState } from "../../domain/progress";
+import {
+  deriveCorrectedExercise,
+  deriveExercise,
+  type Attempt,
+  type ExerciseState,
+} from "../../domain/progress";
 import {
   initialAnswers,
   prepareKeys,
@@ -16,9 +21,9 @@ import type { Store } from "../../storage/db";
 
 /** An exercise of the unit as Study holds it. */
 export interface ExerciseEntry {
-  readonly exercise: Exercise;
+  exercise: Exercise;
   /** The prepared keys; none for an exercise shown as open. */
-  readonly keys: Keys | undefined;
+  keys: Keys | undefined;
   state: ExerciseState;
   attempts: Attempt[];
   /** The answers in the fields; text and open exercises use `text`. */
@@ -115,7 +120,12 @@ export async function readUnit(store: Store, from: Pack, shown: Unit) {
       ]);
       // Derived from the log just read, not taken from the cache read before it: a check that
       // another tab writes between the two reads would give a new log with an old state.
-      const state = attempts.length === 0 ? stateOf.get(exercise.id)! : deriveExercise(attempts);
+      const state =
+        attempts.length === 0
+          ? stateOf.get(exercise.id)!
+          : exercise.type === "items" && attempts.some(({ action }) => action === "key-correction")
+            ? deriveCorrectedExercise(exercise, attempts)
+            : deriveExercise(attempts);
       stateOf.set(exercise.id, state);
       return {
         exercise,
