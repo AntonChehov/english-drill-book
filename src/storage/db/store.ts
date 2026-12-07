@@ -208,6 +208,24 @@ function currentState(
             throw new StorageError("failed");
           }
         }
+        if (
+          exercise?.type === "items" &&
+          appended !== undefined &&
+          (appended.action === "check" || appended.action === "override")
+        ) {
+          const index = sorted.findIndex(({ id }) => id === appended.id);
+          const prefix = sorted.slice(0, index + 1);
+          if (prefix.some(isCorrection)) {
+            const projected = deriveCorrectedExercise(exercise, prefix, appended.id);
+            const checkId = appended.action === "check" ? appended.id : appended.corrects;
+            const complete =
+              checkId === undefined ? false : (projected.checks[checkId]?.complete ?? false);
+            // The record is still uncommitted; persist its verdict against this transaction's key.
+            const normalized = { ...appended, complete };
+            sorted[index] = normalized;
+            log.put(normalized);
+          }
+        }
         const state =
           exercise?.type === "items"
             ? deriveCorrectedExercise(exercise, sorted)

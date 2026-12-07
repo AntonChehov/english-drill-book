@@ -97,8 +97,44 @@ describe("@req PLAY-022 key corrections", () => {
     const fixed = correction(2, "replace", "yellow");
     const stale = check(3, "blue");
     expect(stale.complete).toBe(true);
-    const state = deriveCorrectedExercise(exercise, [stale, fixed, original]);
+    const state = deriveCorrectedExercise(exercise, [stale, fixed, original], stale.id);
     expect(state.verdicts["1"]).toBe("bad");
     expect(state.done).toBe(false);
+  });
+
+  it("preserves a completed check through correction but allows a manual wrong and its undo", () => {
+    const first = check(1, "blue");
+    const added = correction(2, "add", "blue");
+    const manual = overrideAttempt(context(3), exercise, [first, added], "2", "bad")!;
+    const undo = overrideAttempt(context(4), exercise, [first, added, manual], "2", null)!;
+    expect(deriveCorrectedExercise(exercise, [first, added]).done).toBe(true);
+    expect(deriveCorrectedExercise(exercise, [first, added, manual]).done).toBe(false);
+    expect(deriveCorrectedExercise(exercise, [first, added, manual, undo]).done).toBe(true);
+  });
+
+  it("keeps a manual verdict and undo when a formerly accepted blank has no verdict", () => {
+    const blankable: ItemsExercise = {
+      ...exercise,
+      items: [{ id: "1", accept: ["(blue)"] }, exercise.items[1]!],
+    };
+    const first = checkAttempt(context(1), blankable, prepareKeys(blankable)!, { "2": "green" });
+    const manual = overrideAttempt(context(2), blankable, [first], "1", "bad")!;
+    const fixed = correction(3, "replace", "yellow");
+    const attempts = [first, manual, fixed];
+    const state = deriveCorrectedExercise(blankable, attempts);
+    const view = viewOfExercise(blankable, state, first.answers, attempts);
+    expect(view.kind === "items" && view.rows[0]).toMatchObject({
+      verdict: "bad",
+      byHand: true,
+      change: "undo",
+    });
+    const undo = overrideAttempt(context(4), blankable, attempts, "1", null)!;
+    const after = deriveCorrectedExercise(blankable, [...attempts, undo]);
+    const undone = viewOfExercise(blankable, after, first.answers, [...attempts, undo]);
+    expect(undone.kind === "items" && undone.rows[0]).toMatchObject({
+      verdict: null,
+      byHand: false,
+      change: null,
+    });
   });
 });

@@ -81,10 +81,11 @@ export function useAttempts(
     action: KeptAction,
     build: () => Attempt | undefined,
     said: (state: ExerciseState) => string,
-  ) {
-    if (entry.busy) return;
+    localFailure?: (message: string) => void,
+  ): Promise<boolean> {
+    if (entry.busy) return false;
     const attempt = build();
-    if (attempt === undefined) return;
+    if (attempt === undefined) return false;
     entry.busy = true;
     entry.notice = null;
     try {
@@ -96,12 +97,13 @@ export function useAttempts(
       entry.state = state;
       done.set(entry.exercise.id, state.done);
       void announce(said(state));
+      return true;
     } catch (error) {
       noteStorageFailure(error);
-      entry.failure = {
-        message: notKeptMessage(action, error),
-        retry: () => void keep(entry, action, build, said),
-      };
+      const message = notKeptMessage(action, error);
+      if (localFailure) localFailure(message);
+      else entry.failure = { message, retry: () => void keep(entry, action, build, said) };
+      return false;
     } finally {
       entry.busy = false;
     }
@@ -159,9 +161,11 @@ export function useAttempts(
     item: string,
     operation: "add" | "replace",
     answer: string,
+    finished?: (error: string | null) => void,
   ) {
     const latest = entry.attempts.toSorted(compareAttempts).at(-1);
     const context = contextOf(entry);
+    let failure = "";
     void keep(
       entry,
       "key-correction",
@@ -176,7 +180,12 @@ export function useAttempts(
           correction: { item, operation, answer },
         }),
       () => `Пункт ${item}: ключ исправлен`,
-    );
+      finished
+        ? (message) => {
+            failure = message;
+          }
+        : undefined,
+    ).then((saved) => finished?.(saved ? null : failure));
   }
 
   function markDone(entry: ExerciseEntry) {

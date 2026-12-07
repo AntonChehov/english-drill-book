@@ -9,10 +9,11 @@ import {
   type ExerciseState,
 } from "./derive";
 
-/** Replays the log against the installed exercise, regrading each corrected item. */
+/** Replays against the installed exercise; `pendingId` has not yet been graded by storage. */
 export function deriveCorrectedExercise(
   exercise: ItemsExercise,
   attempts: readonly Attempt[],
+  pendingId?: string,
 ): ExerciseState {
   if (
     !attempts.some(
@@ -25,15 +26,18 @@ export function deriveCorrectedExercise(
   const replayed: Attempt[] = [];
   const checks = new Map<string, Attempt>();
   let keys: ReturnType<typeof prepareKeys>;
-  let preservedDoneAt: string | undefined;
+  const completed = new Set<string>();
+  const ungraded = new Map<string, Set<string>>();
 
   const regrade = (attempt: Attempt): Attempt => {
     if (attempt.action === "check") {
+      if (attempt.id !== pendingId && attempt.complete) completed.add(attempt.id);
       if (keys === undefined) {
         checks.set(attempt.id, attempt);
         return attempt;
       }
       const results = { ...attempt.results };
+      const missing = new Set<string>();
       for (const item of exercise.items) {
         if (!Object.hasOwn(corrections, item.id) || !Object.hasOwn(attempt.answers, item.id))
           continue;
@@ -44,12 +48,15 @@ export function deriveCorrectedExercise(
           attempt.answers[item.id]!,
           item.choices ? { choices: item.choices } : {},
         );
-        if (verdict === null) delete results[item.id];
-        else results[item.id] = verdict;
+        if (verdict === null) {
+          missing.add(item.id);
+          results[item.id] = "bad";
+        } else results[item.id] = verdict;
       }
-      const complete = exercise.items.every(
-        ({ id }) => Object.hasOwn(results, id) && results[id] === "ok",
-      );
+      ungraded.set(attempt.id, missing);
+      const complete =
+        completed.has(attempt.id) ||
+        exercise.items.every(({ id }) => Object.hasOwn(results, id) && results[id] === "ok");
       const updated = { ...attempt, results, complete };
       checks.set(attempt.id, updated);
       return updated;
@@ -57,14 +64,26 @@ export function deriveCorrectedExercise(
     if (attempt.action === "override" && keys !== undefined) {
       const check = checks.get(attempt.corrects ?? "");
       if (check !== undefined) {
-        const complete = exercise.items.every(
-          ({ id }) =>
-            (Object.hasOwn(attempt.overridden ?? {}, id)
-              ? attempt.overridden?.[id]
-              : check.results[id]) === "ok",
-        );
+        if (attempt.id !== pendingId && attempt.complete) completed.add(check.id);
+        const noManualWrong = !Object.values(attempt.overridden ?? {}).includes("bad");
+        const complete =
+          (completed.has(check.id) && noManualWrong) ||
+          exercise.items.every(
+            ({ id }) =>
+              (Object.hasOwn(attempt.overridden ?? {}, id)
+                ? attempt.overridden?.[id]
+                : check.results[id]) === "ok",
+          );
         return { ...attempt, complete };
       }
+    }
+    if (
+      attempt.action === "override" &&
+      attempt.id !== pendingId &&
+      attempt.complete &&
+      attempt.corrects !== undefined
+    ) {
+      completed.add(attempt.corrects);
     }
     return attempt;
   };
@@ -72,13 +91,8 @@ export function deriveCorrectedExercise(
   for (const attempt of attempts.toSorted(compareAttempts)) {
     if (attempt.action === "key-correction" && attempt.correction !== undefined) {
       const before = deriveExercise(replayed);
-      if (
-        before.doneAt !== undefined &&
-        (preservedDoneAt === undefined ||
-          compareAttempts({ at: before.doneAt, id: "" }, { at: preservedDoneAt, id: "" }) < 0)
-      ) {
-        preservedDoneAt = before.doneAt;
-      }
+      for (const [id, check] of Object.entries(before.checks))
+        if (check.complete) completed.add(id);
       const { item, operation, answer } = attempt.correction;
       const previous = Object.hasOwn(corrections, item) ? corrections[item] : undefined;
       corrections[item] =
@@ -93,15 +107,12 @@ export function deriveCorrectedExercise(
     }
   }
   const state = deriveExercise(replayed);
-  const doneAt =
-    preservedDoneAt !== undefined &&
-    (state.doneAt === undefined ||
-      compareAttempts({ at: preservedDoneAt, id: "" }, { at: state.doneAt, id: "" }) < 0)
-      ? preservedDoneAt
-      : state.doneAt;
-  return {
-    ...state,
-    ...(doneAt === undefined ? {} : { done: true, doneAt }),
-    corrections: { ...corrections },
-  };
+  const items = { ...state.items };
+  const verdicts = { ...state.verdicts };
+  for (const [item, latest] of Object.entries(items)) {
+    if (!ungraded.get(latest.check)?.has(item)) continue;
+    items[item] = { ...latest, result: null };
+    if (!Object.hasOwn(state.overridden, item)) delete verdicts[item];
+  }
+  return { ...state, items, verdicts, corrections: { ...corrections } };
 }

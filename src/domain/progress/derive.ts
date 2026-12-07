@@ -30,7 +30,7 @@ export interface CheckState {
 /** The latest check that judged an item, and what it said. */
 export interface ItemState {
   readonly check: string;
-  readonly result: Verdict;
+  readonly result: Verdict | null;
 }
 
 export interface EffectiveCorrection {
@@ -151,7 +151,7 @@ export function deriveExercise(
   for (const [item, { check, result }] of Object.entries(items)) {
     // An item is only ever judged by a check that is in `checks`.
     const byHand = own(checks[check]!.overridden, item);
-    verdicts[item] = byHand ?? result;
+    if (byHand !== undefined || result !== null) verdicts[item] = byHand ?? result!;
     if (byHand !== undefined) overridden[item] = byHand;
   }
   let doneAt = markedDoneAt;

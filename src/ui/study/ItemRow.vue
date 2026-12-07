@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A row of an exercise: its number, its prompt, a field or its options, the verdict under it in a
 // sign and words, and a small menu of what the learner may do with it.
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { MAX_ANSWER_LENGTH } from "../../domain/checking";
 import type { RowView } from "../../domain/study";
 import { byHandLabel, changeLabel, verdictLabel } from "./messages";
@@ -12,7 +12,6 @@ const props = defineProps<{
   base: string;
   answer: string;
   busy: boolean;
-  failed: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -20,7 +19,11 @@ const emit = defineEmits<{
   check: [];
   reveal: [];
   change: [how: NonNullable<RowView["change"]>];
-  correctKey: [operation: "add" | "replace", answer: string];
+  correctKey: [
+    operation: "add" | "replace",
+    answer: string,
+    finished?: (error: string | null) => void,
+  ];
   leave: [];
 }>();
 
@@ -31,7 +34,7 @@ const editorField = useTemplateRef<HTMLInputElement>("editorField");
 const keyOpen = ref(false);
 const editingKey = ref(false);
 const keyDraft = ref("");
-const savingKey = ref(false);
+const keyFailure = ref("");
 const keyError = ref(false);
 
 async function addAnswer() {
@@ -44,6 +47,7 @@ async function editKey() {
   keyOpen.value = false;
   keyDraft.value = "";
   keyError.value = false;
+  keyFailure.value = "";
   editingKey.value = true;
   await nextTick();
   editorField.value?.focus();
@@ -54,21 +58,18 @@ function saveKey() {
     return;
   }
   keyError.value = false;
-  savingKey.value = true;
-  emit("correctKey", "replace", keyDraft.value);
+  keyFailure.value = "";
+  emit("correctKey", "replace", keyDraft.value, (error) => {
+    if (error === null) void closeEditor();
+    else keyFailure.value = error;
+  });
 }
 async function closeEditor() {
   editingKey.value = false;
-  savingKey.value = false;
+  keyFailure.value = "";
   await nextTick();
   keyToggle.value?.focus();
 }
-watch(
-  () => props.busy,
-  (busy) => {
-    if (!busy && savingKey.value && !props.failed) void closeEditor();
-  },
-);
 
 const fieldId = computed(() => `${props.base}-field`);
 const outcomeId = computed(() => `${props.base}-outcome`);
@@ -226,35 +227,36 @@ function onMenuKey(event: KeyboardEvent) {
             Ответ слишком длинный: не больше 1000 символов.
           </p>
         </div>
-        <div v-if="editingKey" class="key-editor">
-          <label :for="`${base}-key-editor`">Новый ответ для пункта {{ row.id }}</label>
-          <input
-            :id="`${base}-key-editor`"
-            ref="editorField"
-            v-model="keyDraft"
-            class="field"
-            type="text"
-            lang="en"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            maxlength="1000"
-            :aria-invalid="keyError || undefined"
-            :aria-describedby="keyError ? `${base}-key-error` : undefined"
-            @keydown.enter.prevent="saveKey"
-          />
-          <p v-if="keyError" :id="`${base}-key-error`" role="alert">Введите новый ответ.</p>
-          <button type="button" class="menu-action" :disabled="busy" @click="saveKey">
-            Сохранить
-          </button>
-          <button type="button" class="menu-action" :disabled="busy" @click="closeEditor">
-            Отмена
-          </button>
-        </div>
         <p v-if="row.key !== null" class="key">
           Ответ: <span lang="en">{{ row.key }}</span>
         </p>
+      </div>
+      <div v-if="editingKey" class="key-editor">
+        <label :for="`${base}-key-editor`">Новый ответ для пункта {{ row.id }}</label>
+        <input
+          :id="`${base}-key-editor`"
+          ref="editorField"
+          v-model="keyDraft"
+          class="field"
+          type="text"
+          lang="en"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="1000"
+          :aria-invalid="keyError || undefined"
+          :aria-describedby="keyError ? `${base}-key-error` : undefined"
+          @keydown.enter.prevent="saveKey"
+        />
+        <p v-if="keyError" :id="`${base}-key-error`" role="alert">Введите новый ответ.</p>
+        <p v-if="keyFailure" role="alert">{{ keyFailure }}</p>
+        <button type="button" class="menu-action" :disabled="busy" @click="saveKey">
+          {{ keyFailure ? "Повторить" : "Сохранить" }}
+        </button>
+        <button type="button" class="menu-action" :disabled="busy" @click="closeEditor">
+          Отмена
+        </button>
       </div>
       <div v-if="open" :id="menuId" class="menu" role="group" :aria-label="`Пункт ${row.id}`">
         <button
