@@ -41,3 +41,11 @@ it("@req PACK-005 reports unreadable bytes and empty text by role", async () => 
     reason: "text",
   });
 });
+
+it("@req PACK-005 passes the key column regions with the verified book bytes", async () => {
+  const columns = [{ from: 3, to: 4, boundaries: [200, 400] }];
+  const hash = await sha256Hex(bytes("practice"));
+  extract.mockResolvedValue([{ page: 1, lines: [{ text: "text" }] }]);
+  await readOwnPdf("book", handle("practice"), hash, columns);
+  expect(extract).toHaveBeenLastCalledWith(bytes("practice"), columns);
+});

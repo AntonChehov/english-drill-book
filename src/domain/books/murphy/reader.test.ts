@@ -1,0 +1,329 @@
+import { expect, it } from "vitest";
+import { validatePack } from "../../packs/validate";
+import type { Line, PageText } from "../types";
+import type { MurphyProfile } from "./profiles";
+import { readMurphy } from "./reader";
+
+const line = (text: string, x: number, y: number): Line => ({ text, x, y, size: 10 });
+const page = (number: number, ...lines: Line[]): PageText => ({ page: number, lines });
+const run = (text: string, x: number, y: number) => ({
+  text,
+  x,
+  y,
+  width: text.length * 4,
+  size: 10,
+});
+const profile: MurphyProfile = {
+  id: "essential-4",
+  title: "Original practice",
+  badges: [[100, 200, 300]],
+  keyFrom: 4,
+  keyStarts: [30],
+  keyPitch: 150,
+  open: ["1.3"],
+  selfCheck: [],
+};
+const document = { sha256: "a".repeat(64), pages: 4 };
+const tasks = page(
+  3,
+  line("Choose a fruit", 125, 90),
+  line("1. solved example", 125, 110),
+  line("2. round ___", 125, 120),
+  line("continued prompt", 125, 130),
+  line("3. yellow ___", 125, 140),
+  line("Describe a place", 125, 190),
+  line("A made-up place", 125, 210),
+  line("Write freely", 125, 290),
+  line("Your own answer", 125, 310),
+);
+const keys = page(
+  4,
+  line("1 . 1", 30, 80),
+  line("2. apple", 40, 95),
+  line("3. lemon", 40, 110),
+  line("1.2", 180, 80),
+  line("A small village", 190, 95),
+);
+
+it("@req PACK-005 pairs numbered keys by ID, keeps wrapped prompts and allows a solved example and open task", () => {
+  const result = readMurphy(profile, [tasks, keys], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(validatePack(result.pack)).toMatchObject({ ok: true });
+  expect(result.pack.units[0]?.exercises).toEqual([
+    {
+      id: "1.1",
+      type: "items",
+      task: "Choose a fruit",
+      pages: [{ document: "book", from: 3, to: 3 }],
+      items: [
+        { id: "2", prompt: "round ___ continued prompt", accept: ["apple"] },
+        { id: "3", prompt: "yellow ___", accept: ["lemon"] },
+      ],
+    },
+    {
+      id: "1.2",
+      type: "text",
+      task: "Describe a place",
+      prompt: "A made-up place",
+      pages: [{ document: "book", from: 3, to: 3 }],
+      model: "A small village",
+    },
+    {
+      id: "1.3",
+      type: "open",
+      task: "Write freely",
+      prompt: "Your own answer",
+      pages: [{ document: "book", from: 3, to: 3 }],
+    },
+  ]);
+  expect(result.pack.units[0]?.pages).toEqual([{ document: "book", from: 2, to: 3 }]);
+});
+
+it("@req PACK-005 rejects missing, repeated, unexpected and unpaired keys", () => {
+  const broken = page(
+    4,
+    line("1.1", 30, 80),
+    line("2. apple", 40, 95),
+    line("1.1", 30, 120),
+    line("2. pear", 40, 135),
+    line("2.1", 180, 80),
+    line("answer", 190, 95),
+  );
+  const result = readMurphy(profile, [tasks, broken], document);
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("Expected problems");
+  expect(result.problems).toEqual(
+    expect.arrayContaining([
+      { kind: "key-repeated", id: "1.1", page: 4 },
+      { kind: "key-missing", id: "1.2" },
+      { kind: "key-unexpected", id: "2.1" },
+      { kind: "key-mismatch", id: "1.1" },
+    ]),
+  );
+});
+
+it("@req PACK-005 recognizes calibrated labels and refuses missing exercise text", () => {
+  const labels: MurphyProfile = {
+    ...profile,
+    badges: [[]],
+    keyFrom: 276,
+    keyStarts: [31],
+  };
+  const result = readMurphy(labels, [page(276, line("711.4", 181, 410.3))], document);
+  expect(result).toEqual({ ok: false, problems: [{ kind: "key-unexpected", id: "71.4" }] });
+  const english: MurphyProfile = {
+    ...labels,
+    id: "english-4",
+    keyFrom: 345,
+    keyStarts: [48, 88, 48, 85],
+  };
+  const adjusted = readMurphy(
+    english,
+    [page(345, line("86.4 10", 48, 665.28)), page(348, line("100.4 12", 85, 239.03))],
+    document,
+  );
+  expect(adjusted).toEqual({
+    ok: false,
+    problems: [
+      { kind: "key-unexpected", id: "86.4" },
+      { kind: "key-unexpected", id: "100.4" },
+    ],
+  });
+  const missing = readMurphy(profile, [keys], document);
+  expect(missing).toMatchObject({
+    ok: false,
+    problems: expect.arrayContaining([
+      { kind: "exercise-empty", id: "1.1", page: 3 },
+      { kind: "exercise-empty", id: "1.3", page: 3 },
+    ]),
+  });
+});
+
+it("@req PACK-005 aligns columns and wrapped runs by item ID, retaining a worked-example prefix", () => {
+  const practice: PageText = {
+    ...tasks,
+    runs: [
+      run("1. example", 125, 110),
+      run("2", 125, 120),
+      run("round ___", 140, 120),
+      run("3", 300, 110),
+      run("yellow ___", 315, 110),
+    ],
+  };
+  const answers: PageText = {
+    ...keys,
+    runs: [
+      run("2", 30, 95),
+      run("apple", 45, 95),
+      run("3", 30, 110),
+      run("lemon", 45, 110),
+      run("A small village", 190, 95),
+    ],
+  };
+  const result = readMurphy(profile, [practice, answers], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "2", prompt: "round ___", accept: ["apple"] },
+      { id: "3", prompt: "yellow ___", accept: ["lemon"] },
+    ],
+  });
+});
+
+it("@req PACK-005 keeps picture-only items and does not duplicate nearby key runs", () => {
+  const practice: PageText = {
+    ...tasks,
+    runs: [
+      run("1. example", 125, 110),
+      run("2", 125, 120),
+      run("round ___", 140, 120),
+      run("3", 300, 110),
+    ],
+  };
+  const answers: PageText = {
+    page: 4,
+    lines: [
+      line("1.1", 30, 80),
+      line("2 apple", 30, 95),
+      line("continuation", 30, 96.1),
+      line("3 lemon", 30, 110),
+      line("1.2", 180, 80),
+      line("A small village", 190, 95),
+    ],
+    runs: [
+      run("2", 30, 95.6),
+      run("apple", 45, 95.6),
+      run("3", 30, 110),
+      run("lemon", 45, 110),
+      run("A small village", 190, 95),
+    ],
+  };
+  const result = readMurphy(profile, [practice, answers], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "2", prompt: "round ___", accept: ["apple"] },
+      { id: "3", prompt: "…", accept: ["lemon"] },
+    ],
+  });
+});
+
+it("@req PACK-005 ignores an isolated numeric outlier only when the remaining IDs match completely", () => {
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. example", 125, 110),
+    line("2. apple ___", 125, 120),
+    line("3. lemon ___", 125, 130),
+    line("98. stray", 125, 140),
+    ...tasks.lines.filter(({ y }) => y >= 180),
+  );
+  const result = readMurphy(profile, [practice, keys], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "2", prompt: "apple ___" },
+      { id: "3", prompt: "lemon ___" },
+    ],
+  });
+});
+
+it("@req PACK-005 joins matching labels in two sides of an exercise", () => {
+  const practice: PageText = {
+    ...tasks,
+    runs: [
+      run("1. example", 125, 110),
+      run("2. first", 125, 120),
+      run("3. second", 125, 130),
+      run("1. sample", 500, 110),
+      run("2. option", 500, 120),
+      run("3. choice", 500, 130),
+    ],
+  };
+  const answers: PageText = { ...keys, runs: [run("2. apple", 30, 95), run("3. lemon", 30, 110)] };
+  const result = readMurphy({ ...profile, id: "english-4" }, [practice, answers], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "2", prompt: "first — option" },
+      { id: "3", prompt: "second — choice" },
+    ],
+  });
+});
+
+it("@req PACK-005 keeps the full key for a calibrated self-check exercise", () => {
+  const ambiguous = page(
+    4,
+    line("1.1", 30, 80),
+    line("2. apple", 40, 95),
+    line("4. lemon", 40, 110),
+    line("1.2", 180, 80),
+    line("A small village", 190, 95),
+  );
+  const result = readMurphy({ ...profile, selfCheck: ["1.1"] }, [tasks, ambiguous], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "text",
+    model: "2. apple\n4. lemon",
+  });
+});
+
+it("@req PACK-005 takes a unit title from its theory page without its printed numeral", () => {
+  const theory: PageText = {
+    page: 2,
+    lines: [],
+    runs: [
+      { ...run("1", 30, 60), size: 37 },
+      { ...run("Original heading", 125, 60), size: 29 },
+      { ...run("small text", 125, 75), size: 10 },
+    ],
+  };
+  const result = readMurphy(profile, [theory, tasks, keys], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.title).toBe("Original heading");
+});
+
+it("@req PACK-005 keeps a sample for a genuinely open response", () => {
+  const sample = page(
+    4,
+    ...keys.lines,
+    line("1.3", 180, 120),
+    line("A personal example", 190, 135),
+  );
+  const result = readMurphy(profile, [tasks, sample], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[2]).toMatchObject({
+    type: "open",
+    sample: "A personal example",
+  });
+});
+
+it("@req PACK-005 rejects a numbered tail that has no key", () => {
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. example", 125, 110),
+    line("2. apple ___", 125, 120),
+    line("3. lemon ___", 125, 130),
+    line("5. peach ___", 125, 140),
+    line("6. melon ___", 125, 150),
+    ...tasks.lines.filter(({ y }) => y >= 180),
+  );
+  const result = readMurphy(profile, [practice, keys], document);
+  expect(result).toMatchObject({
+    ok: false,
+    problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+  });
+});

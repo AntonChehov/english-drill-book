@@ -61,5 +61,12 @@ describe("extractText", () => {
       "second bottom",
       "third top",
     ]);
+    expect(pages[0]?.runs?.filter(({ text }) => text.trim()).map(({ text }) => text)).toEqual([
+      "first top",
+      "first bottom",
+      "second top",
+      "second bottom",
+      "third top",
+    ]);
   });
 });

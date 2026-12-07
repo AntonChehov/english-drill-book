@@ -64,7 +64,7 @@ export async function extractText(
             ),
           )
         : linesFromRuns(runs);
-      pages.push({ page: number, lines });
+      pages.push({ page: number, lines, ...(columns.length && { runs }) });
       page.cleanup();
     }
     return pages;
