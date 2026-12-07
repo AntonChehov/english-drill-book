@@ -14,8 +14,9 @@ const englishHeadings = [
 ] as const;
 
 function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: ReadProblem[]) {
-  const keys = new Map<string, { lines: string[]; runs: TextRun[] }>();
-  let current: { lines: string[]; runs: TextRun[] } | undefined;
+  type Segment = { page: number; band: number; runs: TextRun[] };
+  const keys = new Map<string, { id: string; lines: string[]; segments: Segment[] }>();
+  let current: { id: string; lines: string[]; segments: Segment[] } | undefined;
   for (const page of pages) {
     const start = profile.keyStarts[page.page - profile.keyFrom];
     if (start === undefined) continue;
@@ -65,15 +66,28 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
           problems.push({ kind: "key-repeated", id, page: page.page });
           current = undefined;
         } else {
-          current = { lines: [], runs: [] };
+          current = { id, lines: [], segments: [] };
           keys.set(id, current);
         }
       } else if (current) {
-        current.lines.push(line.text.trim());
         const band = Math.max(0, Math.min(2, Math.floor((line.x - start + 10) / profile.keyPitch)));
+        // This key ends before the neighboring printed column begins.
+        if (
+          profile.id === "english-4" &&
+          current.id === "84.2" &&
+          page.page === 344 &&
+          line.x >= 535
+        )
+          continue;
+        current.lines.push(line.text.trim());
         const left = band ? start + band * profile.keyPitch - 10 : -Infinity;
         const right = band < 2 ? start + (band + 1) * profile.keyPitch - 10 : Infinity;
-        current.runs.push(
+        let segment = current.segments.at(-1);
+        if (!segment || segment.page !== page.page || segment.band !== band) {
+          segment = { page: page.page, band, runs: [] };
+          current.segments.push(segment);
+        }
+        segment.runs.push(
           ...(page.runs ?? []).filter(
             ({ x, y }) => x >= left && x < right && Math.abs(y - line.y) <= 1,
           ),
@@ -93,20 +107,54 @@ function columnAnchors(runs: readonly TextRun[]): number[] {
   return anchors;
 }
 
-function numbered(lines: readonly string[], allowEmpty = false): Map<string, string> | undefined {
+function numbered(
+  lines: readonly string[],
+  allowEmpty = false,
+): Map<string, string> | null | undefined {
   const items = new Map<string, string>();
   let current: string | undefined;
   for (const line of lines) {
     const match = /^([1-9]\d?)[.)]?(?:\s+(.+))?$/u.exec(line);
     if (match) {
       current = String(Number(match[1]));
-      if (items.has(current)) return;
+      if (items.has(current)) return null;
       items.set(current, match[2] ?? "");
-    } else if (current !== undefined) items.set(current, `${items.get(current)} ${line}`);
+    } else if (current !== undefined) items.set(current, `${items.get(current)} ${line.trim()}`);
   }
-  if (!items.size || (!allowEmpty && [...items.values()].some((value) => !value.trim()))) return;
+  if (!items.size) return;
+  if (!allowEmpty && [...items.values()].some((value) => !value.trim())) return null;
   if (allowEmpty) for (const [id, value] of items) if (!value.trim()) items.set(id, "…");
   return items;
+}
+
+function numberedKey(
+  segments: readonly { page: number; runs: readonly TextRun[] }[],
+  profile: MurphyProfile,
+  id: string,
+): Map<string, string> | null | undefined {
+  const lines = segments.flatMap(({ page, runs }) => {
+    const unique = [...new Set(runs)];
+    const anchors = columnAnchors(unique);
+    return (anchors.length ? anchors : [Number.NEGATIVE_INFINITY]).flatMap((anchor, index) =>
+      linesFromRuns(
+        unique.filter(
+          ({ x }) =>
+            x >= (index === 0 ? -Infinity : anchor - 10) &&
+            x < (anchors[index + 1] ?? Infinity) - 10,
+        ),
+      ).map(({ text, x, y }) =>
+        // This indented line starts with a numeral but continues the preceding answer.
+        profile.id === "english-4" &&
+        id === "120.1" &&
+        page === 352 &&
+        Math.abs(x - 328.2) < 1 &&
+        Math.abs(y - 837.4) < 1
+          ? ` ${text}`
+          : text,
+      ),
+    );
+  });
+  return numbered(lines);
 }
 
 function numberedColumns(
@@ -217,12 +265,14 @@ export function readMurphy(
         prompt: lines.slice(1).join("\n"),
         pages: [{ document: "book", from: pageNumber, to: pageNumber }],
       };
+      if (!open && profile.manualKeys.includes(id)) {
+        exercises.push({ ...common, type: "text", model: answer! });
+        return;
+      }
       const taskRuns = (page?.runs ?? []).filter(
         ({ x, y }) => x >= 100 && y >= bottom - 22 && y < end - 18 && y < 1000,
       );
-      const keyRuns = [...new Set(keys.get(id)?.runs ?? [])];
       const taskAnchors = columnAnchors(taskRuns.filter(({ y }) => y >= bottom));
-      const keyAnchors = columnAnchors(keyRuns);
       const questionCandidates = [
         profile.id === "english-4" && id === "1.1"
           ? pairedColumns(taskRuns, taskAnchors)
@@ -230,11 +280,14 @@ export function readMurphy(
         taskAnchors.length ? numberedColumns(taskRuns, taskAnchors, 0, 1000, true) : undefined,
         numbered(lines.slice(1)),
         numbered(lines.slice(1), true),
-      ].filter((candidate) => candidate !== undefined);
-      const answerCandidates = [
-        keyAnchors.length ? numberedColumns(keyRuns, keyAnchors, 0, 1090) : undefined,
-        numbered(keys.get(id)?.lines ?? []),
-      ].filter((candidate) => candidate !== undefined);
+      ].filter((candidate) => candidate instanceof Map);
+      const keyLines = numbered(keys.get(id)?.lines ?? []);
+      const keyRuns = numberedKey(keys.get(id)?.segments ?? [], profile, id);
+      const answerCandidates = [keyRuns, keyLines].filter((candidate) => candidate instanceof Map);
+      if (!open && !answerCandidates.length && (keyLines === null || keyRuns === null)) {
+        problems.push({ kind: "key-mismatch", id });
+        return;
+      }
       if (!open && questionCandidates.length && answerCandidates.length) {
         for (const questions of questionCandidates)
           for (const answers of answerCandidates) {

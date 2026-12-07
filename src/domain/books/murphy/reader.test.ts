@@ -22,6 +22,7 @@ const profile: MurphyProfile = {
   keyPitch: 150,
   open: ["1.3"],
   selfCheck: [],
+  manualKeys: [],
 };
 const document = { sha256: "a".repeat(64), pages: 4 };
 const tasks = page(
@@ -386,5 +387,207 @@ it.each([
   expect(result.pack.units[0]?.exercises[0]).toMatchObject({
     type: "items",
     items: [{ accept: ["apple"] }, { accept: ["lemon"] }],
+  });
+});
+
+it.each([
+  ["duplicate", ["1. apple", "1. pear", "2. banana"]],
+  ["empty", ["1. apple", "2."]],
+])("@req PACK-005 rejects a %s numbered key rather than importing a model", (_kind, answers) => {
+  const single: MurphyProfile = { ...profile, badges: [[100]], open: [] };
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. round ___", 125, 110),
+    line("2. yellow ___", 125, 120),
+  );
+  const key = page(
+    4,
+    line("1.1", 30, 80),
+    ...answers.map((answer, index) => line(answer, 40, 100 + index * 15)),
+  );
+  expect(readMurphy(single, [practice, key], document)).toMatchObject({
+    ok: false,
+    problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+  });
+});
+
+it("@req PACK-005 keeps a key continuation with its item across PDF pages", () => {
+  const single: MurphyProfile = { ...profile, badges: [[100]], keyStarts: [30, 30], open: [] };
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. round ___", 125, 110),
+    line("2. yellow ___", 125, 120),
+  );
+  const first: PageText = {
+    page: 4,
+    lines: [line("1.1", 30, 50), line("1. Red apple", 40, 70), line("2. Green", 40, 1060)],
+    runs: [run("1. Red apple", 40, 70), run("2. Green", 40, 1060)],
+  };
+  const second: PageText = { page: 5, lines: [line("pear", 40, 80)], runs: [run("pear", 40, 80)] };
+  const result = readMurphy(single, [practice, first, second], { ...document, pages: 5 });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "1", accept: ["Red apple"] },
+      { id: "2", accept: ["Green pear"] },
+    ],
+  });
+});
+
+it("@req PACK-005 rejects malformed numbered runs even when joined lines do not expose their numbering", () => {
+  const single: MurphyProfile = { ...profile, badges: [[100]], open: [] };
+  const practice = page(3, line("Describe it", 125, 90), line("A picture", 125, 110));
+  const key: PageText = {
+    page: 4,
+    lines: [line("1.1", 30, 80), line("joined", 40, 100), line("joined", 40, 120)],
+    runs: [run("1. apple", 40, 100), run("1. pear", 40, 120)],
+  };
+  expect(readMurphy(single, [practice, key], document)).toMatchObject({
+    ok: false,
+    problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+  });
+});
+
+it("@req PACK-005 uses an explicit manual model for a known printed numbering ambiguity", () => {
+  const single: MurphyProfile = { ...profile, badges: [[100]], open: [], manualKeys: ["1.1"] };
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. round ___", 125, 110),
+    line("2. yellow ___", 125, 120),
+  );
+  const key = page(
+    4,
+    line("1.1", 30, 80),
+    line("1. apple", 40, 100),
+    line("1. pear", 40, 115),
+    line("2. banana", 40, 130),
+  );
+  const result = readMurphy(single, [practice, key], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "text",
+    model: "1. apple\n1. pear\n2. banana",
+  });
+});
+
+it("@req PACK-005 keeps adjacent key-column content out of the preceding exercise", () => {
+  const edition: MurphyProfile = {
+    ...profile,
+    id: "english-4",
+    keyFrom: 344,
+    keyStarts: [87],
+    keyPitch: 232.1,
+    badges: [...Array.from({ length: 83 }, () => []), [100, 200]],
+    open: [],
+  };
+  const practice = page(
+    169,
+    line("Describe", 125, 90),
+    line("A place", 125, 110),
+    line("Choose", 125, 190),
+    line("1. red ___", 125, 210),
+    line("2. green ___", 125, 220),
+  );
+  const answers: PageText = {
+    page: 344,
+    lines: [
+      line("84.1", 87, 80),
+      line("A village", 97, 95),
+      line("84.2", 319.1, 80),
+      line("1. apple", 319.1, 100),
+      line("2. pear", 319.1, 115),
+      line("1. unrelated", 541.8, 100),
+    ],
+    runs: [
+      run("1. apple", 319.1, 100),
+      run("2. pear", 319.1, 115),
+      run("1. unrelated", 541.8, 100),
+    ],
+  };
+  const result = readMurphy(edition, [practice, answers], { ...document, pages: 344 });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[83]?.exercises[1]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "1", accept: ["apple"] },
+      { id: "2", accept: ["pear"] },
+    ],
+  });
+});
+
+it("@req PACK-005 preserves an indented numeric continuation with its key item", () => {
+  const edition: MurphyProfile = {
+    ...profile,
+    id: "english-4",
+    keyFrom: 352,
+    keyStarts: [81],
+    keyPitch: 232.1,
+    badges: [...Array.from({ length: 119 }, () => []), [100]],
+    open: [],
+  };
+  const practice = page(
+    241,
+    line("Choose", 125, 90),
+    line("1. red ___", 125, 110),
+    line("2. green ___", 125, 120),
+  );
+  const answers: PageText = {
+    page: 352,
+    lines: [
+      line("120.1", 313.1, 800),
+      line("1. apple", 313.1, 820),
+      line("2 details", 328.2, 837.4),
+      line("2. pear", 313.1, 855),
+    ],
+    runs: [run("1. apple", 313.1, 820), run("2 details", 328.2, 837.4), run("2. pear", 313.1, 855)],
+  };
+  const result = readMurphy(edition, [practice, answers], { ...document, pages: 352 });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[119]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "1", accept: ["apple 2 details"] },
+      { id: "2", accept: ["pear"] },
+    ],
+  });
+});
+
+it("@req PACK-005 keeps a page-start continuation left of later item markers", () => {
+  const single: MurphyProfile = { ...profile, badges: [[100]], keyStarts: [30, 30], open: [] };
+  const practice = page(
+    3,
+    line("Choose fruit", 125, 90),
+    line("1. first ___", 125, 110),
+    line("2. second ___", 125, 120),
+    line("3. third ___", 125, 130),
+  );
+  const first: PageText = {
+    page: 4,
+    lines: [line("1.1", 30, 50), line("1. apple", 40, 70), line("2. green", 40, 1060)],
+    runs: [run("1. apple", 40, 70), run("2. green", 40, 1060)],
+  };
+  const second: PageText = {
+    page: 5,
+    lines: [line("pear", 20, 80), line("3. plum", 40, 100)],
+    runs: [run("pear", 20, 80), run("3. plum", 40, 100)],
+  };
+  const result = readMurphy(single, [practice, first, second], { ...document, pages: 5 });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [
+      { id: "1", accept: ["apple"] },
+      { id: "2", accept: ["green pear"] },
+      { id: "3", accept: ["plum"] },
+    ],
   });
 });

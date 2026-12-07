@@ -10,6 +10,8 @@ export interface MurphyProfile {
   readonly keyPitch: number;
   readonly open: readonly string[];
   readonly selfCheck: readonly string[];
+  /** Printed keys whose item numbers cannot be paired reliably. */
+  readonly manualKeys: readonly string[];
 }
 
 export const essentialProfile: MurphyProfile = {
@@ -23,6 +25,7 @@ export const essentialProfile: MurphyProfile = {
   ],
   keyPitch: 154.8,
   open: ["112.5"],
+  manualKeys: ["78.3"],
   selfCheck: [
     "1.6",
     "4.1",
@@ -50,6 +53,7 @@ export const englishProfile: MurphyProfile = {
   ],
   keyPitch: 232.1,
   open: ["18.3"],
+  manualKeys: ["59.1", "76.4", "124.2"],
   selfCheck: [
     "12.4",
     "46.4",
