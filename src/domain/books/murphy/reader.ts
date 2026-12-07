@@ -4,6 +4,15 @@ import { linesFromRuns, type TextRun } from "../lines";
 import type { DocumentInfo, Line, PageText, ReadProblem, ReadResult } from "../types";
 import type { MurphyProfile } from "./profiles";
 
+// These headings have unreadable letters in the pinned edition's text layer.
+const englishHeadings = [
+  [326, 542.6, 767.5],
+  [327, 54, 940.3],
+  [327, 287.3, 656.3],
+  [328, 541.9, 380.6],
+  [337, 523.8, 790.6],
+] as const;
+
 function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: ReadProblem[]) {
   const keys = new Map<string, { lines: string[]; runs: TextRun[] }>();
   let current: { lines: string[]; runs: TextRun[] } | undefined;
@@ -23,6 +32,16 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
       const atColumn =
         column >= 0 && column < 3 && Math.abs(line.x - start - column * profile.keyPitch) < 9;
       const text = line.text.trim();
+      const unreadableHeading =
+        profile.id === "english-4" &&
+        englishHeadings.some(
+          ([number, x, y]) =>
+            page.page === number && Math.abs(line.x - x) < 1 && Math.abs(line.y - y) < 1,
+        );
+      if (atColumn && (/^u\s*n\s*[i1l!|]?\s*t\s*\d{1,3}$/iu.test(text) || unreadableHeading)) {
+        current = undefined;
+        continue;
+      }
       // These two labels share a baseline with a separate grid number.
       const grid =
         profile.id === "english-4" &&

@@ -327,3 +327,64 @@ it("@req PACK-005 rejects a numbered tail that has no key", () => {
     problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
   });
 });
+
+it("@req PACK-005 ends the previous answer and model at a key-section unit heading", () => {
+  const boundaries = page(
+    4,
+    line("1.1", 30, 80),
+    line("2. apple", 40, 95),
+    line("3. lemon", 40, 110),
+    line("U n i t 2", 30, 125),
+    line("not an answer", 40, 140),
+    line("1.2", 180, 80),
+    line("A small village", 190, 95),
+    line("Unit 7", 190, 105),
+    line("Unit 3", 180, 120),
+    line("not a model", 190, 135),
+    line("1.3", 330, 80),
+    line("A personal example", 340, 95),
+    line("Un1t 4", 330, 110),
+    line("not a sample", 340, 125),
+  );
+  const result = readMurphy(profile, [tasks, boundaries], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises).toMatchObject([
+    { type: "items", items: [{ accept: ["apple"] }, { accept: ["lemon"] }] },
+    { type: "text", model: "A small village\nUnit 7" },
+    { type: "open", sample: "A personal example" },
+  ]);
+});
+
+it.each([
+  [326, 542.6, 767.5],
+  [327, 54, 940.3],
+  [327, 287.3, 656.3],
+  [328, 541.9, 380.6],
+  [337, 523.8, 790.6],
+])("@req PACK-005 ends a key at the calibrated unreadable heading on page %i", (number, x, y) => {
+  const edition: MurphyProfile = {
+    ...profile,
+    id: "english-4",
+    keyFrom: number,
+    keyStarts: [x],
+    keyPitch: 232.1,
+  };
+  const answers = page(
+    number,
+    line("1.1", x, y - 50),
+    line("2. apple", x + 10, y - 40),
+    line("3. lemon", x + 10, y - 30),
+    line("Unreadable label", x, y),
+    line("not an answer", x + 10, y + 10),
+    line("1.2", x + 232.1, 80),
+    line("A small village", x + 242.1, 95),
+  );
+  const result = readMurphy(edition, [tasks, answers], document);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "items",
+    items: [{ accept: ["apple"] }, { accept: ["lemon"] }],
+  });
+});
