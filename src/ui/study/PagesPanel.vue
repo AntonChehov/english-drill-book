@@ -30,15 +30,28 @@ const addedAfter = ref(0);
 const view = useTemplateRef<HTMLDivElement>("view");
 const list = useTemplateRef<HTMLOListElement>("list");
 const heading = useTemplateRef<HTMLElement>("heading");
+const message = useTemplateRef<HTMLElement>("message");
 const hideButton = useTemplateRef<HTMLButtonElement>("hideButton");
-const { book, failure, ratios, drawn, open, measure, observe, redraw, setCanvas, setLayer } =
-  usePageDrawing(props, view);
+const {
+  book,
+  failure,
+  ratios,
+  drawn,
+  open,
+  restoreAccess,
+  measure,
+  observe,
+  redraw,
+  setCanvas,
+  setLayer,
+} = usePageDrawing(props, view);
 let adding = false;
 
 const messages: Record<PagesFailure, string> = {
   offline: pagesOffline,
   failed: pagesFailed,
   missing: pagesMissing,
+  permission: "Разрешите доступ к PDF, чтобы увидеть страницы книги.",
 };
 
 /** The page numbers from `first` to `last`; none when `last` is below. */
@@ -104,6 +117,10 @@ async function extend(side: "before" | "after") {
 
 /** Scrolls the pages to `page`. */
 function scrollToPage(page: number) {
+  if (failure.value) {
+    (message.value?.querySelector<HTMLButtonElement>("button") ?? message.value)?.focus();
+    return;
+  }
   const target = list.value?.querySelector<HTMLElement>(`[data-page="${page}"]`);
   const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   target?.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
@@ -142,9 +159,17 @@ watch(
         Скрыть страницы
       </button>
     </div>
-    <div v-if="failure" class="message card" role="alert">
+    <div v-if="failure" ref="message" class="message card" role="alert" tabindex="-1">
       <p>{{ messages[failure] }}</p>
-      <button v-if="failure !== 'missing'" type="button" class="secondary" @click="open">
+      <button
+        v-if="failure === 'permission'"
+        type="button"
+        class="secondary"
+        @click="restoreAccess"
+      >
+        Разрешить доступ к PDF
+      </button>
+      <button v-else-if="failure !== 'missing'" type="button" class="secondary" @click="open">
         Повторить
       </button>
     </div>

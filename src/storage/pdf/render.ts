@@ -70,29 +70,105 @@ async function layText(
  * when the library or its worker cannot be loaded, and pdf.js's own error when the file cannot be
  * read.
  */
-export async function openPdf(data: Uint8Array): Promise<PdfPages> {
+export async function openPdf(
+  data: Uint8Array | File,
+  onReadFailure?: () => void,
+  lifecycleSignal?: AbortSignal,
+): Promise<PdfPages> {
+  lifecycleSignal?.throwIfAborted();
   const pdfjs = await loadPdfLibrary();
   const port = await startWorker();
+  if (lifecycleSignal?.aborted) {
+    port.terminate();
+    lifecycleSignal.throwIfAborted();
+  }
   // The types of pdf.js 6.5 declare `port` as null only; the code takes a Worker there.
   const worker = new pdfjs.PDFWorker({ port: port as unknown as null });
+  const file = data instanceof File ? data : undefined;
+  const closed = new AbortController();
+  // PDF.js has no range-error callback; abort waiting work when a local read fails.
+  const range =
+    file !== undefined
+      ? new (class extends pdfjs.PDFDataRangeTransport {
+          private stopped = false;
+          constructor() {
+            super(file!.size, null);
+          }
+          override requestDataRange(begin: number, end: number) {
+            void file!
+              .slice(begin, end)
+              .arrayBuffer()
+              .then(
+                (buffer) => {
+                  if (!this.stopped) this.onDataRange(begin, new Uint8Array(buffer));
+                },
+                (error: unknown) => {
+                  if (this.stopped) return;
+                  onReadFailure?.();
+                  stop(error);
+                },
+              );
+          }
+          override abort() {
+            this.stopped = true;
+          }
+        })()
+      : undefined;
+  function wait<T>(work: Promise<T>): Promise<T> {
+    if (!range) return work;
+    if (closed.signal.aborted) {
+      void work.catch(() => undefined);
+      return Promise.reject(closed.signal.reason);
+    }
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => reject(closed.signal.reason);
+      closed.signal.addEventListener("abort", abort, { once: true });
+      work.then(
+        (value) => {
+          closed.signal.removeEventListener("abort", abort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          closed.signal.removeEventListener("abort", abort);
+          reject(error);
+        },
+      );
+    });
+  }
   const task = pdfjs.getDocument({
-    data,
+    ...(range
+      ? { range, disableStream: true, disableAutoFetch: true }
+      : { data: data as Uint8Array }),
     worker,
     verbosity: 0,
     useWasm: false,
     enableXfa: false,
     disableWorkerRendering: true,
   });
-  const stop = () => {
-    void task.destroy();
-    worker.destroy();
-    port.terminate();
+  let stopped = false;
+  const stop = (reason: unknown = new DOMException("Closed", "AbortError")) => {
+    if (stopped) return;
+    stopped = true;
+    lifecycleSignal?.removeEventListener("abort", abort);
+    closed.abort(reason);
+    range?.abort();
+    // PDF.js must receive the worker's termination reply before the port is stopped.
+    void task
+      .destroy()
+      .catch(() => undefined)
+      .finally(() => {
+        worker.destroy();
+        port.terminate();
+      });
   };
+  const abort = () => stop(lifecycleSignal?.reason);
+  lifecycleSignal?.addEventListener("abort", abort, { once: true });
+  if (lifecycleSignal?.aborted) abort();
   let document: Awaited<typeof task.promise>;
   try {
-    document = await task.promise;
+    document = await wait(task.promise);
   } catch (error) {
-    stop();
+    stop(error);
     throw error;
   }
 
@@ -100,13 +176,13 @@ export async function openPdf(data: Uint8Array): Promise<PdfPages> {
     count: document.numPages,
 
     async size(number) {
-      const { width, height } = (await document.getPage(number)).getViewport({ scale: 1 });
+      const { width, height } = (await wait(document.getPage(number))).getViewport({ scale: 1 });
       return { width, height };
     },
 
     async draw(number, canvas, width, ratio, signal, text) {
       signal?.throwIfAborted();
-      const page = await document.getPage(number);
+      const page = await wait(document.getPage(number));
       signal?.throwIfAborted();
       const pageWidth = page.getViewport({ scale: 1 }).width;
       const scale = (width * ratio) / pageWidth;
@@ -119,16 +195,16 @@ export async function openPdf(data: Uint8Array): Promise<PdfPages> {
       const cancel = () => render.cancel();
       signal?.addEventListener("abort", cancel, { once: true });
       try {
-        await render.promise;
+        await wait(render.promise);
       } finally {
         signal?.removeEventListener("abort", cancel);
       }
       canvas.width = drawing.width;
       canvas.height = drawing.height;
       canvas.getContext("2d")?.drawImage(drawing, 0, 0);
-      if (text) await layText(pdfjs, page, text, width / pageWidth, signal);
+      if (text) await wait(layText(pdfjs, page, text, width / pageWidth, signal));
     },
 
-    destroy: stop,
+    destroy: () => stop(),
   };
 }

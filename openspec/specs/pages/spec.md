@@ -24,6 +24,13 @@ The pages panel SHALL show the pages the pack gives for the current unit or exer
 - **WHEN** a unit is opened with the book already fetched
 - **THEN** its first page is visible within 2 seconds
 
+#### Scenario: Previously imported Golitsynsky offline
+
+- **GIVEN** Golitsynsky was imported and its saved exercise PDF is readable
+- **WHEN** the learner reloads offline and opens a unit
+- **THEN** the panel shows the ordered, distinct exercise PDF pages referenced by the unit's exercises
+- **AND** activating an exercise number scrolls to its first page in the exercise PDF, even when its key is on a different page in the key PDF
+
 ### Requirement: DOC-008 The demo needs a connection
 
 The demo books' pages SHALL be fetched from the app's own origin. Without a network connection the panel SHALL say that the demo needs one.
@@ -146,3 +153,19 @@ Text on a page SHALL be selectable and copyable.
 
 - **WHEN** the learner double-clicks a word on a page
 - **THEN** that word is selected and can be copied
+
+### Requirement: DOC-007 Restore access to the book file
+
+When the browser requires access to the saved Golitsynsky exercise PDF to be granted again, the panel SHALL show one button that asks for it. Exercises, checking and progress SHALL work in the meantime.
+
+#### Scenario: Access restored in place
+
+- **GIVEN** the browser requires permission again for the saved exercise PDF
+- **WHEN** the learner activates «Разрешить доступ к PDF» and grants read access
+- **THEN** the current unit's pages appear without a reload or a new import
+- **AND** the current answers and progress are kept
+
+#### Scenario: Access declined
+
+- **WHEN** the learner declines permission or dismisses the browser prompt
+- **THEN** Study stays usable and the panel still offers the access button

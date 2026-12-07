@@ -45,7 +45,7 @@ After 1.0, not scheduled: DATA-006 Mistakes, DATA-010 erase all data, PLAY-014 c
 ### M3 — Catalogue, recognition, audio
 
 The catalogue, adding a book by pointing to its file, recognition by content, more profiles, audio, key pages, the real program.
-BOOK-001 – BOOK-016, PROG-011, PROG-012, PROG-016, PROG-017, PLAY-016, PLAY-019, DOC-007.
+BOOK-001 – BOOK-016, PROG-011, PROG-012, PROG-016, PROG-017, PLAY-016, PLAY-019, DOC-007 for other source files.
 
 ### M4 — Review
 
@@ -92,3 +92,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-12-02 — M2 own-book PDF selection and local file references (`add-own-book`).
 - 2026-12-02 — M2 own-book SHA-256 verification (`verify-own-book-pdfs`).
 - 2026-12-03 — M2 own-book import for Golitsynsky 9th edition (`parse-golitsynsky-pack`): build and validate the pack from the exercise and key PDFs on the device and retain both file references.
+- 2026-12-05 — M2 Study shows the saved Golitsynsky exercise PDF offline and can restore read access (DOC-001, DOC-007).
