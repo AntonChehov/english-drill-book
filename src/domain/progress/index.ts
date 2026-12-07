@@ -18,3 +18,5 @@ export {
   type ExerciseState,
   type ItemState,
 } from "./derive";
+
+export { deriveCorrectedExercise, replayCorrectedExercise } from "./corrected";

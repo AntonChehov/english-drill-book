@@ -3,11 +3,18 @@
 
 import { nextTick, ref, type Ref } from "vue";
 import type { Pack } from "../../domain/packs/types";
-import type { Attempt, ExerciseState } from "../../domain/progress";
+import {
+  compareAttempts,
+  newAttempt,
+  type Attempt,
+  type ExerciseState,
+} from "../../domain/progress";
 import {
   checkAttempt,
   markDoneAttempt,
   overrideAttempt,
+  prepareKeys,
+  notEarlierThan,
   revealAttempt,
   TEXT,
   viewOfExercise,
@@ -74,10 +81,11 @@ export function useAttempts(
     action: KeptAction,
     build: () => Attempt | undefined,
     said: (state: ExerciseState) => string,
-  ) {
-    if (entry.busy) return;
+    localFailure?: (message: string) => void,
+  ): Promise<boolean> {
+    if (entry.busy) return false;
     const attempt = build();
-    if (attempt === undefined) return;
+    if (attempt === undefined) return false;
     entry.busy = true;
     entry.notice = null;
     try {
@@ -89,20 +97,26 @@ export function useAttempts(
       entry.state = state;
       done.set(entry.exercise.id, state.done);
       void announce(said(state));
+      return true;
     } catch (error) {
       noteStorageFailure(error);
-      entry.failure = {
-        message: notKeptMessage(action, error),
-        retry: () => void keep(entry, action, build, said),
-      };
+      const message = notKeptMessage(action, error);
+      if (localFailure) localFailure(message);
+      else entry.failure = { message, retry: () => void keep(entry, action, build, said) };
+      return false;
     } finally {
       entry.busy = false;
     }
   }
 
   function check(entry: ExerciseEntry) {
-    const { exercise, keys } = entry;
-    if (exercise.type !== "items" || keys === undefined || entry.busy) return;
+    const { exercise } = entry;
+    if (exercise.type !== "items" || entry.keys === undefined || entry.busy) return;
+    const keys =
+      entry.state.corrections === undefined
+        ? entry.keys
+        : prepareKeys(exercise, entry.state.corrections);
+    if (keys === undefined) return;
     flush(entry);
     if (Object.values(entry.answers).every((text) => text.trim() === "")) {
       entry.notice = nothingToCheck;
@@ -142,6 +156,38 @@ export function useAttempts(
     );
   }
 
+  function correctKey(
+    entry: ExerciseEntry,
+    item: string,
+    operation: "add" | "replace",
+    answer: string,
+    finished?: (error: string | null) => void,
+  ) {
+    const latest = entry.attempts.toSorted(compareAttempts).at(-1);
+    const context = contextOf(entry);
+    let failure = "";
+    void keep(
+      entry,
+      "key-correction",
+      () =>
+        newAttempt({
+          ...context,
+          at: latest === undefined ? context.at : notEarlierThan(context.at, latest.at),
+          action: "key-correction",
+          answers: {},
+          results: {},
+          complete: false,
+          correction: { item, operation, answer },
+        }),
+      () => `Пункт ${item}: ключ исправлен`,
+      finished
+        ? (message) => {
+            failure = message;
+          }
+        : undefined,
+    ).then((saved) => finished?.(saved ? null : failure));
+  }
+
   function markDone(entry: ExerciseEntry) {
     flush(entry);
     void keep(
@@ -152,5 +198,5 @@ export function useAttempts(
     );
   }
 
-  return { announcement, check, reveal, change, markDone };
+  return { announcement, check, reveal, change, correctKey, markDone };
 }

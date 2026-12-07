@@ -30,6 +30,7 @@ export const fixtures: readonly DatabaseFixture[] = [
   version1 as DatabaseFixture,
   version2 as DatabaseFixture,
   version3 as DatabaseFixture,
+  { ...(version3 as DatabaseFixture), version: 4 },
 ];
 
 /** A fresh, empty IndexedDB for one test. */

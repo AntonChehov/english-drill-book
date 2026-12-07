@@ -86,7 +86,7 @@ describe("opening earlier and current data", () => {
   }
 
   for (const fixture of fixtures.filter(({ version }) => version < SCHEMA_VERSION)) {
-    it(`@req DATA-005 version ${fixture.version} preserves every record when upgrading to version 3`, async () => {
+    it(`@req DATA-005 version ${fixture.version} preserves every record when upgrading to version ${SCHEMA_VERSION}`, async () => {
       const factory = freshFactory();
       await loadFixture(factory, fixture);
       const before = await snapshot(factory);
@@ -95,12 +95,12 @@ describe("opening earlier and current data", () => {
       expect(after).toEqual({
         ...before,
         ...(fixture.version === 1 ? { days: [] } : {}),
-        ownBook: [],
+        ...(fixture.version < 3 ? { ownBook: [] } : {}),
       });
     });
   }
 
-  it("@req DATA-005 @req PROG-009 version 1 data opens at version 3 with empty days and own-book stores", async () => {
+  it("@req DATA-005 @req PROG-009 version 1 data opens with empty days and own-book stores", async () => {
     const factory = freshFactory();
     await loadFixture(factory, version1);
     const before = await snapshot(factory);

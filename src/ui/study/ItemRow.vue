@@ -2,6 +2,7 @@
 // A row of an exercise: its number, its prompt, a field or its options, the verdict under it in a
 // sign and words, and a small menu of what the learner may do with it.
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { MAX_ANSWER_LENGTH } from "../../domain/checking";
 import type { RowView } from "../../domain/study";
 import { byHandLabel, changeLabel, verdictLabel } from "./messages";
 
@@ -18,11 +19,58 @@ const emit = defineEmits<{
   check: [];
   reveal: [];
   change: [how: NonNullable<RowView["change"]>];
+  correctKey: [
+    operation: "add" | "replace",
+    answer: string,
+    finished?: (error: string | null) => void,
+  ];
   leave: [];
 }>();
 
 const open = ref(false);
 const toggle = useTemplateRef<HTMLButtonElement>("toggle");
+const keyToggle = useTemplateRef<HTMLButtonElement>("keyToggle");
+const editorField = useTemplateRef<HTMLInputElement>("editorField");
+const keyOpen = ref(false);
+const editingKey = ref(false);
+const keyDraft = ref("");
+const keyFailure = ref("");
+const keyError = ref(false);
+
+async function addAnswer() {
+  keyOpen.value = false;
+  emit("correctKey", "add", props.answer);
+  await nextTick();
+  keyToggle.value?.focus();
+}
+async function editKey() {
+  keyOpen.value = false;
+  keyDraft.value = "";
+  keyError.value = false;
+  keyFailure.value = "";
+  editingKey.value = true;
+  await nextTick();
+  editorField.value?.focus();
+}
+function saveKey() {
+  if (props.busy) return;
+  if (keyDraft.value.trim() === "" || keyDraft.value.length > MAX_ANSWER_LENGTH) {
+    keyError.value = true;
+    return;
+  }
+  keyError.value = false;
+  keyFailure.value = "";
+  emit("correctKey", "replace", keyDraft.value, (error) => {
+    if (error === null) void closeEditor();
+    else keyFailure.value = error;
+  });
+}
+async function closeEditor() {
+  editingKey.value = false;
+  keyFailure.value = "";
+  await nextTick();
+  keyToggle.value?.focus();
+}
 
 const fieldId = computed(() => `${props.base}-field`);
 const outcomeId = computed(() => `${props.base}-outcome`);
@@ -47,10 +95,19 @@ function onEnter(event: KeyboardEvent) {
 }
 
 function onMenuKey(event: KeyboardEvent) {
-  if (event.key !== "Escape" || !open.value) return;
-  event.stopPropagation();
-  open.value = false;
-  toggle.value?.focus();
+  if (event.key !== "Escape") return;
+  if (editingKey.value) {
+    event.stopPropagation();
+    if (!props.busy) void closeEditor();
+  } else if (keyOpen.value) {
+    event.stopPropagation();
+    keyOpen.value = false;
+    keyToggle.value?.focus();
+  } else if (open.value) {
+    event.stopPropagation();
+    open.value = false;
+    toggle.value?.focus();
+  }
 }
 </script>
 
@@ -136,9 +193,72 @@ function onMenuKey(event: KeyboardEvent) {
           <span>{{ verdict.text }}</span>
           <span v-if="row.byHand" class="by-hand"> · {{ byHandLabel(row.verdict!) }}</span>
         </p>
+        <button
+          v-if="verdict"
+          ref="keyToggle"
+          type="button"
+          class="menu-toggle"
+          :aria-label="`Ключ: пункт ${row.id}`"
+          :aria-expanded="keyOpen"
+          :aria-controls="`${base}-key-menu`"
+          title="Исправить ключ"
+          @click="keyOpen = !keyOpen"
+        >
+          <span aria-hidden="true">✎</span>
+        </button>
+        <div
+          v-if="keyOpen"
+          :id="`${base}-key-menu`"
+          class="menu"
+          role="group"
+          :aria-label="`Ключ: пункт ${row.id}`"
+        >
+          <button
+            type="button"
+            class="menu-action"
+            :disabled="busy || answer.length > MAX_ANSWER_LENGTH"
+            @click="addAnswer"
+          >
+            Мой ответ верный
+          </button>
+          <button type="button" class="menu-action" :disabled="busy" @click="editKey">
+            Исправить ключ
+          </button>
+          <p v-if="answer.length > MAX_ANSWER_LENGTH" class="menu-empty">
+            Ответ слишком длинный: не больше 1000 символов.
+          </p>
+        </div>
         <p v-if="row.key !== null" class="key">
           Ответ: <span lang="en">{{ row.key }}</span>
         </p>
+      </div>
+      <div v-if="editingKey" class="key-editor">
+        <label :for="`${base}-key-editor`">Новый ответ для пункта {{ row.id }}</label>
+        <input
+          :id="`${base}-key-editor`"
+          ref="editorField"
+          v-model="keyDraft"
+          :disabled="busy"
+          class="field"
+          type="text"
+          lang="en"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="1000"
+          :aria-invalid="keyError || undefined"
+          :aria-describedby="keyError ? `${base}-key-error` : undefined"
+          @keydown.enter.prevent="saveKey"
+        />
+        <p v-if="keyError" :id="`${base}-key-error`" role="alert">Введите новый ответ.</p>
+        <p v-if="keyFailure" role="alert">{{ keyFailure }}</p>
+        <button type="button" class="menu-action" :disabled="busy" @click="saveKey">
+          {{ keyFailure ? "Повторить" : "Сохранить" }}
+        </button>
+        <button type="button" class="menu-action" :disabled="busy" @click="closeEditor">
+          Отмена
+        </button>
       </div>
       <div v-if="open" :id="menuId" class="menu" role="group" :aria-label="`Пункт ${row.id}`">
         <button
@@ -300,6 +420,19 @@ function onMenuKey(event: KeyboardEvent) {
 
 .menu-action:hover {
   border-color: var(--color-text);
+}
+
+.key-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.key-editor label,
+.key-editor .field,
+.key-editor p {
+  flex-basis: 100%;
 }
 
 .menu-empty {

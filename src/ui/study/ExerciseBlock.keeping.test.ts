@@ -137,6 +137,87 @@ describe("a result that cannot be kept", () => {
   });
 });
 
+async function failedEdit() {
+  await mountStudy(drills);
+  const exercise = exerciseOf("1.1");
+  await type(fieldOf(exercise, "1"), "Are you ready");
+  await click(buttonNamed("Проверить", exercise));
+  await vi.waitFor(() => expect(textOf(exercise)).toContain("Верно"));
+  await click(buttonNamed("Ключ: пункт 1", exercise));
+  await click(buttonNamed("Исправить ключ", exercise));
+  const editor = exercise.querySelector<HTMLInputElement>(".key-editor input")!;
+  await type(editor, "A new answer");
+  vi.spyOn(await getStore(), "appendAttempt").mockRejectedValueOnce(new StorageError("quota"));
+  await click(buttonNamed("Сохранить", exercise));
+  await vi.waitFor(() => expect(textOf(exercise)).toContain("не удалось сохранить"));
+  return { exercise, editor };
+}
+
+describe("@req PLAY-022 a failed key edit", () => {
+  it("keeps the draft and retry after an unrelated reveal, then saves only that draft", async () => {
+    const { exercise, editor } = await failedEdit();
+    await click(buttonNamed("Действия: пункт 1", exercise));
+    await click(buttonNamed("Показать ответ", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("Ответ:"));
+    expect(editor.value).toBe("A new answer");
+    expect(exercise.contains(editor)).toBe(true);
+    await click(buttonNamed("Повторить", exercise));
+    await vi.waitFor(() => expect(exercise.contains(editor)).toBe(false));
+    expect(
+      (await (await getStore()).getAttempts("demo-drills", "1.1")).filter(
+        ({ action }) => action === "key-correction",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("cancelling discards the failed edit and leaves no retry that could save it", async () => {
+    const { exercise, editor } = await failedEdit();
+    await click(buttonNamed("Отмена", exercise));
+    expect(exercise.contains(editor)).toBe(false);
+    expect(textOf(exercise)).not.toContain("Повторить");
+    expect(
+      (await (await getStore()).getAttempts("demo-drills", "1.1")).some(
+        ({ action }) => action === "key-correction",
+      ),
+    ).toBe(false);
+  });
+});
+
+it("@req PLAY-022 locks the key editor while its own save is pending", async () => {
+  await mountStudy(drills);
+  const exercise = exerciseOf("1.1");
+  await type(fieldOf(exercise, "1"), "Are you ready");
+  await click(buttonNamed("Проверить", exercise));
+  await vi.waitFor(() => expect(textOf(exercise)).toContain("Верно"));
+  await click(buttonNamed("Ключ: пункт 1", exercise));
+  await click(buttonNamed("Исправить ключ", exercise));
+  const editor = exercise.querySelector<HTMLInputElement>(".key-editor input")!;
+  await type(editor, "first draft");
+  const store = await getStore();
+  const append = store.appendAttempt.bind(store);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const spy = vi.spyOn(store, "appendAttempt").mockImplementation(async (...args) => {
+    await gate;
+    return append(...args);
+  });
+  await click(buttonNamed("Сохранить", exercise));
+  await vi.waitFor(() => expect(editor.disabled).toBe(true));
+  expect(buttonNamed("Отмена", exercise).disabled).toBe(true);
+  editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(exercise.contains(editor)).toBe(true);
+  expect(editor.value).toBe("first draft");
+  expect(spy).toHaveBeenCalledOnce();
+  release();
+  await vi.waitFor(() => expect(exercise.contains(editor)).toBe(false));
+  expect((await store.getAttempts("demo-drills", "1.1")).at(-1)?.correction?.answer).toBe(
+    "first draft",
+  );
+});
+
 describe("another tab", () => {
   it("@req DATA-012 an attempt made in another tab is shown when the window gains the focus", async () => {
     await mountStudy(drills);

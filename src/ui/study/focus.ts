@@ -18,6 +18,7 @@ export function fieldBeingEdited(exercises: readonly string[]): EditedField | un
   if (block === undefined || exercise === undefined) return;
   // Fields are `<block>-<item>-field`, or `<block>-text` for an open exercise.
   const rest = active.id.slice(block.length + 1);
+  if (rest !== "text" && !rest.endsWith("-field")) return;
   return { exercise, item: rest === "text" ? TEXT : rest.replace(/-field$/u, "") };
 }
 

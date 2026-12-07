@@ -112,7 +112,7 @@ export async function addDemoNotKept(page: Page) {
  * Before the app starts, writes the app's database with a version above the app's, with a store
  * and a record of its own, as a newer version of the app would leave it.
  */
-export const newerSchemaVersion = 4;
+export const newerSchemaVersion = 1000;
 
 export async function writeNewerData(page: Page, version = newerSchemaVersion) {
   await page.addInitScript(

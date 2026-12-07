@@ -1,10 +1,11 @@
 import hashes from "../src/domain/books/own-hashes.json" with { type: "json" };
 import { golitsynskyFixture } from "./golitsynsky-fixture";
 import { expect, test } from "./fixtures";
+import { failNextAttempts, refuseAttempts } from "./study";
 
 test.use({ serviceWorkers: "allow" });
 
-test("@req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
+test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
   page,
   context,
 }) => {
@@ -69,6 +70,7 @@ test("@req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original syn
   page.on("request", (request) =>
     requests.push({ method: request.method(), body: request.postData(), url: request.url() }),
   );
+  await refuseAttempts(page);
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -102,6 +104,56 @@ test("@req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original syn
   await expect(page.locator(".unit-bar .book")).toHaveAttribute("lang", "ru");
   const exercise = page.locator("#ex-1");
   await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toBeVisible();
+  const first = exercise.getByRole("listitem").first();
+  const answer = first.getByRole("textbox", { name: /^Пункт 1\./ });
+  await answer.fill("fox");
+  await exercise.getByRole("button", { name: "Проверить" }).click();
+  await expect(first).toContainText("Неверно");
+  const keyMenu = first.getByRole("button", { name: "Ключ: пункт 1" });
+  await keyMenu.focus();
+  await page.keyboard.press("Enter");
+  const addAnswer = first.getByRole("button", { name: "Мой ответ верный" });
+  await addAnswer.focus();
+  await page.keyboard.press("Enter");
+  await expect(first).toContainText("Верно");
+  await keyMenu.focus();
+  await page.keyboard.press("Enter");
+  const edit = first.getByRole("button", { name: "Исправить ключ" });
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  const editor = first.getByRole("textbox", { name: "Новый ответ для пункта 1" });
+  await expect(editor).toBeFocused();
+  await editor.fill("owl [literal]");
+  await failNextAttempts(page);
+  await first.getByRole("button", { name: "Сохранить" }).click();
+  await expect(exercise.getByRole("alert")).toContainText("не удалось сохранить");
+  await expect(editor).toHaveValue("owl [literal]");
+  await expect(first).toContainText("Верно");
+  const secondRow = exercise.getByRole("listitem").nth(1);
+  await secondRow.getByRole("button", { name: "Действия: пункт 2" }).click();
+  await secondRow.getByRole("button", { name: "Показать ответ" }).click();
+  await expect(secondRow).toContainText("Ответ:");
+  await expect(editor).toHaveValue("owl [literal]");
+  await first.getByRole("button", { name: "Повторить" }).click();
+  await expect(first).toContainText("Неверно");
+  await expect(editor).toHaveCount(0);
+  await keyMenu.click();
+  await first.getByRole("button", { name: "Исправить ключ" }).click();
+  await editor.fill("bear");
+  await failNextAttempts(page);
+  await first.getByRole("button", { name: "Сохранить" }).click();
+  await expect(first.getByRole("alert")).toContainText("не удалось сохранить");
+  await first.getByRole("button", { name: "Отмена" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(exercise.getByRole("button", { name: "Повторить" })).toHaveCount(0);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(exercise.getByRole("button", { name: "Упражнение 1" })).toBeVisible();
+  await expect(first).toContainText("Неверно");
+  await answer.fill("owl [literal]");
+  await exercise.getByRole("button", { name: "Проверить" }).click();
+  await expect(first).toContainText("Верно");
+  await context.setOffline(false);
   const done = exercise.getByRole("button", { name: "Выполнить упражнение" });
   await done.focus();
   await page.keyboard.press("Enter");

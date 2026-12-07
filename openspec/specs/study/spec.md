@@ -322,3 +322,20 @@ Opened for a topic of a program, Study SHALL be a sequence of two steps: first t
 
 - **WHEN** Study shows the steps of a topic
 - **THEN** the current step is marked by the word «сейчас» and exposed as the current step, and the other step is a link reached by Tab
+
+### Requirement: PLAY-022 Correct an item's key
+
+A small icon next to a checked item's result SHALL open «Мой ответ верный» and «Исправить ключ» by keyboard and screen reader. The first SHALL add the checked answer as a key variant; the second SHALL replace the key. Corrections SHALL identify the edition, exercise and item and contain only the learner's text. They SHALL be kept locally, exported with progress, and regrade earlier and future checks of that item. A done exercise SHALL stay done. The icon SHALL not be a main exercise control.
+
+#### Scenario: A previous check has a manual verdict
+
+- **GIVEN** a check has a manual verdict for the item
+- **WHEN** the learner saves a key correction for that item
+- **THEN** the manual verdict still applies to that check
+- **AND** undoing it reveals the verdict under the corrected key
+
+#### Scenario: Saving a correction fails
+
+- **WHEN** the browser refuses to save an edited key
+- **THEN** the prior key and progress stay in effect
+- **AND** the editor keeps the learner's text and offers a retry

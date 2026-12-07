@@ -1,7 +1,8 @@
 // Grading an exercise on screen.
 
-import { checkAnswer, compileKey, type Key, type Verdict } from "../checking";
+import { checkAnswer, compileKey, readings, type Key, type Verdict } from "../checking";
 import type { ItemsExercise } from "../packs/types";
+import type { EffectiveCorrection } from "../progress/derive";
 
 /** Answers as typed: item id → text. */
 export type Answers = Readonly<Record<string, string>>;
@@ -13,12 +14,46 @@ export type Keys = ReadonlyMap<string, Key>;
  * The keys of every item, prepared once when the unit opens. `undefined` when some key cannot be
  * prepared, which a validated pack never has: the exercise is then shown as an open one.
  */
-export function prepareKeys(exercise: ItemsExercise): Keys | undefined {
+export function prepareKeys(
+  exercise: ItemsExercise,
+  corrections: Readonly<Record<string, EffectiveCorrection>> = {},
+): Keys | undefined {
   const keys = new Map<string, Key>();
   for (const item of exercise.items) {
-    const compiled = compileKey(item.accept);
+    const correction = Object.hasOwn(corrections, item.id) ? corrections[item.id] : undefined;
+    const compiled = compileKey(correction?.replacement === undefined ? item.accept : []);
     if (!compiled.ok) return undefined;
-    keys.set(item.id, compiled.key);
+    if (correction === undefined) {
+      keys.set(item.id, compiled.key);
+      continue;
+    }
+    const literals = [
+      ...(correction.replacement === undefined ? [] : [correction.replacement]),
+      ...correction.additions,
+    ];
+    const texts = new Map(
+      [...compiled.key.readings].map(([text, words]) => [text, new Set(words)]),
+    );
+    const index = new Map(
+      [...compiled.key.byWordsAndLength].map(([words, lengths]) => [
+        words,
+        new Map([...lengths].map(([length, values]) => [length, [...values]])),
+      ]),
+    );
+    for (const literal of literals) {
+      for (const { text, words } of readings(literal)) {
+        const counts = texts.get(text) ?? new Set<number>();
+        if (counts.has(words)) continue;
+        counts.add(words);
+        texts.set(text, counts);
+        const lengths = index.get(words) ?? new Map<number, string[]>();
+        const values = lengths.get(text.length) ?? [];
+        values.push(text);
+        lengths.set(text.length, values);
+        index.set(words, lengths);
+      }
+    }
+    keys.set(item.id, { readings: texts, byWordsAndLength: index, acceptsBlank: texts.has("") });
   }
   return keys;
 }

@@ -103,23 +103,31 @@ function itemsView(
   const revealed = new Set(state.revealed);
   const rows = exercise.items.map((item): RowView => {
     const shown = Object.hasOwn(judged, item.id) && judged[item.id] === answerOf(answers, item.id);
-    const verdict = shown ? state.verdicts[item.id]! : null;
+    const verdict = shown ? (state.verdicts[item.id] ?? null) : null;
     const byHand = shown && Object.hasOwn(state.overridden, item.id);
     const ofLatest = shown && state.items[item.id]?.check === latest;
-    const change: RowChange | null = !ofLatest
-      ? null
-      : byHand
-        ? "undo"
-        : verdict === "ok"
-          ? "uncount"
-          : "count";
+    const change: RowChange | null =
+      !ofLatest || verdict === null
+        ? null
+        : byHand
+          ? "undo"
+          : verdict === "ok"
+            ? "uncount"
+            : "count";
+    const correction = Object.hasOwn(state.corrections ?? {}, item.id)
+      ? state.corrections?.[item.id]
+      : undefined;
+    const accepted = [
+      ...(correction?.replacement === undefined ? item.accept : [correction.replacement]),
+      ...(correction?.additions ?? []),
+    ];
     return {
       id: item.id,
       ...(item.prompt !== undefined && { prompt: item.prompt }),
       ...(item.choices !== undefined && { choices: item.choices }),
       verdict,
       byHand,
-      key: revealed.has(item.id) ? item.accept.join(" или ") : null,
+      key: revealed.has(item.id) ? accepted.join(" или ") : null,
       change,
     };
   });

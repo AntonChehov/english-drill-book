@@ -126,8 +126,11 @@ test.describe("PROD-007 Keyboard", () => {
       await expect(page.getByRole("status").filter({ hasText: "Упражнение 1.1" })).toHaveText(
         "Упражнение 1.1: верно 8 из 8. Упражнение сделано",
       );
-      // After the last row's menu comes Проверить.
+      // The row's actions and its key menu precede Проверить.
       await page.keyboard.press("Tab");
+      await expect(menuOf(exercise, "8")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(exercise.getByRole("button", { name: "Ключ: пункт 8" })).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(exercise.getByRole("button", { name: "Проверить" })).toBeFocused();
     },

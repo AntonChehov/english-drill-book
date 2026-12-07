@@ -1,8 +1,10 @@
 // Reading a unit again when another tab may have changed it, without losing what this screen
 // holds that is newer than what the store gave.
 
-import { onMounted, onUnmounted, type Ref } from "vue";
+import { onMounted, onUnmounted, watch, type Ref } from "vue";
 import type { Pack, Unit } from "../../domain/packs/types";
+import { validatePack } from "../../domain/packs/validate";
+import { prepareKeys } from "../../domain/study";
 import { getStore, noteStorageFailure, onStoredDataChange } from "../storage";
 import { unsaved } from "./drafts";
 import { readUnit, type ExerciseEntry } from "./unit-read";
@@ -28,6 +30,7 @@ interface RereadOptions {
   readonly setAnswer: (entry: ExerciseEntry, item: string, text: string) => void;
   readonly writeUnsaved: () => void;
   readonly missing: () => void;
+  readonly replacePack: (pack: Pack, unit: Unit) => void;
 }
 
 /** Reads the unit again whenever the stored data may have changed, while the screen is open. */
@@ -39,6 +42,7 @@ export function useReread({
   setAnswer,
   writeUnsaved,
   missing,
+  replacePack,
 }: RereadOptions) {
   /**
    * Reads the unit again, as another tab may have changed it. An exercise is left as it is when
@@ -47,6 +51,8 @@ export function useReread({
    * focused field keeps its text; the rest is read again only when another tab added to its log. A
    * draft whose write failed is written again.
    */
+  let pending = false;
+
   async function reread() {
     const opened = shown();
     if (opened === undefined) return;
@@ -56,21 +62,65 @@ export function useReread({
     try {
       const store = await getStore();
       const { packs, installations } = await store.getLibrarySnapshot();
-      if (
-        installations[opened.pack.id] !== opened.installation ||
-        !packs.some(
-          (pack) =>
-            typeof pack === "object" && pack !== null && "id" in pack && pack.id === opened.pack.id,
-        )
-      ) {
+      const storedPack = packs.find(
+        (pack) =>
+          typeof pack === "object" && pack !== null && "id" in pack && pack.id === opened.pack.id,
+      );
+      if (installations[opened.pack.id] !== opened.installation || storedPack === undefined) {
         missing();
         return;
       }
+      let currentPack = opened.pack;
+      let currentUnit = opened.unit;
+      const changedPack = JSON.stringify(storedPack) !== JSON.stringify(opened.pack);
+      if (changedPack) {
+        const validation = validatePack(storedPack);
+        const updatedUnit = validation.ok
+          ? validation.pack.units.find(({ id }) => id === opened.unit.id)
+          : undefined;
+        if (!validation.ok || updatedUnit === undefined) return missing();
+        if (entries.value.some((entry) => !settled(entry))) {
+          pending = true;
+          writeUnsaved();
+          return;
+        }
+        currentPack = validation.pack;
+        currentUnit = updatedUnit;
+      }
       writeUnsaved();
-      const read = await readUnit(store, opened.pack, opened.unit);
+      const read = await readUnit(store, currentPack, currentUnit);
       const edited = editing();
+      if (changedPack) {
+        const currentIds = entries.value.map(({ exercise }) => exercise.id);
+        const freshIds = read.exercises.map(({ exercise }) => exercise.id);
+        if (
+          currentIds.length !== freshIds.length ||
+          currentIds.some((id) => !freshIds.includes(id))
+        ) {
+          missing();
+          return;
+        }
+        const changedWhileReading = entries.value.some((entry, index) => {
+          const was = before[index];
+          return (
+            was === undefined ||
+            !settled(entry) ||
+            entry.edits !== was.edits ||
+            entry.attempts !== was.attempts
+          );
+        });
+        if (changedWhileReading) {
+          pending = true;
+          if (entries.value.every(settled)) {
+            pending = false;
+            rereadAgain = true;
+          }
+          return;
+        }
+      }
       const kept = new Set<string>();
-      read.exercises.forEach((fresh, index) => {
+      read.exercises.forEach((fresh) => {
+        const index = entries.value.findIndex((entry) => entry.exercise.id === fresh.exercise.id);
         const entry = entries.value[index];
         const was = before[index];
         if (entry === undefined) return;
@@ -81,7 +131,12 @@ export function useReread({
           entry.attempts !== was.attempts
         ) {
           kept.add(entry.exercise.id);
+          pending = true;
           return;
+        }
+        if (changedPack) {
+          entry.exercise = fresh.exercise;
+          entry.keys = fresh.exercise.type === "items" ? prepareKeys(fresh.exercise) : undefined;
         }
         const typing = edited?.exercise === entry.exercise.id ? edited.item : undefined;
         if (typing !== undefined) {
@@ -106,7 +161,12 @@ export function useReread({
         entry.attempts = fresh.attempts;
         entry.answers = fresh.answers;
       });
+      if (changedPack) replacePack(currentPack, currentUnit);
       for (const [id, state] of read.states) if (!kept.has(id)) done.set(id, state.done);
+      if (pending && entries.value.every(settled)) {
+        pending = false;
+        rereadAgain = true;
+      }
     } catch (error) {
       noteStorageFailure(error);
     }
@@ -134,6 +194,16 @@ export function useReread({
       rereading = false;
     }
   }
+
+  watch(
+    () => entries.value.every(settled),
+    (allSettled) => {
+      if (allSettled && pending) {
+        pending = false;
+        void refresh();
+      }
+    },
+  );
 
   let stopWatching: (() => void) | undefined;
   onMounted(() => {
