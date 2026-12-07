@@ -591,3 +591,121 @@ it("@req PACK-005 keeps a page-start continuation left of later item markers", (
     ],
   });
 });
+
+it.each([
+  [33, 2, 332, 75, 539.2, 707.3, 844.2],
+  [33, 4, 333, 52, 52, 231.2, 100.8],
+  [33, 4, 333, 52, 52, 230.2, 183.2],
+  [61, 1, 339, 52, 52, 103.9, 921.2],
+  [95, 2, 347, 49, 49, 195.4, 164.5],
+])(
+  "@req PACK-005 keeps a numeric answer at a calibrated position without splitting the key",
+  (unit, exercise, keyPage, start, anchor, x, y) => {
+    const edition: MurphyProfile = {
+      ...profile,
+      id: "english-4",
+      keyFrom: keyPage,
+      keyStarts: [start],
+      keyPitch: 232.1,
+      badges: [
+        ...Array.from({ length: unit - 1 }, () => []),
+        Array.from({ length: exercise }, (_, index) => 100 + index * 100),
+      ],
+      open: [],
+      selfCheck: [],
+      manualKeys: [],
+    };
+    const practice = page(
+      unit * 2 + 1,
+      ...Array.from({ length: exercise }, (_, index) => [
+        line("Choose", 125, 90 + index * 100),
+        line("1. one ___", 125, 110 + index * 100),
+        line("2. two ___", 125, 120 + index * 100),
+      ]).flat(),
+    );
+    const preceding = Array.from({ length: exercise - 1 }, (_, index) => [
+      line(`${unit}.${index + 1}`, start, 45 + index * 20),
+      line("A complete model", start + 10, 55 + index * 20),
+    ]).flat();
+    const answers: PageText = {
+      page: keyPage,
+      lines: [
+        ...preceding,
+        line(`${unit}.${exercise}`, anchor, y - 40),
+        line("1. apple", anchor, y - 15),
+        line("2. plum 7 pieces", anchor, y),
+      ],
+      runs: [run("1. apple", anchor, y - 15), run("2. plum", anchor, y), run("7 pieces", x, y)],
+    };
+    const result = readMurphy(edition, [practice, answers], { ...document, pages: keyPage });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Expected a pack");
+    expect(result.pack.units[unit - 1]?.exercises[exercise - 1]).toMatchObject({
+      type: "items",
+      items: [
+        { id: "1", accept: ["apple"] },
+        { id: "2", accept: ["plum 7 pieces"] },
+      ],
+    });
+  },
+);
+
+it("@req PACK-005 pairs all items in the calibrated two-column practice layout", () => {
+  const edition: MurphyProfile = {
+    ...profile,
+    id: "essential-4",
+    keyFrom: 284,
+    keyStarts: [32],
+    keyPitch: 154.8,
+    badges: [...Array.from({ length: 102 }, () => []), [100, 200]],
+    open: [],
+  };
+  const left = Array.from({ length: 10 }, (_, index) =>
+    run(`${index + 1}. prompt`, 118.48, 230 + index * 10),
+  );
+  const right = Array.from({ length: 9 }, (_, index) =>
+    run(`${index + 11}. prompt`, 428.49, 230 + index * 10),
+  );
+  const practice: PageText = {
+    page: 207,
+    lines: [
+      line("Describe", 125, 90),
+      line("A place", 125, 110),
+      line("Choose", 125, 190),
+      ...left.map(({ text, x, y }) => line(text, x, y)),
+    ],
+    runs: [
+      ...left,
+      ...right,
+      run("3 details", 232.73, 250),
+      run("4 details", 280.64, 260),
+      run("5 details", 631.1, 270),
+    ],
+  };
+  const answers: PageText = {
+    page: 284,
+    lines: [
+      line("103.1", 32, 80),
+      line("A place", 42, 95),
+      line("103.2", 32, 110),
+      ...Array.from({ length: 9 }, (_, index) =>
+        line(`${index + 2}. answer ${index + 11}. answer`, 32, 200 + index * 15),
+      ),
+    ],
+    runs: [
+      ...Array.from({ length: 9 }, (_, index) => run(`${index + 2}. answer`, 32, 200 + index * 15)),
+      ...Array.from({ length: 9 }, (_, index) =>
+        run(`${index + 11}. answer`, 104, 200 + index * 15),
+      ),
+    ],
+  };
+  const result = readMurphy(edition, [practice, answers], { ...document, pages: 284 });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("Expected a pack");
+  const exercise = result.pack.units[102]?.exercises[1];
+  expect(exercise?.type).toBe("items");
+  if (exercise?.type !== "items") throw new Error("Expected numbered items");
+  expect(exercise.items.map(({ id }) => id)).toEqual(
+    Array.from({ length: 18 }, (_, index) => String(index + 2)),
+  );
+});

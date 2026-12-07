@@ -13,6 +13,15 @@ const englishHeadings = [
   [337, 523.8, 790.6],
 ] as const;
 
+// These numerals are answer text, not the starts of separate subcolumns.
+const englishTextNumerals = [
+  ["33.2", 332, 707.3, 844.2],
+  ["33.4", 333, 231.2, 100.8],
+  ["33.4", 333, 230.2, 183.2],
+  ["61.1", 339, 103.9, 921.2],
+  ["95.2", 347, 195.4, 164.5],
+] as const;
+
 function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: ReadProblem[]) {
   type Segment = { page: number; band: number; runs: TextRun[] };
   const keys = new Map<string, { id: string; lines: string[]; segments: Segment[] }>();
@@ -134,7 +143,19 @@ function numberedKey(
 ): Map<string, string> | null | undefined {
   const lines = segments.flatMap(({ page, runs }) => {
     const unique = [...new Set(runs)];
-    const anchors = columnAnchors(unique);
+    const anchors = columnAnchors(
+      unique.filter(
+        (run) =>
+          profile.id !== "english-4" ||
+          !englishTextNumerals.some(
+            ([exercise, number, x, y]) =>
+              id === exercise &&
+              page === number &&
+              Math.abs(run.x - x) < 1 &&
+              Math.abs(run.y - y) < 1,
+          ),
+      ),
+    );
     return (anchors.length ? anchors : [Number.NEGATIVE_INFINITY]).flatMap((anchor, index) =>
       linesFromRuns(
         unique.filter(
@@ -272,7 +293,11 @@ export function readMurphy(
       const taskRuns = (page?.runs ?? []).filter(
         ({ x, y }) => x >= 100 && y >= bottom - 22 && y < end - 18 && y < 1000,
       );
-      const taskAnchors = columnAnchors(taskRuns.filter(({ y }) => y >= bottom));
+      // These two printed columns contain other numerals that are not item markers.
+      const taskAnchors =
+        profile.id === "essential-4" && id === "103.2"
+          ? [118.48, 428.49]
+          : columnAnchors(taskRuns.filter(({ y }) => y >= bottom));
       const questionCandidates = [
         profile.id === "english-4" && id === "1.1"
           ? pairedColumns(taskRuns, taskAnchors)
@@ -283,8 +308,10 @@ export function readMurphy(
       ].filter((candidate) => candidate instanceof Map);
       const keyLines = numbered(keys.get(id)?.lines ?? []);
       const keyRuns = numberedKey(keys.get(id)?.segments ?? [], profile, id);
-      const answerCandidates = [keyRuns, keyLines].filter((candidate) => candidate instanceof Map);
-      if (!open && !answerCandidates.length && (keyLines === null || keyRuns === null)) {
+      const answerCandidates = (keyRuns === undefined ? [keyLines] : [keyRuns]).filter(
+        (candidate) => candidate instanceof Map,
+      );
+      if (!open && (keyRuns === null || (keyRuns === undefined && keyLines === null))) {
         problems.push({ kind: "key-mismatch", id });
         return;
       }

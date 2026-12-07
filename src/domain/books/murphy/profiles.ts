@@ -36,6 +36,7 @@ export const essentialProfile: MurphyProfile = {
     "81.1",
     "90.3",
     "103.1",
+    "103.2",
     "104.1",
     "113.1",
     "115.1",
@@ -53,7 +54,7 @@ export const englishProfile: MurphyProfile = {
   ],
   keyPitch: 232.1,
   open: ["18.3"],
-  manualKeys: ["59.1", "76.4", "124.2"],
+  manualKeys: ["44.3", "59.1", "76.4", "124.2"],
   selfCheck: [
     "12.4",
     "46.4",
