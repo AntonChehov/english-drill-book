@@ -8,7 +8,6 @@ export {
   type AttemptAction,
   type AttemptInput,
   type OverrideVerdict,
-  type KeyCorrection,
 } from "./attempt";
 export {
   compareAttempts,
@@ -17,7 +16,6 @@ export {
   emptyExerciseState,
   type CheckState,
   type ExerciseState,
-  type EffectiveCorrection,
   type ItemState,
 } from "./derive";
 

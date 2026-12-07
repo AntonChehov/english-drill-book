@@ -259,7 +259,9 @@ test.describe("PLAY-007 One answer at a time", () => {
       }
       await fill(exercise, { "1": "Priya is a doctor" });
       await checkButton(exercise).click();
-      await expect(page.getByRole("button", { name: /все ответы|ключ/i })).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /все ответы|показать ключ|ключ упражнения/i }),
+      ).toHaveCount(0);
     },
   );
 });

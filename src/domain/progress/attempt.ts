@@ -12,7 +12,7 @@ export type AttemptAction =
 /** A verdict the learner sets by hand. */
 export type OverrideVerdict = "ok" | "bad";
 
-export interface KeyCorrection {
+interface KeyCorrection {
   readonly item: string;
   readonly operation: "add" | "replace";
   readonly answer: string;
