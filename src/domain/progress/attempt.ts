@@ -44,6 +44,8 @@ export interface Attempt {
   /** True when this attempt makes the exercise done. */
   readonly complete: boolean;
   readonly correction?: KeyCorrection;
+  /** Completion checks and the manual marks they depended on when a key was corrected. */
+  readonly completionEvidence?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** What `newAttempt` builds an attempt from. */

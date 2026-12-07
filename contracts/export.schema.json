@@ -64,7 +64,7 @@
       "allOf": [{
         "if": { "properties": { "action": { "const": "key-correction" } }, "required": ["action"] },
         "then": { "required": ["correction"] },
-        "else": { "not": { "required": ["correction"] } }
+        "else": { "not": { "anyOf": [{ "required": ["correction"] }, { "required": ["completionEvidence"] }] } }
       }],
       "properties": {
         "id": {
@@ -96,6 +96,12 @@
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "description": "For an override: id of the check attempt whose verdicts it changes."
+        },
+        "completionEvidence": {
+          "type": "object",
+          "description": "Check IDs and manual item IDs needed for completion at a key correction.",
+          "propertyNames": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/localId" } }
         },
         "correction": {
           "type": "object",

@@ -37,6 +37,15 @@ describe("@req PLAY-022 key corrections", () => {
     expect(validate(oldExport)).toBe(true);
     const event = correction(2, "replace", "my [literal] / answer");
     expect(validate({ ...oldExport, attempts: [event] })).toBe(true);
+    expect(
+      validate({
+        ...oldExport,
+        attempts: [{ ...event, completionEvidence: { [check(1, "blue").id]: ["1"] } }],
+      }),
+    ).toBe(true);
+    expect(
+      validate({ ...oldExport, attempts: [{ ...event, completionEvidence: { bad: ["1"] } }] }),
+    ).toBe(false);
     expect(event).toMatchObject({
       answers: {},
       results: {},
@@ -110,6 +119,33 @@ describe("@req PLAY-022 key corrections", () => {
     expect(deriveCorrectedExercise(exercise, [first, added]).done).toBe(true);
     expect(deriveCorrectedExercise(exercise, [first, added, manual]).done).toBe(false);
     expect(deriveCorrectedExercise(exercise, [first, added, manual, undo]).done).toBe(true);
+  });
+
+  it("withdraws completion earned only by a manual correct whether undo precedes correction or follows it", () => {
+    const first = check(1, "wrong");
+    const manual = overrideAttempt(context(2), exercise, [first], "1", "ok")!;
+    const fixed = correction(4, "add", "green", "2");
+    const undoFirst = overrideAttempt(context(3), exercise, [first, manual], "1", null)!;
+    expect(deriveCorrectedExercise(exercise, [first, manual, undoFirst, fixed]).done).toBe(false);
+    const undoAfter = overrideAttempt(context(5), exercise, [first, manual, fixed], "1", null)!;
+    expect(deriveCorrectedExercise(exercise, [first, manual, fixed]).done).toBe(true);
+    expect(deriveCorrectedExercise(exercise, [first, manual, fixed, undoAfter]).done).toBe(false);
+  });
+
+  it("withdraws a manual correct recorded after the corrected key made its original result wrong", () => {
+    const first = check(1, "blue", "red");
+    const replace = correction(2, "replace", "yellow");
+    const add = correction(3, "add", "red", "2");
+    const manual = {
+      ...overrideAttempt(context(4), exercise, [first, replace, add], "1", "ok")!,
+      complete: true,
+    };
+    const undo = {
+      ...overrideAttempt(context(5), exercise, [first, replace, add, manual], "1", null)!,
+      complete: false,
+    };
+    expect(deriveCorrectedExercise(exercise, [first, replace, add, manual]).done).toBe(true);
+    expect(deriveCorrectedExercise(exercise, [first, replace, add, manual, undo]).done).toBe(false);
   });
 
   it("keeps a manual verdict and undo when a formerly accepted blank has no verdict", () => {

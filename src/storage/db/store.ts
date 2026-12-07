@@ -14,6 +14,7 @@ import {
   deriveCorrectedExercise,
   deriveExercise,
   emptyExerciseState,
+  replayCorrectedExercise,
   type Attempt,
   type ExerciseState,
 } from "../../domain/progress";
@@ -225,6 +226,21 @@ function currentState(
             sorted[index] = normalized;
             log.put(normalized);
           }
+        }
+        if (exercise?.type === "items" && appended !== undefined && isCorrection(appended)) {
+          const index = sorted.findIndex(({ id }) => id === appended.id);
+          const { completionEvidence: _ignored, ...withoutEvidence } = appended;
+          sorted[index] = withoutEvidence;
+          const { evidence } = replayCorrectedExercise(
+            exercise,
+            sorted.slice(0, index + 1),
+            appended.id,
+          );
+          const normalized = Object.keys(evidence).length
+            ? { ...withoutEvidence, completionEvidence: evidence }
+            : withoutEvidence;
+          sorted[index] = normalized;
+          log.put(normalized);
         }
         const state =
           exercise?.type === "items"

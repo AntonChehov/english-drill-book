@@ -53,6 +53,7 @@ async function editKey() {
   editorField.value?.focus();
 }
 function saveKey() {
+  if (props.busy) return;
   if (keyDraft.value.trim() === "" || keyDraft.value.length > MAX_ANSWER_LENGTH) {
     keyError.value = true;
     return;
@@ -97,7 +98,7 @@ function onMenuKey(event: KeyboardEvent) {
   if (event.key !== "Escape") return;
   if (editingKey.value) {
     event.stopPropagation();
-    void closeEditor();
+    if (!props.busy) void closeEditor();
   } else if (keyOpen.value) {
     event.stopPropagation();
     keyOpen.value = false;
@@ -237,6 +238,7 @@ function onMenuKey(event: KeyboardEvent) {
           :id="`${base}-key-editor`"
           ref="editorField"
           v-model="keyDraft"
+          :disabled="busy"
           class="field"
           type="text"
           lang="en"

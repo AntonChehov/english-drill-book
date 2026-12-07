@@ -65,7 +65,9 @@ it("@req PLAY-022 a correction regrades an existing log, notifies another tab an
 
     expect(state).toMatchObject({ done: true, verdicts: { "1": "ok", "2": "ok" } });
     expect(await reader.getExerciseStates(pack, ["1.1"])).toEqual([state]);
-    expect(await reader.getAttempts(pack, "1.1")).toEqual([...previous, earlier, added]);
+    const persisted = await reader.getAttempts(pack, "1.1");
+    expect(persisted.slice(0, -1)).toEqual([...previous, earlier]);
+    expect(persisted.at(-1)).toMatchObject({ ...added, completionEvidence: { [earlier.id]: [] } });
     writer.close();
     reader.close();
     const reopened = await openStore({ factory });
@@ -291,6 +293,109 @@ it("@req PLAY-022 failure to normalize a stale check rolls back both log and pro
     }
     expect(await snapshot(factory)).toEqual(before);
     expect((await store.appendAttempt(check(3, "boxes", "ok"))).done).toBe(false);
+  } finally {
+    store.close();
+  }
+});
+
+it("@req PLAY-022 correction-earned completion survives a rebuild and reopening", async () => {
+  const factory = freshFactory();
+  const store = await openStore({ factory });
+  const [unit] = testPack.units;
+  const exercise = unit!.exercises[0]!;
+  if (exercise.type !== "items") throw new Error("Expected items");
+  const first = {
+    ...check(1, "crates", "bad"),
+    answers: { "1": "crates", "2": "wrong" },
+    results: { "1": "bad" as const, "2": "bad" as const },
+    complete: false,
+  };
+  const second = {
+    ...check(3, "boxes", "ok"),
+    answers: { "1": "boxes", "2": "red" },
+    results: { "1": "ok" as const, "2": "bad" as const },
+    complete: false,
+  };
+  const secondFix = correction(4, "add", "red");
+  try {
+    await store.putPacks([testPack]);
+    await store.appendAttempt(first);
+    await store.appendAttempt(correction(2, "add", "crates"));
+    await store.appendAttempt(second);
+    const before = await store.appendAttempt({
+      ...secondFix,
+      correction: { ...secondFix.correction!, item: "2" },
+    });
+    expect(before).toMatchObject({ done: true, doneAt: second.at });
+    const log = await store.getAttempts(testPack.id, exercise.id);
+    expect(log[3]?.completionEvidence).toEqual({ [second.id]: [] });
+    await store.putPacks([
+      {
+        ...testPack,
+        units: [
+          {
+            ...unit!,
+            exercises: [
+              {
+                ...exercise,
+                items: [{ ...exercise.items[0]!, accept: ["cases"] }, exercise.items[1]!],
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(await store.getExerciseState(testPack.id, exercise.id)).toMatchObject({
+      done: true,
+      doneAt: second.at,
+      verdicts: { "1": "bad", "2": "ok" },
+    });
+    store.close();
+    const reopened = await openStore({ factory });
+    try {
+      expect(await reopened.getExerciseState(testPack.id, exercise.id)).toMatchObject({
+        done: true,
+        doneAt: second.at,
+      });
+      expect(await reopened.getAttempts(testPack.id, exercise.id)).toEqual(log);
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    store.close();
+  }
+});
+
+it("@req PLAY-022 correction evidence is calculated in storage and rolls back with its event", async () => {
+  const factory = freshFactory();
+  const store = await openStore({ factory });
+  try {
+    await store.putPacks([testPack]);
+    const first = check(1, "crates", "bad");
+    await store.appendAttempt(first);
+    const edited = {
+      ...correction(2, "add", "crates"),
+      completionEvidence: { [first.id]: ["fake"] },
+    };
+    const before = await snapshot(factory);
+    const put = IDBObjectStore.prototype.put;
+    const fail = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore["put"]>
+    ) {
+      if (this.name === "attempts") throw new Error("Refused evidence");
+      return put.call(this, ...args);
+    });
+    try {
+      await expect(store.appendAttempt(edited)).rejects.toThrow("Storage failed");
+    } finally {
+      fail.mockRestore();
+    }
+    expect(await snapshot(factory)).toEqual(before);
+    await store.appendAttempt(edited);
+    expect((await store.getAttempts(testPack.id, "1.1"))[1]?.completionEvidence).toEqual({
+      [first.id]: [],
+    });
   } finally {
     store.close();
   }
