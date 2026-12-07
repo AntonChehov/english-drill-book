@@ -52,12 +52,16 @@ const version3: Migration = (database) => {
   database.createObjectStore(STORES.ownBook);
 };
 
+// Older tabs must reconnect before the log can contain correction events they cannot replay.
+const version4: Migration = () => {};
+
 /** `MIGRATIONS[n]` upgrades from version `n − 1` to `n`. */
 export const MIGRATIONS: readonly (Migration | undefined)[] = [
   undefined,
   version1,
   version2,
   version3,
+  version4,
 ];
 
 /** The version of the schema this build of the app writes. */

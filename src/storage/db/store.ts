@@ -7,9 +7,11 @@
 import type { Documents, OwnBook } from "../../domain/books/own";
 import { demoProgram } from "../../domain/programs";
 import type { Pack } from "../../domain/packs/types";
+import { validatePack } from "../../domain/packs/validate";
 import {
   compareAttempts,
   DERIVATION,
+  deriveCorrectedExercise,
   deriveExercise,
   emptyExerciseState,
   type Attempt,
@@ -61,6 +63,7 @@ export interface DerivedRecord {
   readonly lastId: string;
   readonly lastAt: string;
   readonly state: ExerciseState;
+  readonly hasCorrections?: true;
 }
 
 export interface LibrarySnapshot {
@@ -171,7 +174,7 @@ function currentState(
 ): void {
   const log = tx.store(STORES.attempts);
   const derived = tx.store(STORES.derived);
-  const keep = (count: number, last: Attempt, state: ExerciseState) => {
+  const keep = (count: number, last: Attempt, state: ExerciseState, hasCorrections = false) => {
     const [pack, exercise] = key;
     const record: DerivedRecord = {
       pack,
@@ -181,6 +184,7 @@ function currentState(
       lastAt: last.at,
       derivation: DERIVATION,
       state,
+      ...(hasCorrections && { hasCorrections: true as const }),
     };
     derived.put(record);
     done(state);
@@ -189,8 +193,27 @@ function currentState(
     tx.after(log.index(INDEXES.exercise).getAll(key) as IDBRequest<Attempt[]>, (attempts) => {
       const sorted = attempts.toSorted(compareAttempts);
       const last = sorted.at(-1);
-      if (last === undefined) done(emptyExerciseState);
-      else keep(sorted.length, last, deriveExercise(sorted));
+      if (last === undefined) return done(emptyExerciseState);
+      if (!sorted.some(isCorrection)) return keep(sorted.length, last, deriveExercise(sorted));
+      tx.after(tx.store(STORES.packs).get(key[0]), (stored: unknown) => {
+        const validation = validatePack(stored);
+        const exercise = validation.ok
+          ? validation.pack.units.flatMap((unit) => unit.exercises).find(({ id }) => id === key[1])
+          : undefined;
+        if (appended !== undefined && isCorrection(appended)) {
+          if (
+            exercise?.type !== "items" ||
+            !exercise.items.some(({ id }) => id === appended.correction?.item)
+          ) {
+            throw new StorageError("failed");
+          }
+        }
+        const state =
+          exercise?.type === "items"
+            ? deriveCorrectedExercise(exercise, sorted)
+            : deriveExercise(sorted);
+        keep(sorted.length, last, state, true);
+      });
     });
 
   tx.after(derived.get(key) as IDBRequest<DerivedRecord | undefined>, (record) => {
@@ -204,13 +227,19 @@ function currentState(
         const matches = last?.pack === key[0] && last.exercise === key[1];
         if (!matches) rebuild();
         else if (appended === undefined) done(record.state);
-        else if (compareAttempts({ at: record.lastAt, id: record.lastId }, appended) < 0) {
+        else if (
+          !record.hasCorrections &&
+          !isCorrection(appended) &&
+          compareAttempts({ at: record.lastAt, id: record.lastId }, appended) < 0
+        ) {
           keep(count, appended, deriveExercise([appended], record.state));
         } else rebuild();
       });
     });
   });
 }
+
+const isCorrection = (attempt: Attempt) => attempt.action === "key-correction";
 
 /** Opens the database, upgrading it if it is older, and returns the store. */
 export async function openStore(options: StoreOptions = {}): Promise<Store> {
@@ -305,6 +334,15 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
     const next = { ...ids };
     for (const pack of packs) {
       if (!existing.has(pack.id)) next[pack.id] = crypto.randomUUID();
+      else {
+        // Replacing the pack can change the key even if the exercise IDs stayed the same.
+        const range = IDBKeyRange.bound([pack.id], [pack.id, []]);
+        tx.after(tx.store(STORES.derived).openCursor(range), (cursor) => {
+          if (cursor === null) return;
+          if ((cursor.value as DerivedRecord).hasCorrections) cursor.delete();
+          cursor.continue();
+        });
+      }
       tx.store(STORES.packs).put(pack);
     }
     if (Object.keys(next).length)
@@ -326,7 +364,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
     getPackDocuments: (pack) =>
       getOne<Documents<FileSystemFileHandle>>(STORES.ownBook, ["pack", pack]),
     putOwnPack: (pack, documents) =>
-      write([STORES.packs, STORES.settings, STORES.ownBook], (tx) => {
+      write([STORES.packs, STORES.settings, STORES.ownBook, STORES.derived], (tx) => {
         tx.store(STORES.ownBook).put(documents, ["pack", pack.id]);
         tx.after(tx.store(STORES.packs).getAll(), (stored) =>
           installations(tx, (ids) => install(tx, [pack], stored, ids)),
@@ -367,7 +405,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     putPacks: (packs) =>
-      write([STORES.packs, STORES.settings], (tx) => {
+      write([STORES.packs, STORES.settings, STORES.derived], (tx) => {
         tx.after(tx.store(STORES.packs).getAll(), (stored) =>
           installations(tx, (ids) => install(tx, packs, stored, ids)),
         );
@@ -375,7 +413,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     putDemoPacks: (packs, expected) =>
-      write([STORES.packs, STORES.settings], (tx) => {
+      write([STORES.packs, STORES.settings, STORES.derived], (tx) => {
         let written = false;
         const demoIds = new Set(packs.map(({ id }) => id));
         tx.after(tx.store(STORES.packs).getAll() as IDBRequest<unknown[]>, (stored) => {
@@ -541,7 +579,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
 
     // Read and write: a record that does not match the log is written again.
     getExerciseState: (pack, exercise) =>
-      run([STORES.attempts, STORES.derived], "readwrite", (tx) => {
+      run([STORES.attempts, STORES.derived, STORES.packs], "readwrite", (tx) => {
         let state: ExerciseState = emptyExerciseState;
         currentState(tx, [pack, exercise], undefined, (next) => {
           state = next;
@@ -550,7 +588,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     getExerciseStates: (pack, exercises) =>
-      run([STORES.attempts, STORES.derived], "readwrite", (tx) => {
+      run([STORES.attempts, STORES.derived, STORES.packs], "readwrite", (tx) => {
         const states: ExerciseState[] = exercises.map(() => emptyExerciseState);
         exercises.forEach((exercise, index) =>
           currentState(tx, [pack, exercise], undefined, (next) => {

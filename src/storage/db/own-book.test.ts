@@ -1,7 +1,10 @@
-import { expect, it } from "vitest";
+import { IDBKeyRange } from "fake-indexeddb";
+import { expect, it, vi } from "vitest";
 import type { OwnBook } from "../../domain/books/own";
 import { attemptOf, fixtures, freshFactory, loadFixture, packOf, snapshot } from "./db.fixture";
 import { openStore } from "./store";
+
+vi.stubGlobal("IDBKeyRange", IDBKeyRange);
 
 const file = (name: string) => ({ kind: "file", name }) as FileSystemFileHandle;
 const selected: OwnBook<FileSystemFileHandle> = {

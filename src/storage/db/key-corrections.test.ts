@@ -1,0 +1,167 @@
+import { IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
+import { expect, it, vi } from "vitest";
+import { newAttempt } from "../../domain/progress";
+import { attemptOf, fixtures, freshFactory, loadFixture, packOf, snapshot } from "./db.fixture";
+import { MIGRATIONS } from "./schema";
+import { openStore } from "./store";
+
+vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+
+const testPack = { ...packOf("test-pack"), license: "CC0-1.0" };
+
+const check = (id: number, answer: string, result: "ok" | "bad", pack = "test-pack") => ({
+  ...attemptOf(id, { "1": result, "2": "ok" }, pack),
+  answers: { "1": answer, "2": "cities" },
+});
+
+const correction = (
+  id: number,
+  operation: "add" | "replace",
+  answer: string,
+  pack = "test-pack",
+) => {
+  const { id: eventId, at, packVersion, exercise } = attemptOf(id, {}, pack);
+  return newAttempt({
+    id: eventId,
+    at,
+    pack: { id: pack, version: packVersion },
+    exercise,
+    action: "key-correction",
+    correction: { item: "1", operation, answer },
+    answers: {},
+    results: {},
+    complete: false,
+  });
+};
+
+it("@req PLAY-022 a correction regrades an existing log, notifies another tab and persists after reopen", async () => {
+  const factory = freshFactory();
+  await loadFixture(
+    factory,
+    fixtures.find(({ version }) => version === 3)!,
+  );
+  const notifyUpgrade = vi.fn();
+  const oldTab = await openStore({
+    factory,
+    migrations: MIGRATIONS.slice(0, 4),
+    onVersionChange: notifyUpgrade,
+  });
+  const channel = crypto.randomUUID();
+  const writer = await openStore({ factory, channel });
+  const reader = await openStore({ factory, channel });
+  try {
+    const pack = "fixture-plurals";
+    expect(notifyUpgrade).toHaveBeenCalledOnce();
+    await expect(oldTab.getAttempts(pack, "1.1")).rejects.toMatchObject({ kind: "newer-version" });
+    const previous = await reader.getAttempts(pack, "1.1");
+    const earlier = check(1, "crates", "bad", pack);
+    await reader.appendAttempt(earlier);
+    const heard = new Promise<void>((resolve) => {
+      reader.onOtherTabWrite(resolve);
+    });
+    const added = correction(2, "add", "crates", pack);
+    const state = await writer.appendAttempt(added);
+    await heard;
+
+    expect(state).toMatchObject({ done: true, verdicts: { "1": "ok", "2": "ok" } });
+    expect(await reader.getExerciseStates(pack, ["1.1"])).toEqual([state]);
+    expect(await reader.getAttempts(pack, "1.1")).toEqual([...previous, earlier, added]);
+    writer.close();
+    reader.close();
+    const reopened = await openStore({ factory });
+    try {
+      expect(await reopened.getExerciseState(pack, "1.1")).toEqual(state);
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    oldTab.close();
+    reader.close();
+    writer.close();
+  }
+});
+
+it("@req PLAY-022 a rebuild invalidates the cached verdict but keeps the added variant by item ID", async () => {
+  const store = await openStore({ factory: freshFactory() });
+  const pack = testPack;
+  const [unit] = pack.units;
+  const exercise = unit!.exercises[0]!;
+  if (exercise.type !== "items") throw new Error("Expected an items exercise");
+  try {
+    await store.putPacks([pack]);
+    await store.appendAttempt(check(1, "crates", "bad"));
+    await store.appendAttempt(correction(2, "add", "crates"));
+    await store.appendAttempt(check(3, "boxes", "ok"));
+
+    await store.putPacks([
+      {
+        ...pack,
+        units: [
+          {
+            ...unit!,
+            exercises: [
+              {
+                ...exercise,
+                items: [{ ...exercise.items[0]!, accept: ["cases"] }, exercise.items[1]!],
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(await store.getExerciseState(pack.id, exercise.id)).toMatchObject({
+      done: true,
+      verdicts: { "1": "bad", "2": "ok" },
+      corrections: { "1": { additions: ["crates"] } },
+    });
+    expect(await store.appendAttempt(check(4, "crates", "bad"))).toMatchObject({
+      done: true,
+      verdicts: { "1": "ok", "2": "ok" },
+    });
+  } finally {
+    store.close();
+  }
+});
+
+it("@req PLAY-022 failure to keep the new projection rolls back the correction and permits retry", async () => {
+  const factory = freshFactory();
+  const store = await openStore({ factory });
+  await store.putPacks([testPack]);
+  const original = await store.appendAttempt(check(1, "crates", "bad"));
+  const before = await snapshot(factory);
+  const edited = correction(2, "replace", "crates");
+  const put = IDBObjectStore.prototype.put;
+  const fail = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+    this: IDBObjectStore,
+    ...args: Parameters<IDBObjectStore["put"]>
+  ) {
+    if (this.name === "derived") throw new Error("Refused cache write");
+    return put.call(this, ...args);
+  });
+  try {
+    await expect(store.appendAttempt(edited)).rejects.toThrow("Storage failed");
+    expect(await snapshot(factory)).toEqual(before);
+    expect(await store.getExerciseState("test-pack", "1.1")).toEqual(original);
+  } finally {
+    fail.mockRestore();
+  }
+  expect(await store.appendAttempt(edited)).toMatchObject({ done: true });
+  store.close();
+});
+
+it("@req PLAY-022 a correction for a missing item is refused without appending it", async () => {
+  const store = await openStore({ factory: freshFactory() });
+  try {
+    await store.putPacks([testPack]);
+    const attempt = correction(1, "add", "crates");
+    await expect(
+      store.appendAttempt({
+        ...attempt,
+        correction: { item: "removed", operation: "add", answer: "crates" },
+      }),
+    ).rejects.toThrow("Storage failed");
+    expect(await store.getAttempts(testPack.id, attempt.exercise)).toEqual([]);
+  } finally {
+    store.close();
+  }
+});
