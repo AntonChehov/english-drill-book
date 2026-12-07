@@ -5,7 +5,7 @@
 // oxlint-disable-next-line import/default -- a `?url` import is Vite's: its default export is the URL (vite/client).
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { PageText } from "../../domain/books/types";
-import { extractText } from "./extract";
+import { extractText, type ColumnRegion } from "./extract";
 
 /**
  * A file of the PDF library, the library or its worker, did not arrive: the network failed, not
@@ -64,13 +64,16 @@ export async function loadPdfLibrary(): Promise<typeof import("pdfjs-dist")> {
  * `PdfLibraryLoadError` when the library or its worker cannot be loaded, and pdf.js's own error
  * when the file cannot be read.
  */
-export async function loadPdfText(data: Uint8Array): Promise<PageText[]> {
+export async function loadPdfText(
+  data: Uint8Array,
+  columns?: readonly ColumnRegion[],
+): Promise<PageText[]> {
   const pdfjs = await loadPdfLibrary();
   const port = await startWorker();
   // The types of pdf.js 6.5 declare `port` as null only; the code takes a Worker there.
   const worker = new pdfjs.PDFWorker({ port: port as unknown as null });
   try {
-    return await extractText(pdfjs, data, worker);
+    return await extractText(pdfjs, data, worker, columns);
   } finally {
     worker.destroy();
     port.terminate();

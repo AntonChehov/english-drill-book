@@ -15,7 +15,7 @@ it("@req PACK-005 @req PACK-006 passes the verified bytes to PDF.js and refuses 
   const hash = await sha256Hex(original);
   extract.mockResolvedValue([{ page: 1, lines: [{ text: "original" }] }]);
   await readOwnPdf("exercises", handle("practice"), hash);
-  expect(extract).toHaveBeenCalledWith(original);
+  expect(extract).toHaveBeenCalledWith(original, undefined);
   extract.mockClear();
   await expect(readOwnPdf("exercises", handle("answers"), hash)).rejects.toMatchObject({
     role: "exercises",
