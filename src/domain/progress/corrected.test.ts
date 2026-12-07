@@ -7,7 +7,7 @@ import type { ItemsExercise } from "../packs/types";
 import { checkAttempt, overrideAttempt, prepareKeys, viewOfExercise } from "../study";
 import { contextOf } from "../study/study.fixture";
 import { AttemptError, newAttempt } from "./attempt";
-import { deriveCorrectedExercise } from "./corrected";
+import { deriveCorrectedExercise, replayCorrectedExercise } from "./corrected";
 
 const exercise: ItemsExercise = {
   id: "9.1",
@@ -146,6 +146,26 @@ describe("@req PLAY-022 key corrections", () => {
     };
     expect(deriveCorrectedExercise(exercise, [first, replace, add, manual]).done).toBe(true);
     expect(deriveCorrectedExercise(exercise, [first, replace, add, manual, undo]).done).toBe(false);
+  });
+
+  it("does not promote protected manual completion into independent evidence", () => {
+    const first = check(1, "wrong");
+    const manual = overrideAttempt(context(2), exercise, [first], "1", "ok")!;
+    const events = [first, manual];
+    for (const event of [
+      correction(3, "replace", "yellow", "2"),
+      correction(4, "add", "wrong"),
+      correction(5, "replace", "purple"),
+    ]) {
+      const { evidence } = replayCorrectedExercise(exercise, [...events, event], event.id);
+      expect(evidence[first.id]).toEqual(["1"]);
+      events.push({ ...event, completionEvidence: evidence });
+    }
+    const undo = overrideAttempt(context(6), exercise, events, "1", null)!;
+    events.push(undo);
+    const state = deriveCorrectedExercise(exercise, JSON.parse(JSON.stringify(events)));
+    expect(state.verdicts).toEqual({ "1": "bad", "2": "bad" });
+    expect(state.done).toBe(false);
   });
 
   it("keeps a manual verdict and undo when a formerly accepted blank has no verdict", () => {

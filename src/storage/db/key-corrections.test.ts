@@ -400,3 +400,52 @@ it("@req PLAY-022 correction evidence is calculated in storage and rolls back wi
     store.close();
   }
 });
+
+it("@req PLAY-022 undo withdraws manual completion after successive corrections and rebuild", async () => {
+  const factory = freshFactory();
+  const store = await openStore({ factory });
+  const first = check(1, "wrong", "bad");
+  const override = (n: number, byHand: boolean) => {
+    const context = attemptOf(n, {});
+    return newAttempt({
+      ...context,
+      pack: { id: context.pack, version: context.packVersion },
+      action: "override",
+      answers: {},
+      results: {},
+      overridden: byHand ? { "1": "ok" } : {},
+      corrects: first.id,
+      complete: byHand,
+    });
+  };
+  const secondKey = correction(3, "replace", "yellow");
+  try {
+    await store.putPacks([testPack]);
+    await store.appendAttempt(first);
+    expect((await store.appendAttempt(override(2, true))).done).toBe(true);
+    await store.appendAttempt({
+      ...secondKey,
+      correction: { ...secondKey.correction!, item: "2" },
+    });
+    await store.appendAttempt(correction(4, "add", "wrong"));
+    await store.appendAttempt(correction(5, "replace", "purple"));
+    const persisted = await store.getAttempts(testPack.id, "1.1");
+    for (const event of persisted.slice(2))
+      expect(event.completionEvidence?.[first.id]).toEqual(["1"]);
+    const result = await store.appendAttempt(override(6, false));
+    expect(result).toMatchObject({ done: false, verdicts: { "1": "bad", "2": "bad" } });
+    const serialized = JSON.stringify(await store.getAttempts(testPack.id, "1.1"));
+    await store.putPacks([testPack]);
+    expect(await store.getExerciseState(testPack.id, "1.1")).toMatchObject(result);
+    store.close();
+    const reopened = await openStore({ factory });
+    try {
+      expect(JSON.stringify(await reopened.getAttempts(testPack.id, "1.1"))).toEqual(serialized);
+      expect(await reopened.getExerciseState(testPack.id, "1.1")).toMatchObject(result);
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    store.close();
+  }
+});

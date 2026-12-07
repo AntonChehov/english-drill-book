@@ -14,6 +14,15 @@ const requirements = (check: Attempt, overridden: Readonly<Record<string, string
     (item) => overridden[item] === "ok" && check.results[item] !== "ok",
   );
 
+const allCorrect = (
+  exercise: ItemsExercise,
+  check: Attempt,
+  overridden: Readonly<Record<string, string>>,
+) =>
+  exercise.items.every(
+    ({ id }) => (Object.hasOwn(overridden, id) ? overridden[id] : check.results[id]) === "ok",
+  );
+
 /** Replays against the installed exercise; `pendingId` has not yet been graded by storage. */
 export function replayCorrectedExercise(
   exercise: ItemsExercise,
@@ -123,8 +132,9 @@ export function replayCorrectedExercise(
       const before = deriveExercise(replayed);
       for (const [id, check] of Object.entries(before.checks))
         if (check.complete) {
-          const original = checks.get(id) ?? originals.get(id);
-          if (original !== undefined) remember(id, requirements(original, check.overridden));
+          const current = checks.get(id) ?? originals.get(id);
+          if (current !== undefined && allCorrect(exercise, current, check.overridden))
+            remember(id, requirements(current, check.overridden));
         }
       for (const [id, required] of Object.entries(attempt.completionEvidence ?? {}))
         remember(id, [...required]);
@@ -147,11 +157,16 @@ export function replayCorrectedExercise(
     if (!stateCheck.complete) continue;
     const check = checks.get(id);
     if (check === undefined) continue;
-    const current = requirements(check, stateCheck.overridden);
     const previous = (completed.get(id) ?? []).find((group) =>
       group.every((item) => stateCheck.overridden[item] === "ok"),
     );
-    evidence[id] = previous !== undefined && previous.length < current.length ? previous : current;
+    if (allCorrect(exercise, check, stateCheck.overridden)) {
+      const current = requirements(check, stateCheck.overridden);
+      evidence[id] =
+        previous !== undefined && previous.length < current.length ? previous : current;
+    } else if (previous !== undefined) {
+      evidence[id] = previous;
+    }
   }
   const items = { ...state.items };
   const verdicts = { ...state.verdicts };
