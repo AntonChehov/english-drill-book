@@ -205,12 +205,27 @@ The demo SHALL be removable with «Убрать демо», after an inline two-
 
 ### Requirement: PACK-005 Own-book edition and PDF selection
 
-The learner SHALL pick an edition and select their own PDF: Essential Grammar in Use (4th), English Grammar in Use (4th), or Golitsynsky (9th). Golitsynsky SHALL require two PDFs, the exercises and the keys. The app SHALL keep the learner's saved selection as references to the original files on the device. Saving a selection SHALL leave the added books and their progress unchanged.
+The learner SHALL choose a supported edition and its own PDF files. Saved selections SHALL reference the original device files, without changing added books or progress. The selector SHALL offer only editions without a stored pack. The form SHALL update when a pack is added or removed and explain when all editions are added. Edition levels and controls SHALL be presented as in the scenarios below.
+
+#### Scenario: Supported editions and levels
+
+- **GIVEN** the edition selector or an installed Murphy book is shown
+- **THEN** the supported editions are Essential Grammar in Use (4th), English Grammar in Use (4th), and Golitsynsky (9th)
+- **AND** Essential Grammar in Use (4th) is labelled «Базовый уровень» in the selector and on the installed book
+- **AND** English Grammar in Use (4th) is labelled «Средний уровень» in the selector and on the installed book
+- **AND** the selected edition and installed Murphy books show red and blue level labels respectively
+- **AND** Golitsynsky (9th) requires both the exercises and the keys PDFs
+
+#### Scenario: File selection controls
+
+- **GIVEN** the form is shown
+- **THEN** it uses the app's control styles and separate rows for each required file and its chosen name
+- **AND** focus is visible and primary and secondary actions are clear
 
 #### Scenario: Complete selection after reload
 
-- **GIVEN** the learner chose all required files for an edition
-- **WHEN** they save the selection, reload Today and reopen the form
+- **GIVEN** the learner chose all required files for an edition that is not installed
+- **WHEN** they save the selection, reload and reopen the form
 - **THEN** the edition and the selected files are shown, with an option to read and add the selected edition
 
 #### Scenario: A required file is missing
@@ -228,10 +243,19 @@ The learner SHALL pick an edition and select their own PDF: Essential Grammar in
 
 #### Scenario: Clear a saved selection
 
-- **GIVEN** a selection is saved
-- **WHEN** the learner clears it and reloads Today
+- **GIVEN** a selection for an available edition is saved
+- **WHEN** the learner clears it and reloads the Library
 - **THEN** the form no longer shows a saved selection
 - **AND** the original files, added books and progress remain unchanged
+
+#### Scenario: Added and missing editions
+
+- **GIVEN** an edition is installed, even if its pack cannot be read, and another edition only has a saved file selection
+- **WHEN** the learner opens the form
+- **THEN** the installed edition is absent and the saved edition remains available
+- **WHEN** the saved edition is successfully added
+- **THEN** it disappears from the choices without refreshing the page
+- **AND** if its pack is later removed, the edition is offered again
 
 ### Requirement: PACK-005 Local Golitsynsky pack construction
 
@@ -262,5 +286,6 @@ The app SHALL build and validate a pack, keys included, on the device from the l
 #### Scenario: Importing the same edition again
 
 - **GIVEN** the learner completed an exercise in an imported Murphy book
-- **WHEN** the learner imports the same edition again and opens that exercise
-- **THEN** the library has one entry for the edition and the exercise keeps its progress
+- **WHEN** the learner reloads the app and tries to add the same edition
+- **THEN** the edition is absent from the choices and the library has one entry for it
+- **AND** opening the completed exercise shows its progress intact
