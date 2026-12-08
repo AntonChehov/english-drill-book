@@ -2,7 +2,22 @@
 
 ### Requirement: PACK-005 Own-book edition and PDF selection
 
-The learner SHALL pick an edition and select their own PDF: Essential Grammar in Use (4th), English Grammar in Use (4th), or Golitsynsky (9th). Golitsynsky SHALL require two PDFs, the exercises and the keys. The app SHALL keep the learner's saved selection as references to the original files on the device. Saving a selection SHALL leave the added books and their progress unchanged. The edition selector and installed Murphy books SHALL show «Базовый уровень» for Essential and «Средний уровень» for English. The selected edition and installed Murphy books SHALL also use red and blue level labels, respectively. The form SHALL use the app's control styles, with separate rows for the required files and their chosen names, visible focus and clear primary and secondary actions. The selector SHALL offer only editions without a stored pack. The form SHALL update when a pack is added or removed and explain when all supported editions are already added.
+The learner SHALL choose a supported edition and its own PDF files. Saved selections SHALL reference the original device files, without changing added books or progress. The selector SHALL offer only editions without a stored pack. The form SHALL update when a pack is added or removed and explain when all editions are added. Edition levels and controls SHALL be presented as in the scenarios below.
+
+#### Scenario: Supported editions and levels
+
+- **GIVEN** the edition selector or an installed Murphy book is shown
+- **THEN** the supported editions are Essential Grammar in Use (4th), English Grammar in Use (4th), and Golitsynsky (9th)
+- **AND** Essential Grammar in Use (4th) is labelled «Базовый уровень» in the selector and on the installed book
+- **AND** English Grammar in Use (4th) is labelled «Средний уровень» in the selector and on the installed book
+- **AND** the selected edition and installed Murphy books show red and blue level labels respectively
+- **AND** Golitsynsky (9th) requires both the exercises and the keys PDFs
+
+#### Scenario: File selection controls
+
+- **GIVEN** the form is shown
+- **THEN** it uses the app's control styles and separate rows for each required file and its chosen name
+- **AND** focus is visible and primary and secondary actions are clear
 
 #### Scenario: Complete selection after reload
 

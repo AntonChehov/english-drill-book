@@ -2,7 +2,7 @@
 
 ### Requirement: PROD-002 First launch
 
-On first launch with no data the app SHALL open Today, which offers equally, each with one action, «Попробовать демо» and «Добавить свою книгу». Once an own book is added, the demo SHALL never be offered again. A demo added earlier SHALL stay beside own books and SHALL be removable (PACK-007). While no own book is stored, the add action on Today SHALL open the form in «Библиотека» directly. When at least one own book is stored, the add action SHALL be available through «Библиотека» only. The top navigation SHALL link to «Библиотека», which SHALL show added own books with links to study.
+On first launch with no data the app SHALL open Today, offering demo and own-book actions equally. After adding an own book, the demo SHALL never be offered again; a previously added demo SHALL remain removable beside own books (PACK-007). While no own book is stored, the Today action SHALL open the Library form directly; otherwise the action SHALL be available only in Library. Top navigation SHALL link to Library, which SHALL show added own books with study links.
 
 #### Scenario: Own books not yet possible
 
@@ -16,6 +16,12 @@ On first launch with no data the app SHALL open Today, which offers equally, eac
 - **GIVEN** the demo is the only added set of books and the browser supports the file picker
 - **WHEN** the learner activates «Добавить свою книгу» on Today
 - **THEN** «Библиотека» opens with the edition and PDF selection form ready to use
+
+#### Scenario: First launch actions
+
+- **GIVEN** no data is stored
+- **WHEN** Today opens
+- **THEN** «Попробовать демо» and «Добавить свою книгу» each need one action
 
 #### Scenario: An own book stored
 
