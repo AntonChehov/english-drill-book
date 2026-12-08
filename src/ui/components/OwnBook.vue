@@ -101,8 +101,8 @@ watch(available, async (items) => {
   if (items.length) edition.value = items[0]!.id;
   else opened.value = false;
   await nextTick();
-  if (focused && !busy.value && document.activeElement === document.body) {
-    if (items.length) editionInput.value?.focus();
+  if (focused && document.activeElement === document.body) {
+    if (items.length && !busy.value) editionInput.value?.focus();
     else heading.value?.focus();
   }
 });
@@ -222,8 +222,10 @@ async function importBook() {
     busy.value = false;
     if (active && focused && !error.value) {
       await nextTick();
-      if (available.value.length) editionInput.value?.focus();
-      else heading.value?.focus();
+      if (document.activeElement === document.body) {
+        if (available.value.length) editionInput.value?.focus();
+        else heading.value?.focus();
+      }
     }
   }
 }

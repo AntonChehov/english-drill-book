@@ -160,6 +160,38 @@ it("@req PACK-005 returns focus to the selector if an unavailable edition remove
   );
 });
 
+it.each([false, true])(
+  "@req PACK-005 keeps focus sensible if the last edition is installed during save (moved: %s)",
+  async (moved) => {
+    const store = await seededStore([packOf("english-4"), packOf("golitsynsky-9")]);
+    await mountApp("/library");
+    await demoChecked();
+    await form();
+    openFile.mockResolvedValueOnce([file("book.pdf")]);
+    await click(buttonNamed("Выбрать PDF книги"));
+    let finish!: (result: undefined) => void;
+    vi.mocked(verifyOwn).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const save = buttonNamed("Сохранить выбор");
+    save.focus();
+    save.click();
+    await vi.waitFor(() => expect(verifyOwn).toHaveBeenCalled());
+    const navigation = [...document.querySelectorAll("a")].find((a) => a.textContent === "Темы")!;
+    if (moved) navigation.focus();
+    await store.putPacks([packOf("essential-4")]);
+    await useLibrary().refresh();
+    await vi.waitFor(() => expect(document.querySelector("#own-edition")).toBeNull());
+    expect(document.activeElement).toBe(
+      moved ? navigation : document.querySelector("#own-books-heading"),
+    );
+    finish(undefined);
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
+    expect(document.activeElement).toBe(
+      moved ? navigation : document.querySelector("#own-books-heading"),
+    );
+    expect((await store.getOwnBook())?.edition).toBe("essential-4");
+  },
+);
+
 it.each(["essential-4", "english-4"] as const)(
   "@req PACK-001 @req PACK-005 @req PACK-006 %s retries a refused import and hides an installed edition",
   async (edition) => {
@@ -180,10 +212,12 @@ it.each(["essential-4", "english-4"] as const)(
     );
     expect(await store.getPacks()).not.toContainEqual(pack);
     expect((await store.getOwnBook())?.edition).toBe(edition);
+    buttonNamed("Прочитать и добавить").focus();
     await click(buttonNamed("Прочитать и добавить"));
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
     );
+    expect(document.activeElement).toBe(document.querySelector("#own-books-heading"));
     const attempt = attemptOf(1, { "1": "ok" }, edition);
     await store.appendAttempt(attempt);
     expect(put).toHaveBeenCalledTimes(2);
