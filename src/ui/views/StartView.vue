@@ -3,10 +3,11 @@
 // shown above them with the checklist of the day; the done states and the focus are read on start,
 // when the books change and whenever the store may have changed.
 import { useTemplateRef } from "vue";
+import { useRouter } from "vue-router";
 import DailyChecklist from "../components/DailyChecklist.vue";
 import DemoBooks from "../components/DemoBooks.vue";
 import LibraryFailure from "../components/LibraryFailure.vue";
-import OwnBook from "../components/OwnBook.vue";
+import { canPickPdf } from "../../storage/pdf/picker";
 import ProgramToday from "../components/ProgramToday.vue";
 import { useStoredProgress } from "../demo/program";
 import { useLibrary } from "../library/library";
@@ -16,6 +17,8 @@ const program = useTemplateRef<InstanceType<typeof ProgramToday>>("program");
 
 const library = useLibrary();
 const books = useStoredProgress();
+const router = useRouter();
+const supported = canPickPdf();
 </script>
 
 <template>
@@ -40,12 +43,34 @@ const books = useStoredProgress();
       library.unreadable.filter((book) => !['demo-course', 'demo-drills'].includes(book.id))
     "
   />
-  <OwnBook />
+  <section
+    v-if="
+      library.status === 'ready' &&
+      !library.ownBooks.length &&
+      !library.unreadable.some((book) => !['demo-course', 'demo-drills'].includes(book.id))
+    "
+    class="own-books card"
+    aria-labelledby="own-offer-heading"
+  >
+    <h2 id="own-offer-heading">Свои книги</h2>
+    <button v-if="supported" class="action" type="button" @click="router.push('/library?add=1')">
+      Добавить свою книгу
+    </button>
+    <p v-else>Выбор файлов доступен в Chrome и Edge на компьютере.</p>
+  </section>
 </template>
 
 <style scoped>
 .lead {
   color: var(--color-muted);
   margin: 0;
+}
+.own-books {
+  margin: 1.5rem 0;
+  padding: 1rem;
+}
+h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
 }
 </style>

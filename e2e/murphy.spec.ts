@@ -60,6 +60,15 @@ for (const [profile, count] of [
     await expect(success.or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
     await expect(success).toBeVisible();
     await expect(page.getByText(`0 из ${count} упражнений сделано`)).toBeVisible();
+    await expect(page.getByLabel("Издание").locator(`option[value="${profile.id}"]`)).toHaveCount(
+      0,
+    );
+    await page.getByRole("link", { name: "Сегодня" }).click();
+    await expect(page.getByRole("button", { name: "Добавить свою книгу" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Библиотека" }).click();
+    await expect(
+      page.getByText(profile.id === "essential-4" ? "Базовый уровень" : "Средний уровень"),
+    ).toBeVisible();
     const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
     expect(after - before).toBeLessThan(5_000_000);
 

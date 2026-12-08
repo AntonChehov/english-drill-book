@@ -39,7 +39,13 @@ describe("the frame of the app", () => {
     const { router } = await mountApp("/about");
 
     const links = [...bar().querySelectorAll("a")];
-    expect(links.map(textOf)).toEqual(["English Drill Book", "Сегодня", "Темы", "О приложении"]);
+    expect(links.map(textOf)).toEqual([
+      "English Drill Book",
+      "Сегодня",
+      "Темы",
+      "Библиотека",
+      "О приложении",
+    ]);
     expect(document.querySelector('nav[aria-label="Разделы приложения"]')).not.toBeNull();
     const current = links.filter((link) => link.getAttribute("aria-current") === "page");
     expect(current.map(textOf)).toEqual(["О приложении"]);

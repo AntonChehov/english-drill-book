@@ -10,6 +10,7 @@ import { doneExercises, doneKey } from "../demo/progress";
 import type { BookSummary } from "../library/library";
 import { prefetchStudy } from "../router";
 import CheckMark from "./CheckMark.vue";
+import BookLevel from "./BookLevel.vue";
 
 const props = defineProps<{
   books: readonly Pick<BookSummary, "id" | "title" | "titleLanguage" | "units">[];
@@ -55,6 +56,7 @@ onMounted(prefetchStudy);
         <span :lang="book.titleLanguage">{{ book.title }}</span>
         <CheckMark :done="book.finished" still />
       </h3>
+      <BookLevel :id="book.id" />
       <p class="total">
         {{ book.done }} из {{ book.total }} {{ exercisesAfter(book.total) }} сделано
       </p>
@@ -81,6 +83,7 @@ onMounted(prefetchStudy);
     </li>
     <li v-for="book in unreadable" :key="book.id" class="book card">
       <h3 lang="en">{{ book.title }}</h3>
+      <BookLevel :id="book.id" />
       <p class="unreadable">Книгу не удалось прочитать</p>
     </li>
   </ul>

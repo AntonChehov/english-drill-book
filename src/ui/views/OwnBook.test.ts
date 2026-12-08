@@ -5,6 +5,7 @@ import { attemptOf, packOf } from "../../storage/db/db.fixture";
 import { verifyOwn } from "../../storage/pdf/verify-own";
 import { getStore } from "../storage";
 import * as storage from "../storage";
+import { useLibrary } from "../library/library";
 import {
   buttonNamed,
   buttonsNamed,
@@ -101,8 +102,37 @@ it.each(["essential-4", "english-4"] as const)(
   },
 );
 
+it("@req PROD-002 @req PACK-005 filters installed and unreadable editions and restores a removed edition", async () => {
+  const store = await seededStore([packOf("essential-4")]);
+  await store.putOwnBook({ edition: "essential-4", documents: { book: file("saved.pdf") } });
+  await mountApp("/library");
+  await demoChecked();
+  await click(buttonNamed("Добавить свою книгу"));
+  await vi.waitFor(() => expect(document.querySelector("#own-edition")).not.toBeNull());
+  const select = document.querySelector<HTMLSelectElement>("#own-edition")!;
+  expect(select.value).toBe("english-4");
+  expect(document.body.textContent).not.toContain("saved.pdf");
+  expect(select.querySelector('option[value="essential-4"]')).toBeNull();
+
+  useLibrary().unreadable = [{ id: "golitsynsky-9", title: "unreadable" }];
+  await vi.waitFor(() => expect(select.querySelector('option[value="golitsynsky-9"]')).toBeNull());
+  await store.removePacks(["essential-4"]);
+  await useLibrary().refresh();
+  await vi.waitFor(() =>
+    expect(select.querySelector('option[value="essential-4"]')).not.toBeNull(),
+  );
+});
+
+it("@req PACK-005 says when all editions are installed", async () => {
+  await seededStore(["essential-4", "english-4", "golitsynsky-9"].map((id) => packOf(id)));
+  await mountApp("/library");
+  await demoChecked();
+  expect(document.body.textContent).toContain("Все поддерживаемые книги добавлены");
+  expect(buttonsNamed("Добавить свою книгу")).toHaveLength(0);
+});
+
 it.each(["essential-4", "english-4"] as const)(
-  "@req PACK-001 @req PACK-005 @req PACK-006 %s retries a refused import and keeps progress on reimport",
+  "@req PACK-001 @req PACK-005 @req PACK-006 %s retries a refused import and hides an installed edition",
   async (edition) => {
     const store = await seededStore();
     const pack = { ...packOf(edition), license: "MIT" };
@@ -127,11 +157,9 @@ it.each(["essential-4", "english-4"] as const)(
     );
     const attempt = attemptOf(1, { "1": "ok" }, edition);
     await store.appendAttempt(attempt);
-    await click(buttonNamed("Прочитать и добавить"));
-    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(3));
-    await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
-    );
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(document.querySelector<HTMLSelectElement>("#own-edition")?.value).not.toBe(edition);
+    expect(document.querySelector(`#own-edition option[value="${edition}"]`)).toBeNull();
     expect(
       (await store.getPacks()).filter((item) => JSON.stringify(item) === JSON.stringify(pack)),
     ).toHaveLength(1);

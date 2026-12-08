@@ -90,7 +90,7 @@ test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 import
   const success = page.getByRole("status").filter({ hasText: "Книга добавлена" });
   await expect(success.or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
   await expect(success).toBeVisible();
-  await expect(add).toBeFocused();
+  await expect(page.getByLabel("Издание")).toBeFocused();
   await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
   await expect(
     page
@@ -158,7 +158,7 @@ test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 import
   await done.focus();
   await page.keyboard.press("Enter");
   await expect(exercise.getByRole("heading", { level: 3 }).locator(".number")).toBeFocused();
-  await page.goto("/");
+  await page.goto("/#/library");
   await page.getByRole("button", { name: "Добавить свою книгу" }).click();
   await page.getByRole("button", { name: "Удалить выбор" }).click();
   await expect(page.getByText("Выбор удалён")).toBeVisible();

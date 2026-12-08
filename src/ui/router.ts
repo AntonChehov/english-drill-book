@@ -29,6 +29,12 @@ export function prefetchStudy(): void {
 export const routes: RouteRecordRaw[] = [
   { path: "/", name: "start", component: StartView },
   {
+    path: "/library",
+    name: "library",
+    component: () => import("./views/LibraryView.vue"),
+    meta: { title: "Библиотека" },
+  },
+  {
     path: "/study/:pack/:unit",
     name: "study",
     component: studyView,

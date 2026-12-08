@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import {
   editions,
   missingRoles,
@@ -11,7 +11,9 @@ import { verifyOwn } from "../../storage/pdf/verify-own";
 import { canPickPdf, pickPdf } from "../../storage/pdf/picker";
 import { getStore, noteStorageFailure } from "../storage";
 import { useLibrary } from "../library/library";
+import BookLevel from "./BookLevel.vue";
 
+const props = defineProps<{ openOnReady?: boolean }>();
 let active = true;
 let revision = 0;
 onBeforeUnmount(() => {
@@ -33,7 +35,16 @@ const action = useTemplateRef<HTMLButtonElement>("action");
 const editionInput = useTemplateRef<HTMLSelectElement>("editionInput");
 const saveButton = useTemplateRef<HTMLButtonElement>("saveButton");
 const clearButton = useTemplateRef<HTMLButtonElement>("clearButton");
+const importButton = useTemplateRef<HTMLButtonElement>("importButton");
+const heading = useTemplateRef<HTMLElement>("heading");
 const current = computed(() => editions.find((item) => item.id === edition.value)!);
+const available = computed(() =>
+  editions.filter(
+    (item) =>
+      !library.books.some((book) => book.id === item.id) &&
+      !library.unreadable.some((book) => book.id === item.id),
+  ),
+);
 const missing = computed(() => missingRoles(edition.value, documents.value));
 const labels: Record<DocumentRole, string> = {
   book: "PDF книги",
@@ -42,13 +53,14 @@ const labels: Record<DocumentRole, string> = {
 };
 
 async function open() {
-  if (busy.value) return;
+  if (busy.value || library.status !== "ready" || !available.value.length) return;
   busy.value = true;
   error.value = "";
   try {
     const selection = await (await getStore()).getOwnBook();
-    edition.value = selection?.edition ?? "essential-4";
-    documents.value = selection?.documents ?? {};
+    const restored = available.value.some((item) => item.id === selection?.edition);
+    edition.value = restored ? selection!.edition : available.value[0]!.id;
+    documents.value = restored ? selection!.documents : {};
     saved.value = selection !== undefined;
     savedEdition.value = selection?.edition;
     attempted.value = false;
@@ -57,14 +69,42 @@ async function open() {
     opened.value = true;
     busy.value = false;
     await nextTick();
-    if (focused && document.activeElement === document.body) editionInput.value?.focus();
+    if ((focused || props.openOnReady) && document.activeElement === document.body)
+      editionInput.value?.focus();
   } catch (caught) {
     noteStorageFailure(caught);
     error.value = "Не удалось прочитать выбор. Попробуйте ещё раз.";
+    await nextTick();
+    if (props.openOnReady && document.activeElement === document.body) action.value?.focus();
   } finally {
     busy.value = false;
   }
 }
+let autoOpened = false;
+watch(
+  () => library.status,
+  (status) => {
+    if (status === "ready" && props.openOnReady && supported && !autoOpened) {
+      autoOpened = true;
+      void open();
+    }
+  },
+  { immediate: true },
+);
+watch(available, async (items) => {
+  if (!opened.value || items.some((item) => item.id === edition.value)) return;
+  const focused = document.activeElement === editionInput.value;
+  revision++;
+  documents.value = {};
+  attempted.value = false;
+  if (items.length) edition.value = items[0]!.id;
+  else opened.value = false;
+  await nextTick();
+  if (focused && !busy.value) {
+    if (items.length) editionInput.value?.focus();
+    else heading.value?.focus();
+  }
+});
 async function close() {
   revision++;
   opened.value = false;
@@ -131,6 +171,7 @@ async function save() {
 }
 async function importBook() {
   if (busy.value) return;
+  const focused = document.activeElement === importButton.value;
   busy.value = true;
   error.value = "";
   message.value = "Читаем файлы…";
@@ -171,6 +212,11 @@ async function importBook() {
   } finally {
     if (active && error.value) message.value = "";
     busy.value = false;
+    if (active && focused && !error.value) {
+      await nextTick();
+      if (available.value.length) editionInput.value?.focus();
+      else heading.value?.focus();
+    }
   }
 }
 async function clear() {
@@ -199,10 +245,18 @@ async function clear() {
 
 <template>
   <section class="own-books card" aria-labelledby="own-books-heading">
-    <h2 id="own-books-heading">Свои книги</h2>
+    <h2 id="own-books-heading" ref="heading" tabindex="-1">Свои книги</h2>
     <p v-if="!supported">Выбор файлов доступен в Chrome и Edge на компьютере.</p>
-    <template v-else>
-      <button v-if="!opened" ref="action" type="button" :aria-disabled="busy" @click="open">
+    <template v-else-if="library.status === 'ready'">
+      <p v-if="!available.length">Все поддерживаемые книги добавлены.</p>
+      <button
+        v-else-if="!opened"
+        ref="action"
+        class="action"
+        type="button"
+        :aria-disabled="busy"
+        @click="open"
+      >
         Добавить свою книгу
       </button>
       <form v-else @submit.prevent="save">
@@ -215,11 +269,15 @@ async function clear() {
           :disabled="busy"
           @change="changeEdition"
         >
-          <option v-for="item in editions" :key="item.id" :value="item.id">{{ item.title }}</option>
+          <option v-for="item in available" :key="item.id" :value="item.id">
+            {{ item.title }}{{ item.level ? ` — ${item.level}` : "" }}
+          </option>
         </select>
+        <BookLevel :id="edition" />
         <div v-for="role in current.roles" :key="role" class="document">
           <button
             type="button"
+            class="secondary"
             :disabled="busy"
             :aria-describedby="`own-file-${role}`"
             @click="choose(role)"
@@ -232,9 +290,18 @@ async function clear() {
           </p>
         </div>
         <div class="actions">
-          <button ref="saveButton" type="submit" :aria-disabled="busy">Сохранить выбор</button>
+          <button
+            ref="saveButton"
+            :class="savedEdition === edition ? 'secondary' : 'action'"
+            type="submit"
+            :aria-disabled="busy"
+          >
+            Сохранить выбор
+          </button>
           <button
             v-if="savedEdition && edition === savedEdition"
+            ref="importButton"
+            class="action"
             type="button"
             :aria-disabled="busy"
             aria-describedby="own-import-description"
@@ -242,10 +309,17 @@ async function clear() {
           >
             Прочитать и добавить
           </button>
-          <button v-if="saved" ref="clearButton" type="button" :aria-disabled="busy" @click="clear">
+          <button
+            v-if="saved"
+            ref="clearButton"
+            class="secondary"
+            type="button"
+            :aria-disabled="busy"
+            @click="clear"
+          >
             Удалить выбор
           </button>
-          <button type="button" :disabled="busy" @click="close">Закрыть</button>
+          <button class="secondary" type="button" :disabled="busy" @click="close">Закрыть</button>
         </div>
         <p v-if="savedEdition && edition === savedEdition" id="own-import-description">
           Будут прочитаны файлы из сохранённого выбора.
@@ -274,15 +348,28 @@ select {
   display: block;
 }
 select {
-  margin-top: 0.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  color: var(--color-text);
+  font: inherit;
+  margin: 0.25rem 0 0.5rem;
   max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
 }
 .document {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.75rem;
 }
 .document span {
-  margin-left: 0.5rem;
   overflow-wrap: anywhere;
+}
+.secondary {
+  min-height: 2.75rem;
 }
 .actions {
   display: flex;
