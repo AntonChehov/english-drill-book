@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/AntonChehov/english-drill-book/compare/v1.0.0...v1.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* move own book import into the library ([#55](https://github.com/AntonChehov/english-drill-book/issues/55)) ([474e7b3](https://github.com/AntonChehov/english-drill-book/commit/474e7b3ab193652f88c17cf416e9283272356f8c))
+
 ## [1.0.0](https://github.com/AntonChehov/english-drill-book/compare/v0.2.0...v1.0.0) (2026-12-08)
 
 
