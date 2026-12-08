@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/AntonChehov/english-drill-book/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### Features
+
+* add library store ([#48](https://github.com/AntonChehov/english-drill-book/issues/48)) ([c4e4c06](https://github.com/AntonChehov/english-drill-book/commit/c4e4c0630b7c6122dc10c31d3090be2e588e2e51))
+* correct keys in study ([#53](https://github.com/AntonChehov/english-drill-book/issues/53)) ([9fa552f](https://github.com/AntonChehov/english-drill-book/commit/9fa552f35e37583c3f30195fe84d2b06431edf09))
+* import golitsynsky content packs ([#51](https://github.com/AntonChehov/english-drill-book/issues/51)) ([a34186b](https://github.com/AntonChehov/english-drill-book/commit/a34186b3e7424035d5f46a2a468b2b31bf335045))
+* keep own book pdf selections ([#49](https://github.com/AntonChehov/english-drill-book/issues/49)) ([d91575a](https://github.com/AntonChehov/english-drill-book/commit/d91575a727f296dc7068520b097dff88c0b887d6))
+* parse learner Murphy PDFs ([#54](https://github.com/AntonChehov/english-drill-book/issues/54)) ([f235c3e](https://github.com/AntonChehov/english-drill-book/commit/f235c3e8f4e3d052722776441077e2efd1627942))
+* show pages from local exercise pdf ([#52](https://github.com/AntonChehov/english-drill-book/issues/52)) ([03a7a9c](https://github.com/AntonChehov/english-drill-book/commit/03a7a9c076fc7a97d220c270a4455e08c6631d4c))
+* verify own book pdf selections ([#50](https://github.com/AntonChehov/english-drill-book/issues/50)) ([94cc9cf](https://github.com/AntonChehov/english-drill-book/commit/94cc9cf6a579c7cb10a55c65f28d626cd33e0c16))
+
+
+### Bug Fixes
+
+* **ci:** deploy pages from a job of its own, with one retry ([#39](https://github.com/AntonChehov/english-drill-book/issues/39)) ([e99cfaa](https://github.com/AntonChehov/english-drill-book/commit/e99cfaadfe92b4094a238eb27232ee3644c6ff27))
+
 ## [0.2.0](https://github.com/AntonChehov/english-drill-book/compare/v0.1.0...v0.2.0) (2026-11-24)
 
 
