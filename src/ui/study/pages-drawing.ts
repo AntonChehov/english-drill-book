@@ -5,7 +5,7 @@ import { nextTick, onMounted, onUnmounted, ref, shallowRef, type ShallowRef } fr
 import type { Pack } from "../../domain/packs/types";
 import { openPdf } from "../../storage/pdf/render";
 import { getStore } from "../storage";
-import { bookOf, PagesError, type PagesFailure, type PdfPages } from "./pages";
+import { bookOf, localPageRole, PagesError, type PagesFailure, type PdfPages } from "./pages";
 
 /** How long after the last change of the panel's width the pages are drawn again. */
 const REDRAW_DELAY = 100;
@@ -38,6 +38,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
     queryPermission(options: { mode: "read" }): Promise<PermissionState>;
     requestPermission(options: { mode: "read" }): Promise<PermissionState>;
   };
+  const localRole = localPageRole(source.pack);
   let handle: ReadHandle | undefined;
   let generation = 0;
   let disposed = false;
@@ -123,10 +124,9 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
     opening = undefined;
     failure.value = undefined;
     let pdf: PdfPages | undefined;
-    const local = source.pack.id === "golitsynsky-9";
     try {
-      if (local) {
-        handle ??= (await (await getStore()).getPackDocuments(source.pack.id))?.exercises as
+      if (localRole) {
+        handle ??= (await (await getStore()).getPackDocuments(source.pack.id))?.[localRole] as
           ReadHandle | undefined;
         if (disposed || current !== generation) return;
         if (!handle) throw new PagesError("missing");
@@ -134,7 +134,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
           handle.queryPermission &&
           (await handle.queryPermission({ mode: "read" })) !== "granted"
         )
-          throw new PagesError("permission");
+          throw new PagesError(localRole === "exercises" ? "permission" : "failed");
         if (disposed || current !== generation) return;
         if (book.value) pdf = book.value;
         else {
@@ -154,7 +154,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
         }
       } else pdf = await bookOf(source.pack);
       if (disposed || current !== generation) {
-        if (local && pdf !== book.value) pdf.destroy();
+        if (localRole && pdf !== book.value) pdf.destroy();
         return;
       }
       book.value = pdf;
@@ -163,7 +163,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
       await nextTick();
       if (!disposed && current === generation) observe();
     } catch (error) {
-      if (local && pdf && (pdf !== book.value || (!disposed && current === generation))) {
+      if (localRole && pdf && (pdf !== book.value || (!disposed && current === generation))) {
         pdf.destroy();
         if (pdf === book.value) book.value = undefined;
       }
@@ -214,7 +214,7 @@ export function usePageDrawing(source: Drawn, view: Readonly<ShallowRef<HTMLElem
     disposed = true;
     generation++;
     opening?.abort();
-    if (source.pack.id === "golitsynsky-9") book.value?.destroy();
+    if (localRole) book.value?.destroy();
     observer?.disconnect();
     resizer?.disconnect();
     clearTimeout(redrawTimer);

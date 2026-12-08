@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
+import { attemptOf, packOf } from "../../storage/db/db.fixture";
 import { verifyOwn } from "../../storage/pdf/verify-own";
 import { getStore } from "../storage";
 import * as storage from "../storage";
@@ -19,6 +20,11 @@ import {
 
 vi.mock("../../storage/pdf/verify-own", () => ({
   verifyOwn: vi.fn<() => Promise<undefined>>().mockResolvedValue(undefined),
+}));
+const readOwnPack = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
+vi.mock("../own/add-own", () => ({
+  readOwnPack,
+  OwnPackError: class extends Error {},
 }));
 
 const openFile = vi.fn<() => Promise<FileSystemFileHandle[]>>();
@@ -78,7 +84,7 @@ it("@req PROD-002 @req PACK-005 the form keeps complete selection, rejects a par
 });
 
 it.each(["essential-4", "english-4"] as const)(
-  "@req PACK-005 %s explains that study is unavailable after reopening the saved selection",
+  "@req PACK-005 %s offers import after reopening the saved selection",
   async (edition) => {
     await today();
     await form();
@@ -91,10 +97,46 @@ it.each(["essential-4", "english-4"] as const)(
     await today();
     await form();
     expect(document.body.textContent).toContain("book.pdf");
-    expect(document.body.textContent).toContain(
-      "Упражнения из этих файлов станут доступны, когда появится чтение книг.",
+    expect(buttonsNamed("Прочитать и добавить")).toHaveLength(1);
+  },
+);
+
+it.each(["essential-4", "english-4"] as const)(
+  "@req PACK-001 @req PACK-005 @req PACK-006 %s retries a refused import and keeps progress on reimport",
+  async (edition) => {
+    const store = await seededStore();
+    const pack = { ...packOf(edition), license: "MIT" };
+    readOwnPack.mockResolvedValue(pack);
+    await today();
+    await form();
+    changeEdition(edition);
+    openFile.mockResolvedValueOnce([file("book.pdf")]);
+    await click(buttonNamed("Выбрать PDF книги"));
+    await click(buttonNamed("Сохранить выбор"));
+    await vi.waitFor(() => expect(buttonsNamed("Прочитать и добавить")).toHaveLength(1));
+    const put = vi.spyOn(store, "putOwnPack").mockRejectedValueOnce(new StorageError("quota"));
+    await click(buttonNamed("Прочитать и добавить"));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Не удалось добавить книгу"),
     );
-    expect(buttonsNamed("Прочитать и добавить")).toHaveLength(0);
+    expect(await store.getPacks()).not.toContainEqual(pack);
+    expect((await store.getOwnBook())?.edition).toBe(edition);
+    await click(buttonNamed("Прочитать и добавить"));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
+    );
+    const attempt = attemptOf(1, { "1": "ok" }, edition);
+    await store.appendAttempt(attempt);
+    await click(buttonNamed("Прочитать и добавить"));
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
+    );
+    expect(
+      (await store.getPacks()).filter((item) => JSON.stringify(item) === JSON.stringify(pack)),
+    ).toHaveLength(1);
+    expect(await store.getPackDocuments(edition)).toEqual({ book: file("book.pdf") });
+    expect(await store.getAttempts(edition, "1.1")).toEqual([attempt]);
   },
 );
 

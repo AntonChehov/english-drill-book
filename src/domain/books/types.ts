@@ -1,6 +1,7 @@
 // What a reader gets from a PDF and what it gives back.
 
 import type { Pack } from "../packs/types";
+import type { TextRun } from "./lines";
 
 /** One line of text as printed: its words, where it starts and the size of its font. */
 export interface Line {
@@ -18,6 +19,7 @@ export interface PageText {
   /** Page number in the document, from 1. */
   readonly page: number;
   readonly lines: readonly Line[];
+  readonly runs?: readonly TextRun[];
 }
 
 /** The document a pack is read from, as `source.documents` records it. */

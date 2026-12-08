@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { PageText } from "../../domain/books/types";
 import { extractText } from "./extract";
@@ -35,5 +36,37 @@ describe("extractText", () => {
   it("refuses a file that is not a PDF", async () => {
     const bytes = new TextEncoder().encode("not a PDF at all");
     await expect(extractText(pdfjs, bytes)).rejects.toThrow("Invalid PDF structure");
+  });
+
+  it("@req PACK-005 reads same-baseline key columns in column order", async () => {
+    const document = await PDFDocument.create();
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const page = document.addPage([600, 800]);
+    for (const [text, x, y] of [
+      ["first top", 40, 700],
+      ["first bottom", 40, 680],
+      ["second top", 240, 700],
+      ["second bottom", 240, 680],
+      ["third top", 440, 700],
+    ] as const)
+      page.drawText(text, { x, y, size: 10, font });
+    const bytes = await document.save();
+    const pages = await extractText(pdfjs, bytes, undefined, [
+      { from: 1, to: 1, boundaries: [200, 400] },
+    ]);
+    expect(pages[0]?.lines.map(({ text }) => text)).toEqual([
+      "first top",
+      "first bottom",
+      "second top",
+      "second bottom",
+      "third top",
+    ]);
+    expect(pages[0]?.runs?.filter(({ text }) => text.trim()).map(({ text }) => text)).toEqual([
+      "first top",
+      "first bottom",
+      "second top",
+      "second bottom",
+      "third top",
+    ]);
   });
 });

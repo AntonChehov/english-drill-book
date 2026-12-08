@@ -2,6 +2,7 @@ import type { DocumentRole } from "../../domain/books/own";
 import type { PageText } from "../../domain/books/types";
 import { sha256Hex } from "../digest";
 import { loadPdfText } from "./text";
+import type { ColumnRegion } from "./extract";
 
 export class OwnPdfError extends Error {
   constructor(
@@ -17,6 +18,7 @@ export async function readOwnPdf(
   role: DocumentRole,
   handle: FileSystemFileHandle,
   expected: string,
+  columns?: readonly ColumnRegion[],
 ): Promise<PageText[]> {
   let bytes: Uint8Array<ArrayBuffer>;
   try {
@@ -27,7 +29,7 @@ export async function readOwnPdf(
     throw new OwnPdfError(role, "read");
   }
   try {
-    const pages = await loadPdfText(bytes);
+    const pages = await loadPdfText(bytes, columns);
     if (!pages.some(({ lines }) => lines.length)) throw new Error("empty text");
     return pages;
   } catch {

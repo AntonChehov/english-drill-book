@@ -3,6 +3,7 @@
 // without reloading the page.
 
 import { demoBooks } from "../../domain/books/demo/profiles";
+import { editions } from "../../domain/books/own";
 import type { Pack, PageRef, Unit } from "../../domain/packs/types";
 import { openPdf, type PdfPages } from "../../storage/pdf/render";
 import { PdfLibraryLoadError } from "../../storage/pdf/text";
@@ -32,6 +33,11 @@ const opened = new Map<string, Promise<PdfPages>>();
 /** The file of the app that holds the pages of `pack`: a demo book's PDF. */
 export function fileOf(pack: Pick<Pack, "id">): string | undefined {
   return demoBooks.find((book) => book.profile.id === pack.id)?.file;
+}
+
+/** The saved own-book document that contains the study pages. */
+export function localPageRole(pack: Pick<Pack, "id"> | undefined) {
+  return editions.find(({ id }) => id === pack?.id)?.roles[0];
 }
 
 async function open(file: string): Promise<PdfPages> {
@@ -74,13 +80,13 @@ export function pageNumbers(pages: readonly PageRef[] | undefined, role = "book"
 
 /** The page numbers of `pages` in the document the pages of `pack` are drawn from. */
 export function pagesOf(pages: readonly PageRef[] | undefined, pack: Pack | undefined): number[] {
-  return pageNumbers(pages, pack?.id === "golitsynsky-9" ? "exercises" : "book");
+  return pageNumbers(pages, localPageRole(pack) ?? "book");
 }
 
 /** Existing imported packs carry their page references on each exercise. */
 export function unitPages(unit: Unit | undefined, pack: Pack | undefined): number[] {
   return pagesOf(
-    pack?.id === "golitsynsky-9"
+    localPageRole(pack) === "exercises"
       ? unit?.exercises.flatMap((exercise) => exercise.pages ?? [])
       : unit?.pages,
     pack,

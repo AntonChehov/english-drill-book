@@ -12,7 +12,7 @@ import FailureBoundary from "../components/FailureBoundary";
 import { appName } from "../router";
 import ExerciseBlock from "./ExerciseBlock.vue";
 import { blockIdOf, fieldBeingEdited } from "./focus";
-import { fileOf, pagesOf, unitPages } from "./pages";
+import { fileOf, localPageRole, pagesOf, unitPages } from "./pages";
 import { useStudyPreferences, type Panel } from "./preferences";
 import SourcePages from "./SourcePages.vue";
 import SplitSeparator from "./SplitSeparator.vue";
@@ -101,7 +101,7 @@ async function restore(side: Panel) {
 function exercisePage(entry: ExerciseEntry) {
   if (
     pack.value === undefined ||
-    (fileOf(pack.value) === undefined && pack.value.id !== "golitsynsky-9")
+    (fileOf(pack.value) === undefined && localPageRole(pack.value) === undefined)
   )
     return;
   return pagesOf(entry.exercise.pages, pack.value).find((page) => pages.value.includes(page));

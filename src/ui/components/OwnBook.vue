@@ -138,7 +138,7 @@ async function importBook() {
     const selection = await (await getStore()).getOwnBook();
     if (
       !selection ||
-      selection.edition !== "golitsynsky-9" ||
+      selection.edition !== savedEdition.value ||
       missingRoles(selection.edition, selection.documents).length
     ) {
       error.value = "Сохранённый выбор изменился. Откройте форму заново.";
@@ -146,7 +146,7 @@ async function importBook() {
     }
     const { readOwnPack, OwnPackError } = await import("../own/add-own");
     try {
-      const pack = await readOwnPack(selection.documents);
+      const pack = await readOwnPack(selection);
       await library.addOwn(pack, selection.documents);
       if (active) message.value = "Книга добавлена в библиотеку.";
     } catch (caught) {
@@ -206,10 +206,7 @@ async function clear() {
         Добавить свою книгу
       </button>
       <form v-else @submit.prevent="save">
-        <p v-if="edition === 'golitsynsky-9'">
-          Сохраните выбор, чтобы прочитать поддерживаемое издание.
-        </p>
-        <p v-else>Упражнения из этих файлов станут доступны, когда появится чтение книг.</p>
+        <p>Сохраните выбор, чтобы прочитать поддерживаемое издание.</p>
         <label for="own-edition">Издание</label>
         <select
           id="own-edition"
@@ -237,7 +234,7 @@ async function clear() {
         <div class="actions">
           <button ref="saveButton" type="submit" :aria-disabled="busy">Сохранить выбор</button>
           <button
-            v-if="savedEdition === 'golitsynsky-9' && edition === 'golitsynsky-9'"
+            v-if="savedEdition && edition === savedEdition"
             type="button"
             :aria-disabled="busy"
             aria-describedby="own-import-description"
@@ -250,10 +247,7 @@ async function clear() {
           </button>
           <button type="button" :disabled="busy" @click="close">Закрыть</button>
         </div>
-        <p
-          v-if="savedEdition === 'golitsynsky-9' && edition === 'golitsynsky-9'"
-          id="own-import-description"
-        >
+        <p v-if="savedEdition && edition === savedEdition" id="own-import-description">
           Будут прочитаны файлы из сохранённого выбора.
         </p>
       </form>

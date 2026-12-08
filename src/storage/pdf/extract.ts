@@ -7,6 +7,12 @@ import type { PageText } from "../../domain/books/types";
 export type PdfJs = Pick<typeof import("pdfjs-dist"), "getDocument">;
 type PdfWorker = InstanceType<typeof import("pdfjs-dist").PDFWorker>;
 
+export interface ColumnRegion {
+  readonly from: number;
+  readonly to: number;
+  readonly boundaries: readonly number[];
+}
+
 /** Coordinates are kept to a hundredth of a point, so the same file gives the same numbers. */
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -19,6 +25,7 @@ export async function extractText(
   pdfjs: PdfJs,
   data: Uint8Array,
   worker?: PdfWorker,
+  columns: readonly ColumnRegion[] = [],
 ): Promise<PageText[]> {
   const task = pdfjs.getDocument({
     data,
@@ -49,7 +56,15 @@ export async function extractText(
           size: round(Math.hypot(c, d)),
         });
       }
-      pages.push({ page: number, lines: linesFromRuns(runs) });
+      const region = columns.find(({ from, to }) => number >= from && number <= to);
+      const lines = region
+        ? [Number.NEGATIVE_INFINITY, ...region.boundaries].flatMap((start, index, starts) =>
+            linesFromRuns(
+              runs.filter(({ x }) => x >= start && x < (starts[index + 1] ?? Infinity)),
+            ),
+          )
+        : linesFromRuns(runs);
+      pages.push({ page: number, lines, ...(columns.length && { runs }) });
       page.cleanup();
     }
     return pages;
