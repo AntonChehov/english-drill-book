@@ -99,6 +99,35 @@ test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 import
   ).toHaveAttribute("lang", "ru");
   const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
   expect(after - before).toBeLessThan(5_000_000);
+  await page.evaluate(() => {
+    const original = File.prototype.slice;
+    File.prototype.slice = function (...args) {
+      const blob = original.apply(this, args);
+      const read = blob.arrayBuffer.bind(blob);
+      blob.arrayBuffer = async () => {
+        const state = window as unknown as {
+          rangeStarted?: boolean;
+          rangeFinished?: boolean;
+          releaseRange?: () => void;
+        };
+        state.rangeStarted = true;
+        await new Promise<void>((resolve) => (state.releaseRange = resolve));
+        const result = await read();
+        state.rangeFinished = true;
+        return result;
+      };
+      File.prototype.slice = original;
+      return blob;
+    };
+  });
+  await page.getByRole("link", { name: /Раздел 1\./u }).click();
+  await page.waitForFunction(() => (window as unknown as { rangeStarted?: boolean }).rangeStarted);
+  await page.getByRole("link", { name: "Библиотека" }).click();
+  await expect(page).toHaveURL(/#\/library/);
+  await page.evaluate(() => (window as unknown as { releaseRange: () => void }).releaseRange());
+  await page.waitForFunction(
+    () => (window as unknown as { rangeFinished?: boolean }).rangeFinished,
+  );
   await page.getByRole("link", { name: /Раздел 1\./u }).click();
   await expect(page.locator(".task").first()).toHaveAttribute("lang", "ru");
   await expect(page.locator(".unit-bar .book")).toHaveAttribute("lang", "ru");
