@@ -93,3 +93,16 @@ Verdict: approved
 Fix of F4: Canceling an opening rejects the caller promptly. Local range startup can finish before disposal, with a one-second fallback that terminates a stalled dedicated worker. An opened document still uses the normal PDF.js shutdown handshake. Headless Chromium reached both Library and Today with no uncaught exceptions and terminated the worker in all four runs with 300 ms and 1600 ms range delays.
 
 Reviewed the full diff at `318ab481362d014507b008b6dd5d52d0ce0c43e6`. All 58 targeted unit tests and 11 Chromium tests passed. They cover cancellation and reopening, picker focus, import, progress preservation and offline Study for all three editions.
+
+## Round 6
+
+Reviewed: 10bbe0779b99
+Verdict: approved
+
+### Notes
+
+I am a fresh agent for this round. The previous reviewer could not be resumed.
+
+Since round 5 only `d2a9d31` changed the change, rewording PROD-002 and PACK-005 in the delta specs. Every condition of the previous wording remains, in the requirement body or in a new scenario. PROD-002 keeps Today on first launch with both offers equal and one action each, the demo never offered after an own book, a demo added earlier kept and removable, the direct form from Today with no own book, the add action only through «Библиотека» otherwise, and the navigation link with study links. PACK-005 keeps the three editions, both Golitsynsky PDFs, saved selections as references to the device files, unchanged books and progress on save, the «Базовый уровень» and «Средний уровень» labels with red and blue, the form's control styles, rows, visible focus and actions, the selector limited to editions without a stored pack, and the update and explanation when all editions are added. No code or test changed, so behaviour still matches. Both IDs are still named by unit and Chromium tests, including `src/ui/views/Today.test.ts`, `src/ui/views/OwnBook.test.ts` and `e2e/own-book.spec.ts` (C-11). `openspec validate own-book-library --strict` passes. The rest of the diff is as approved in round 5.
+
+Reviewed the full diff at `d2a9d31ee5d064653814572447e3ad0f485a337d`.
