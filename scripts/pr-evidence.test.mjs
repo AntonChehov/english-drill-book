@@ -7,6 +7,7 @@ import {
   checkEvidence,
   exemption,
   isReleasePullRequest,
+  isDocumentationPullRequest,
   parseDescription,
   parseProductIds,
   report,
@@ -474,6 +475,79 @@ describe("parsing", () => {
 
   it("ignores the marker of a comment quoted inside another", () => {
     expect(checksOf({ comment: { body: `> ${markerFor(head)}` } })).toEqual([5]);
+  });
+});
+
+describe("explanatory documentation pull requests", () => {
+  const docs = {
+    description: description({ change: "", requirements: "## Requirements\n\nNone.\n" }),
+    changedFiles: ["README.md", "docs/how-it-works.md"],
+    archive: undefined,
+    comment: undefined,
+    metrics: undefined,
+    comparison: undefined,
+  };
+
+  it("accepts both explanatory files without a change, review, archive or metrics", () => {
+    expect(isDocumentationPullRequest(docs.changedFiles)).toBe(true);
+    expect(problemsOf(docs)).toEqual([]);
+    expect(problemsOf({ ...docs, changedFiles: ["README.md"] })).toEqual([]);
+    expect(problemsOf({ ...docs, changedFiles: ["docs/how-it-works.md"] })).toEqual([]);
+  });
+
+  it("retains description, requirements and head freshness checks", () => {
+    expect(checksOf({ ...docs, description: "" })).toEqual([1, 2]);
+    expect(
+      checksOf({
+        ...docs,
+        description: description({ requirements: "## Requirements\n\nNone.\n" }),
+      }),
+    ).toEqual([1]);
+    expect(checksOf({ ...docs, description: description({ change: "" }) })).toEqual([2]);
+    expect(
+      checksOf({
+        ...docs,
+        description: description({ change: "", requirements: "## Requirements\n\n- PROD-001\n" }),
+      }),
+    ).toEqual([2]);
+    expect(checksOf({ ...docs, latestSha: "f".repeat(40) })).toEqual([5]);
+  });
+
+  it("does not exempt policy files, source changes, renames or unknown file lists", () => {
+    for (const files of [
+      ["docs/constitution.md"],
+      ["docs/process.md"],
+      ["docs/product/requirements.md"],
+      ["docs/decisions/one.md"],
+      ["openspec/changes/x/tasks.md"],
+      ["scripts/pr-evidence.mjs"],
+      [".github/workflows/pull-request.yml"],
+      ["README.md", "src/ui/App.vue"],
+      ["src/ui/App.vue", "README.md"],
+      [],
+    ]) {
+      expect(isDocumentationPullRequest(files)).toBe(false);
+    }
+    expect(isDocumentationPullRequest(undefined)).toBe(false);
+    const renamed = parseNameStatus("D\0src/ui/App.vue\0A\0README.md\0").map(({ path }) => path);
+    expect(isDocumentationPullRequest(renamed)).toBe(false);
+    expect(checksOf({ ...docs, changedFiles: ["docs/constitution.md"] })).toEqual([1, 3, 4]);
+    expect(checksOf({ ...docs, changedFiles: ["README.md", "scripts/pr-evidence.mjs"] })).toEqual([
+      1, 3, 4, 5, 6,
+    ]);
+  });
+
+  it("reports waived checks without claiming a review or archive passed", () => {
+    const markdown = report([], { documentation: true, noCode: true });
+    expect(markdown).toContain("| 1 | Description | passed |");
+    expect(markdown).toContain("| 2 | Requirements | passed |");
+    expect(markdown).toContain(
+      "| 3 | Review record | not applicable: explanatory documentation only |",
+    );
+    expect(markdown).toContain(
+      "| 4 | Reviewed content | not applicable: explanatory documentation only |",
+    );
+    expect(markdown).toContain("| 7 | Archive | not applicable: explanatory documentation only |");
   });
 });
 
