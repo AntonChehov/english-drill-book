@@ -39,3 +39,20 @@ The learner SHALL pick an edition and select their own PDF: Essential Grammar in
 - **THEN** it disappears from the choices without refreshing the page
 - **AND** if its pack is later removed, the edition is offered again
 
+### Requirement: PACK-005 Local Murphy pack construction
+
+The app SHALL build and validate a pack, keys included, on the device from the learner's verified Essential Grammar in Use (4th) or English Grammar in Use (4th) PDF. A successful import SHALL add that edition to the library and retain a reference to its PDF. A failed import SHALL leave the saved selection, added books and progress intact.
+
+#### Scenario: A saved file changes before import
+
+- **GIVEN** the learner saved a matching Murphy PDF
+- **WHEN** the file no longer matches the edition at import
+- **THEN** the app reports the mismatch and adds nothing
+
+#### Scenario: Importing the same edition again
+
+- **GIVEN** the learner completed an exercise in an imported Murphy book
+- **WHEN** the learner reloads the app and tries to add the same edition
+- **THEN** the edition is absent from the choices and the library has one entry for it
+- **AND** opening the completed exercise shows its progress intact
+

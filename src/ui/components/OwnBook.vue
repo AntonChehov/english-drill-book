@@ -36,6 +36,7 @@ const editionInput = useTemplateRef<HTMLSelectElement>("editionInput");
 const saveButton = useTemplateRef<HTMLButtonElement>("saveButton");
 const clearButton = useTemplateRef<HTMLButtonElement>("clearButton");
 const importButton = useTemplateRef<HTMLButtonElement>("importButton");
+const form = useTemplateRef<HTMLFormElement>("form");
 const heading = useTemplateRef<HTMLElement>("heading");
 const current = computed(() => editions.find((item) => item.id === edition.value)!);
 const available = computed(() =>
@@ -93,14 +94,14 @@ watch(
 );
 watch(available, async (items) => {
   if (!opened.value || items.some((item) => item.id === edition.value)) return;
-  const focused = document.activeElement === editionInput.value;
+  const focused = form.value?.contains(document.activeElement) ?? false;
   revision++;
   documents.value = {};
   attempted.value = false;
   if (items.length) edition.value = items[0]!.id;
   else opened.value = false;
   await nextTick();
-  if (focused && !busy.value) {
+  if (focused && !busy.value && document.activeElement === document.body) {
     if (items.length) editionInput.value?.focus();
     else heading.value?.focus();
   }
@@ -112,7 +113,13 @@ async function close() {
   await nextTick();
   action.value?.focus();
 }
-function changeEdition() {
+function changeEdition(event: Event) {
+  const input = event.target as HTMLSelectElement;
+  if (library.status !== "ready") {
+    input.value = edition.value;
+    return;
+  }
+  edition.value = input.value as EditionId;
   revision++;
   documents.value = {};
   attempted.value = false;
@@ -120,6 +127,7 @@ function changeEdition() {
   message.value = "";
 }
 async function choose(role: DocumentRole) {
+  if (library.status !== "ready") return;
   error.value = "";
   const currentRevision = ++revision;
   try {
@@ -136,7 +144,7 @@ async function choose(role: DocumentRole) {
   }
 }
 async function save() {
-  if (busy.value) return;
+  if (busy.value || library.status !== "ready") return;
   attempted.value = true;
   error.value = "";
   message.value = "";
@@ -170,7 +178,7 @@ async function save() {
   }
 }
 async function importBook() {
-  if (busy.value) return;
+  if (busy.value || library.status !== "ready") return;
   const focused = document.activeElement === importButton.value;
   busy.value = true;
   error.value = "";
@@ -247,7 +255,7 @@ async function clear() {
   <section class="own-books card" aria-labelledby="own-books-heading">
     <h2 id="own-books-heading" ref="heading" tabindex="-1">Свои книги</h2>
     <p v-if="!supported">Выбор файлов доступен в Chrome и Edge на компьютере.</p>
-    <template v-else-if="library.status === 'ready'">
+    <template v-else-if="library.status === 'ready' || opened">
       <p v-if="!available.length">Все поддерживаемые книги добавлены.</p>
       <button
         v-else-if="!opened"
@@ -259,14 +267,15 @@ async function clear() {
       >
         Добавить свою книгу
       </button>
-      <form v-else @submit.prevent="save">
+      <form v-else ref="form" @submit.prevent="save">
         <p>Сохраните выбор, чтобы прочитать поддерживаемое издание.</p>
         <label for="own-edition">Издание</label>
         <select
           id="own-edition"
           ref="editionInput"
-          v-model="edition"
+          :value="edition"
           :disabled="busy"
+          :aria-disabled="library.status !== 'ready' || undefined"
           @change="changeEdition"
         >
           <option v-for="item in available" :key="item.id" :value="item.id">
@@ -279,6 +288,7 @@ async function clear() {
             type="button"
             class="secondary"
             :disabled="busy"
+            :aria-disabled="library.status !== 'ready' || undefined"
             :aria-describedby="`own-file-${role}`"
             @click="choose(role)"
           >
@@ -294,7 +304,7 @@ async function clear() {
             ref="saveButton"
             :class="savedEdition === edition ? 'secondary' : 'action'"
             type="submit"
-            :aria-disabled="busy"
+            :aria-disabled="busy || library.status !== 'ready'"
           >
             Сохранить выбор
           </button>
@@ -303,7 +313,7 @@ async function clear() {
             ref="importButton"
             class="action"
             type="button"
-            :aria-disabled="busy"
+            :aria-disabled="busy || library.status !== 'ready'"
             aria-describedby="own-import-description"
             @click="importBook"
           >

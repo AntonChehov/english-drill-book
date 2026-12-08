@@ -131,6 +131,35 @@ it("@req PACK-005 says when all editions are installed", async () => {
   expect(buttonsNamed("Добавить свою книгу")).toHaveLength(0);
 });
 
+it("@req PACK-005 returns focus to the heading if a focused form disappears", async () => {
+  await mountApp("/library");
+  await demoChecked();
+  await click(buttonNamed("Добавить свою книгу"));
+  await vi.waitFor(() => expect(document.querySelector("#own-edition")).not.toBeNull());
+  buttonNamed("Выбрать PDF книги").focus();
+  useLibrary().unreadable = ["essential-4", "english-4", "golitsynsky-9"].map((id) => ({
+    id,
+    title: id,
+  }));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(document.querySelector("#own-books-heading")),
+  );
+});
+
+it("@req PACK-005 returns focus to the selector if an unavailable edition removes the focused file control", async () => {
+  await mountApp("/library");
+  await demoChecked();
+  await click(buttonNamed("Добавить свою книгу"));
+  await vi.waitFor(() => expect(document.querySelector("#own-edition")).not.toBeNull());
+  changeEdition("golitsynsky-9");
+  await vi.waitFor(() => expect(buttonsNamed("Выбрать PDF ключей")).toHaveLength(1));
+  buttonNamed("Выбрать PDF ключей").focus();
+  useLibrary().unreadable = [{ id: "golitsynsky-9", title: "unreadable" }];
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(document.querySelector("#own-edition")),
+  );
+});
+
 it.each(["essential-4", "english-4"] as const)(
   "@req PACK-001 @req PACK-005 @req PACK-006 %s retries a refused import and hides an installed edition",
   async (edition) => {
@@ -164,6 +193,15 @@ it.each(["essential-4", "english-4"] as const)(
       (await store.getPacks()).filter((item) => JSON.stringify(item) === JSON.stringify(pack)),
     ).toHaveLength(1);
     expect(await store.getPackDocuments(edition)).toEqual({ book: file("book.pdf") });
+    expect(await store.getAttempts(edition, "1.1")).toEqual([attempt]);
+    resetApp();
+    await mountApp("/library?add=1");
+    await demoChecked();
+    await vi.waitFor(() => expect(document.querySelector("#own-edition")).not.toBeNull());
+    expect(document.querySelector(`#own-edition option[value="${edition}"]`)).toBeNull();
+    expect(
+      (await store.getPacks()).filter((item) => (item as { id: string }).id === edition),
+    ).toHaveLength(1);
     expect(await store.getAttempts(edition, "1.1")).toEqual([attempt]);
   },
 );

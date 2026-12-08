@@ -31,6 +31,44 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("own book selection", () => {
+  test("@req PROD-002 @req PACK-005 library refresh keeps focus in the open form", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "showOpenFilePicker", { value: async () => [] });
+      const original = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
+        const request = original.apply(this, args);
+        if (this.name === "packs") {
+          this.transaction.addEventListener("complete", () => {
+            const state = window as unknown as { libraryRefreshes?: number };
+            state.libraryRefreshes = (state.libraryRefreshes ?? 0) + 1;
+          });
+        }
+        return request;
+      };
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+    const select = page.getByLabel("Издание");
+    const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
+    for (const control of [select, choose]) {
+      await control.focus();
+      const count = await page.evaluate(
+        () => (window as unknown as { libraryRefreshes?: number }).libraryRefreshes ?? 0,
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { libraryRefreshes?: number }).libraryRefreshes ?? 0,
+          ),
+        )
+        .toBeGreaterThan(count);
+      await expect(control).toBeFocused();
+    }
+  });
+
   test("@req PROD-002 @req PROD-007 @req DATA-001 @req PACK-005 keyboard selection preserves demo and progress without sending learner data", async ({
     page,
   }) => {

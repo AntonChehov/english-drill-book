@@ -18,6 +18,7 @@ test.describe("PROD-001 and PROD-008 hold for Study", () => {
     { name: /^English Drill Book$/, href: "#/" },
     { name: /^Сегодня$/, href: "#/" },
     { name: /^Темы$/, href: "#/topics" },
+    { name: /^Библиотека$/, href: "#/library" },
     { name: /^О приложении$/, href: "#/about" },
     { name: /^Раздел 1\. /, href: "#/study/demo-course/1" },
     { name: /^Раздел 2\. /, href: "#/study/demo-course/2" },
