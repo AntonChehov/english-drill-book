@@ -95,13 +95,14 @@ watch(
 watch(available, async (items) => {
   if (!opened.value || items.some((item) => item.id === edition.value)) return;
   const focused = form.value?.contains(document.activeElement) ?? false;
+  const importing = busy.value && document.activeElement === importButton.value;
   revision++;
   documents.value = {};
   attempted.value = false;
   if (items.length) edition.value = items[0]!.id;
   else opened.value = false;
   await nextTick();
-  if (focused && document.activeElement === document.body) {
+  if (focused && !(importing && items.length) && document.activeElement === document.body) {
     if (items.length && !busy.value) editionInput.value?.focus();
     else heading.value?.focus();
   }
@@ -220,7 +221,7 @@ async function importBook() {
   } finally {
     if (active && error.value) message.value = "";
     busy.value = false;
-    if (active && focused && !error.value) {
+    if (active && focused) {
       await nextTick();
       if (document.activeElement === document.body) {
         if (available.value.length) editionInput.value?.focus();

@@ -217,7 +217,7 @@ it.each(["essential-4", "english-4"] as const)(
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
     );
-    expect(document.activeElement).toBe(document.querySelector("#own-books-heading"));
+    expect(document.activeElement).toBe(document.querySelector("#own-edition"));
     const attempt = attemptOf(1, { "1": "ok" }, edition);
     await store.appendAttempt(attempt);
     expect(put).toHaveBeenCalledTimes(2);
