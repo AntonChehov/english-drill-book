@@ -57,6 +57,15 @@ export function isReleasePullRequest({ headRef, author, botLogin, changedFiles }
   );
 }
 
+/** Only explanatory documents may omit the OpenSpec review and archive. */
+export function isDocumentationPullRequest(changedFiles) {
+  return (
+    Array.isArray(changedFiles) &&
+    changedFiles.length > 0 &&
+    changedFiles.every((file) => file === "README.md" || file === "docs/how-it-works.md")
+  );
+}
+
 const changesRoot = "openspec/changes/";
 const archiveRoot = "openspec/changes/archive/";
 /** An unticked task in any Markdown list: `- [ ]`, `* [ ]`, `+ [ ]`, `1. [ ]`, `1) [ ]`. */
@@ -194,6 +203,7 @@ export function parseProductIds(markdown) {
  */
 export function checkEvidence(input) {
   if (input.release) return [];
+  const documentation = isDocumentationPullRequest(input.changedFiles);
   const problems = [];
   const fail = (check, problem) => problems.push({ check, problem });
 
@@ -202,12 +212,20 @@ export function checkEvidence(input) {
   for (const name of description.missingSections)
     fail(1, `the description has no section "${name}"`);
   const change = description.change;
-  if (!change) fail(1, "the description has no line `Change: <name>`");
-  const known = change && (input.changes.includes(change) || input.archive?.change === change);
-  if (change && !known) fail(1, `openspec/changes/${change}/ does not exist`);
+  if (documentation && change)
+    fail(1, "documentation-only pull requests must not name an OpenSpec change");
+  if (!documentation && !change) fail(1, "the description has no line `Change: <name>`");
+  const known =
+    !documentation &&
+    change &&
+    (input.changes.includes(change) || input.archive?.change === change);
+  if (!documentation && change && !known) fail(1, `openspec/changes/${change}/ does not exist`);
 
   // 2. Requirements
-  if (description.requirementIds.length === 0 && !description.noRequirements) {
+  if (documentation) {
+    if (description.requirementIds.length > 0 || !description.noRequirements)
+      fail(2, "documentation-only pull requests must list `None` in Requirements");
+  } else if (description.requirementIds.length === 0 && !description.noRequirements) {
     fail(2, "the Requirements section lists no requirement ID and does not say `none`");
   }
   for (const id of description.requirementIds) {
@@ -217,12 +235,14 @@ export function checkEvidence(input) {
 
   // 3. Review record, and 4. reviewed content. Neither shows "passed" unless something was
   // read and compared.
-  const review = known ? reviewOf(input, change) : undefined;
-  if (!review) {
-    fail(3, messages.noChangeRecord());
-    fail(4, messages.noChangeContent());
-  } else {
-    for (const { check, problem } of reviewProblems(review)) fail(check, problem);
+  if (!documentation) {
+    const review = known ? reviewOf(input, change) : undefined;
+    if (!review) {
+      fail(3, messages.noChangeRecord());
+      fail(4, messages.noChangeContent());
+    } else {
+      for (const { check, problem } of reviewProblems(review)) fail(check, problem);
+    }
   }
 
   // 5. Screenshots, and 6. Numbers: not for a pull request that changes no file a build or
@@ -299,7 +319,7 @@ export function exemption(input) {
 /**
  * The Markdown of the job summary. `noCode` says that checks 5 and 6 did not apply.
  */
-export function report(problems, { exempt, review, noCode = false } = {}) {
+export function report(problems, { exempt, review, noCode = false, documentation = false } = {}) {
   if (exempt) return `### Evidence check (C-18)\n\nExempt: ${exempt}. The checks do not apply.\n`;
   const names = [
     "Description",
@@ -315,12 +335,16 @@ export function report(problems, { exempt, review, noCode = false } = {}) {
   lines.push("| | Check | Result |", "| ---: | --- | --- |");
   names.forEach((name, index) => {
     const own = problems.filter((entry) => entry.check === index + 1);
-    const notApplicable = noCode && (index === 4 || index === 5);
+    const notApplicable =
+      (noCode && (index === 4 || index === 5)) ||
+      (documentation && (index === 2 || index === 3 || index === 6));
     const result =
       own.length > 0
         ? own.map((entry) => entry.problem).join("<br>")
         : notApplicable
-          ? "not applicable: no file the build or tests read changed"
+          ? documentation && index !== 4 && index !== 5
+            ? "not applicable: explanatory documentation only"
+            : "not applicable: no file the build or tests read changed"
           : "passed";
     lines.push(`| ${index + 1} | ${name} | ${result} |`);
   });
@@ -431,12 +455,17 @@ async function main() {
   });
   const problems = checkEvidence(input);
   const exempt = exemption(input);
+  const documentation = isDocumentationPullRequest(input.changedFiles);
   const change = parseDescription(input.description).change;
   const markdown = report(problems, {
     exempt,
+    documentation,
     noCode: withoutCode(input.changedFiles),
     review:
-      !exempt && change && (input.changes.includes(change) || input.archive?.change === change)
+      !exempt &&
+      !documentation &&
+      change &&
+      (input.changes.includes(change) || input.archive?.change === change)
         ? reviewOf(input, change)
         : undefined,
   });
