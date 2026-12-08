@@ -94,3 +94,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-12-03 — M2 own-book import for Golitsynsky 9th edition (`parse-golitsynsky-pack`): build and validate the pack from the exercise and key PDFs on the device and retain both file references.
 - 2026-12-05 — M2 Study shows the saved Golitsynsky exercise PDF offline and can restore read access (DOC-001, DOC-007).
 - 2026-12-07 — M2 Study key corrections (`correct-study-keys`, PLAY-022): checked item keys can be corrected in Study; corrections regrade earlier checks, persist locally, and are included with progress in export.
+- 2026-12-08 — M2 own-book import for both fourth-edition Murphy books (`parse-murphy-packs`, pull request #54): build and validate each pack and its keys on the device and show the saved PDF in Study offline (PACK-005, DOC-001).

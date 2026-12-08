@@ -31,6 +31,13 @@ The pages panel SHALL show the pages the pack gives for the current unit or exer
 - **THEN** the panel shows the ordered, distinct exercise PDF pages referenced by the unit's exercises
 - **AND** activating an exercise number scrolls to its first page in the exercise PDF, even when its key is on a different page in the key PDF
 
+#### Scenario: Previously imported Murphy offline
+
+- **GIVEN** a Murphy edition was imported and its saved PDF is readable
+- **WHEN** the learner reloads offline and opens a unit
+- **THEN** the panel renders the unit's referenced pages from the saved file
+- **AND** activating an exercise number scrolls to its exercise page, even when the key is elsewhere in the same file
+
 ### Requirement: DOC-008 The demo needs a connection
 
 The demo books' pages SHALL be fetched from the app's own origin. Without a network connection the panel SHALL say that the demo needs one.
