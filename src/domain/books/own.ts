@@ -1,7 +1,22 @@
 export const editions = [
-  { id: "essential-4", title: "Essential Grammar in Use (4-е издание)", roles: ["book"] },
-  { id: "english-4", title: "English Grammar in Use (4-е издание)", roles: ["book"] },
-  { id: "golitsynsky-9", title: "Голицынский (9-е издание)", roles: ["exercises", "keys"] },
+  {
+    id: "essential-4",
+    title: "Essential Grammar in Use (4-е издание)",
+    roles: ["book"],
+    level: "Базовый уровень",
+  },
+  {
+    id: "english-4",
+    title: "English Grammar in Use (4-е издание)",
+    roles: ["book"],
+    level: "Средний уровень",
+  },
+  {
+    id: "golitsynsky-9",
+    title: "Голицынский (9-е издание)",
+    roles: ["exercises", "keys"],
+    level: undefined,
+  },
 ] as const;
 
 export type EditionId = (typeof editions)[number]["id"];

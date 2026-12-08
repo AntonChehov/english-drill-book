@@ -31,6 +31,44 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("own book selection", () => {
+  test("@req PROD-002 @req PACK-005 library refresh keeps focus in the open form", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "showOpenFilePicker", { value: async () => [] });
+      const original = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
+        const request = original.apply(this, args);
+        if (this.name === "packs") {
+          this.transaction.addEventListener("complete", () => {
+            const state = window as unknown as { libraryRefreshes?: number };
+            state.libraryRefreshes = (state.libraryRefreshes ?? 0) + 1;
+          });
+        }
+        return request;
+      };
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+    const select = page.getByLabel("Издание");
+    const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
+    for (const control of [select, choose]) {
+      await control.focus();
+      const count = await page.evaluate(
+        () => (window as unknown as { libraryRefreshes?: number }).libraryRefreshes ?? 0,
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { libraryRefreshes?: number }).libraryRefreshes ?? 0,
+          ),
+        )
+        .toBeGreaterThan(count);
+      await expect(control).toBeFocused();
+    }
+  });
+
   test("@req PROD-002 @req PROD-007 @req DATA-001 @req PACK-005 keyboard selection preserves demo and progress without sending learner data", async ({
     page,
   }) => {
@@ -58,11 +96,13 @@ test.describe("own book selection", () => {
     await page.getByRole("button", { name: "Закрыть" }).click();
     await expect(action).toBeFocused();
     await page.reload();
+    await page.getByRole("link", { name: "Сегодня" }).click();
     await expect(todayCard(page)).toContainText("сделано 1 из 3");
     await action.click();
     await expect(page.getByText("my-original.pdf")).toBeVisible();
     await page.getByRole("button", { name: "Удалить выбор" }).click();
     await expect(page.getByText("Выбор удалён")).toBeVisible();
+    await page.getByRole("link", { name: "Сегодня" }).click();
     await expect(todayCard(page)).toContainText("сделано 1 из 3");
     expect(
       requests.every(
@@ -107,7 +147,6 @@ test.describe("own selection offline", () => {
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await context.setOffline(true);
     await page.reload();
-    await page.getByRole("button", { name: "Добавить свою книгу" }).click();
     await expect(page.getByText("offline-original.pdf")).toBeVisible();
   });
 });
@@ -134,7 +173,6 @@ test("@req DATA-004 @req PACK-005 a replacement removes the saved confirmation a
   await expect(page.getByText("second.PDF")).toBeVisible();
   await expect(page.getByText("Выбор сохранён")).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
   await expect(page.getByText("first.pdf")).toBeVisible();
 });
 
@@ -232,7 +270,7 @@ test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Ente
       (window as unknown as { pendingTx: IDBTransaction }).pendingTx.abort();
     });
   const navigation = page.getByRole("link", { name: "Сегодня" });
-  await page.goto("/");
+  await page.goto("/#/library");
   const open = page.getByRole("button", { name: "Добавить свою книгу" });
   await mode("abort");
   await open.focus();
@@ -317,6 +355,7 @@ test("@req PACK-006 refuses a replacement and allows keyboard recovery", async (
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText("PDF книги: Файл не соответствует");
   await page.reload();
+  await page.getByRole("link", { name: "Сегодня" }).click();
   await expect(todayCard(page)).toContainText("сделано 1 из 3");
   await page.getByRole("button", { name: "Добавить свою книгу" }).click();
   await expect(page.getByText("first.pdf")).toBeVisible();
@@ -326,6 +365,5 @@ test("@req PACK-006 refuses a replacement and allows keyboard recovery", async (
   await page.keyboard.press("Enter");
   await expect(page.getByText("Выбор сохранён")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
   await expect(page.getByText("correct.pdf")).toBeVisible();
 });

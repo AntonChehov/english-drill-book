@@ -146,20 +146,46 @@ export async function openPdf(
     disableWorkerRendering: true,
   });
   let stopped = false;
+  let opening = true;
+  void task.promise.then(
+    () => (opening = false),
+    () => (opening = false),
+  );
   const stop = (reason: unknown = new DOMException("Closed", "AbortError")) => {
     if (stopped) return;
     stopped = true;
     lifecycleSignal?.removeEventListener("abort", abort);
     closed.abort(reason);
-    range?.abort();
-    // PDF.js must receive the worker's termination reply before the port is stopped.
-    void task
-      .destroy()
-      .catch(() => undefined)
-      .finally(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const dispose = (force = false) => {
+      if (disposed) return;
+      disposed = true;
+      clearTimeout(timer);
+      range?.abort();
+      if (force) {
+        // The dedicated port is gone; task.destroy() would wait for a reply it cannot receive.
         worker.destroy();
         port.terminate();
-      });
+        return;
+      }
+      // PDF.js must receive the worker's termination reply before the port is stopped.
+      void task
+        .destroy()
+        .catch(() => undefined)
+        .finally(() => {
+          worker.destroy();
+          port.terminate();
+        });
+    };
+    if (range && opening) {
+      // PDF.js can throw in its worker if terminated during startup; bound the wait for a stalled file.
+      timer = setTimeout(() => dispose(true), 1000);
+      void task.promise.then(
+        () => dispose(),
+        () => dispose(),
+      );
+    } else dispose();
   };
   const abort = () => stop(lifecycleSignal?.reason);
   lifecycleSignal?.addEventListener("abort", abort, { once: true });

@@ -59,6 +59,7 @@ onUnmounted(() => {
         <ul class="sections">
           <li><RouterLink class="section" to="/">Сегодня</RouterLink></li>
           <li><RouterLink class="section" to="/topics">Темы</RouterLink></li>
+          <li><RouterLink class="section" to="/library">Библиотека</RouterLink></li>
           <li><RouterLink class="section" to="/about">О приложении</RouterLink></li>
         </ul>
       </nav>

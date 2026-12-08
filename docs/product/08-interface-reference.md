@@ -18,7 +18,7 @@ On a clean start, two equally prominent cards offer the demo and explain that ad
 
 With the demo added, its program is active: a goal card shows the current level and level ladder, and a Today card shows the topic, its status, the course unit and exercise links. A daily checklist and the book cards follow. Each book card lists its units and done counts. **Убрать демо** asks for confirmation inline before deleting the demo and its progress.
 
-Own books are listed alongside the demo when both are stored. Without the demo there is no program: Today lists the own books and their units, without the goal, Today or checklist cards. Once an own book is stored, the demo is no longer offered.
+Own books are listed alongside the demo when both are stored. Without the demo there is no program: Today lists the own books and their units, without the goal, Today or checklist cards. Once an own book is stored, the demo is no longer offered and adding books is available from the Library section.
 
 ## Темы (Topics)
 
