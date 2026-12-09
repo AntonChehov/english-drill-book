@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import map from "./coach-map.json";
-import weak from "./coach-weak-map.json";
+import map from "./coach-data/coach-map.json";
+import weak from "./coach-data/coach-weak-map.json";
 import { coachTopics } from "./coach";
 import { golitsynskyProfile } from "../books/golitsynsky/reader";
 

@@ -1,5 +1,5 @@
-import map from "./coach-map.json";
-import weakMap from "./coach-weak-map.json";
+import map from "./coach-data/coach-map.json";
+import weakMap from "./coach-data/coach-weak-map.json";
 import { topicProgress } from "./progress";
 import type { Topic } from "./types";
 
