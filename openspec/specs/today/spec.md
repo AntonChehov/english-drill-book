@@ -75,7 +75,7 @@ Today's topic SHALL be the focus topic if one is set and not passed; otherwise t
 
 ### Requirement: PROG-006 What Today shows
 
-Today SHALL show: the goal, the current level on the scale with the share of each level, today's topic with its lead unit and supplements and their states, and the daily checklist.
+Today SHALL show the demo goal, level ladder with shares, topic exercise states and daily checklist. For Coach, it SHALL show the selected Murphy book's passed count and today's topic (PROG-005), exercise states, Study links to the lead unit and available drills, and a resume action at the first unfinished required exercise. Weaker matches SHALL keep links and show a visible note. Coach SHALL share the checklist without a goal or level ladder.
 
 #### Scenario: A fresh start
 
@@ -92,19 +92,19 @@ Today SHALL show: the goal, the current level on the scale with the share of eac
 
 #### Scenario: Steps lead to Study
 
-- **GIVEN** Today shows topic 1 and nothing is done
+- **GIVEN** Today shows demo topic 1 and nothing is done
 - **WHEN** the learner chooses «Открыть раздел», exercise 1.2 of step 1, or «Упр. 1.2» of step 2
 - **THEN** Study opens in the same window at exercise 1.1 of the course, at exercise 1.2 of the course, or at exercise 1.2 of the drill book
 
 #### Scenario: The main action goes where the topic goes on
 
-- **GIVEN** exercise 1.1 of the course is done
+- **GIVEN** demo exercise 1.1 of the course is done
 - **WHEN** the learner chooses «Открыть раздел»
 - **THEN** Study opens at exercise 1.2 of the course; once unit 1 of the course and drill 1.1 are done, it opens at exercise 1.2 of the drill book
 
 #### Scenario: More drills than needed
 
-- **GIVEN** the three drill exercises of topic 1 are done and none of its course unit
+- **GIVEN** the three drill exercises of demo topic 1 are done and none of its course unit
 - **WHEN** Today is shown
 - **THEN** step 2 reads «сделано 2 из 2 нужных», not «3 из 2»
 
@@ -116,19 +116,31 @@ Today SHALL show: the goal, the current level on the scale with the share of eac
 
 #### Scenario: Not by colour alone
 
-- **GIVEN** exercise 1.1 of the course is done and 1.2 is not
+- **GIVEN** demo exercise 1.1 of the course is done and 1.2 is not
 - **WHEN** Today is shown
 - **THEN** each exercise link says by a sign and its accessible name whether it is done, and each level's share is given as text beside its bar
 
 #### Scenario: The checklist when the program is complete
 
-- **GIVEN** every topic is passed
+- **GIVEN** every demo topic is passed
 - **WHEN** Today is shown
 - **THEN** it says the program is complete and still shows «Другие дела дня»
 
+#### Scenario: A finished Murphy book beside an unfinished one
+
+- **GIVEN** both Murphy books are added and all topics in the selected book are passed
+- **WHEN** Today is shown
+- **THEN** the Coach shows that book as complete and keeps the checklist, without recommending a topic from the other book
+
+#### Scenario: Today's unit has a weaker match
+
+- **GIVEN** the selected Murphy unit is one of the 16 weaker matches with available drills
+- **WHEN** Today shows that unit
+- **THEN** its lead work and progress, Golitsynsky drill links, and a visible note «Тема может не совпадать с упражнениями» are shown
+
 ### Requirement: PROG-013 One active program
 
-Exactly one program SHALL be active at a time. With no active program, Today SHALL offer the units of the added books directly. With no books added there SHALL be no program and Today SHALL show only the offers of PROD-002.
+At most one program SHALL be active at a time. The Coach is not a second active program: it SHALL be shown when a Murphy book is added, using one installed Murphy edition selected by the learner, and SHALL remember the choice across reloads. With no active program, Today SHALL offer the units of the added books directly. With no books added, Today SHALL show only the offers of PROD-002.
 
 #### Scenario: The demo program is active with the demo books
 
@@ -140,19 +152,25 @@ Exactly one program SHALL be active at a time. With no active program, Today SHA
 
 - **GIVEN** an own book is stored and the demo is not
 - **WHEN** Today is shown
-- **THEN** its units are listed with their done counts, with no goal card and no today card
+- **THEN** its units are listed with their done counts, with no goal card, and the Coach is shown only if a Murphy book is stored
 
 #### Scenario: The demo removed beside an own book
 
 - **GIVEN** the demo and an own book are stored
 - **WHEN** the demo is removed
-- **THEN** the goal and today cards are gone and the own book's units stay
+- **THEN** the demo goal and today cards are gone and the own book's units stay; any Murphy Coach stays
 
 #### Scenario: No books, no program
 
 - **GIVEN** a clean browser
 - **WHEN** Today is shown
 - **THEN** there is no goal card and no today card, only the offers of PROD-002
+
+#### Scenario: One book selected while the demo is installed
+
+- **GIVEN** both Murphy books and the demo are installed
+- **WHEN** the learner selects the other Murphy book and reloads Today
+- **THEN** only the chosen Murphy book appears in the Coach, the demo remains unchanged, and the daily checklist appears once
 
 ### Requirement: PROG-009 The daily checklist
 
