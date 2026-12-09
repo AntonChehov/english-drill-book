@@ -7,6 +7,8 @@ import { RouterLink, useRouter } from "vue-router";
 import type { Topic } from "../../domain/programs";
 import { chooseFocus, useProgram, useStoredProgress } from "../demo/program";
 import LibraryFailure from "../components/LibraryFailure.vue";
+import CoachTopics from "../components/CoachTopics.vue";
+import { coachBooks } from "../../domain/programs/coach";
 import { useLibrary } from "../library/library";
 import { noteStorageFailure } from "../storage";
 
@@ -15,6 +17,9 @@ const router = useRouter();
 const library = useLibrary();
 const demoBooks = useStoredProgress();
 const { program, leadUnit, progress, today } = useProgram(() => demoBooks.value ?? []);
+const hasCoach = computed(() =>
+  library.books.some((book) => coachBooks.some((id) => id === book.id)),
+);
 
 const stateWords = { new: "не начата", started: "в процессе", passed: "✓ пройдена" } as const;
 
@@ -56,13 +61,13 @@ async function choose(topic: Topic) {
 <template>
   <h1>Темы</h1>
   <LibraryFailure />
-  <p v-if="library.status === 'ready' && demoBooks === undefined" class="lead">
+  <p v-if="library.status === 'ready' && demoBooks === undefined && !hasCoach" class="lead">
     Темы появятся вместе с программой.
     <template v-if="library.demoOffered"
       >Попробовать демо можно на экране <RouterLink to="/">«Сегодня»</RouterLink>.</template
     >
   </p>
-  <template v-else-if="demoBooks !== undefined">
+  <template v-if="demoBooks !== undefined">
     <p class="lead">Выберите тему, чтобы заниматься ею на экране «Сегодня».</p>
     <section
       v-for="group in levels"
@@ -96,6 +101,7 @@ async function choose(topic: Topic) {
       </ul>
     </section>
   </template>
+  <CoachTopics v-if="hasCoach" />
 </template>
 
 <style scoped>

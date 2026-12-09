@@ -6,6 +6,7 @@
 
 import type { Documents, OwnBook } from "../../domain/books/own";
 import { demoProgram } from "../../domain/programs";
+import { coachBooks, coachDrills } from "../../domain/programs/coach";
 import type { Pack } from "../../domain/packs/types";
 import { validatePack } from "../../domain/packs/validate";
 import {
@@ -34,6 +35,9 @@ export interface Settings {
   readonly theme: "system" | "light" | "dark";
   readonly activeProgram: string;
   readonly focusTopic: string;
+  readonly coachBook: string;
+  readonly coachFocus: Readonly<Record<string, string>>;
+  readonly coachExempt: Readonly<Record<string, readonly string[]>>;
   /** The zoom of the pages panel, 0.5 to 3, by pack. */
   readonly pageZoom: Readonly<Record<string, number>>;
   /** The pages' share of the Study row from 1024 px, 0.3 to 0.75. */
@@ -94,6 +98,7 @@ export interface Store {
     packs: readonly string[],
     installations?: Readonly<Record<string, string | null>>,
   ): Promise<void>;
+  putCoachFocus(pack: string, topic: string, installation?: string | null): Promise<void>;
   /** Removes packs and their progress atomically, only if the expected installations still match. */
   removePacks(
     ids: readonly string[],
@@ -365,6 +370,27 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         typeof item === "object" && item !== null && "id" in item ? item.id : undefined,
       ),
     );
+    if (packs.some(({ id }) => id === coachDrills) && !existing.has(coachDrills)) {
+      const exempt: Record<string, string[]> = {};
+      for (const item of stored) {
+        const result = validatePack(item);
+        if (!result.ok || !coachBooks.some((id) => id === result.pack.id)) continue;
+        const pack = result.pack;
+        exempt[pack.id] = [];
+        for (const unit of pack.units) {
+          if (unit.exercises.length === 0) continue;
+          let remaining = unit.exercises.length;
+          let complete = true;
+          for (const exercise of unit.exercises)
+            currentState(tx, [pack.id, exercise.id], undefined, (state) => {
+              complete &&= state.done;
+              if (--remaining === 0 && complete) exempt[pack.id]!.push(unit.id);
+              tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+            });
+        }
+      }
+      tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+    }
     const next = { ...ids };
     for (const pack of packs) {
       if (!existing.has(pack.id)) next[pack.id] = crypto.randomUUID();
@@ -398,13 +424,16 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
     getPackDocuments: (pack) =>
       getOne<Documents<FileSystemFileHandle>>(STORES.ownBook, ["pack", pack]),
     putOwnPack: (pack, documents) =>
-      write([STORES.packs, STORES.settings, STORES.ownBook, STORES.derived], (tx) => {
-        tx.store(STORES.ownBook).put(documents, ["pack", pack.id]);
-        tx.after(tx.store(STORES.packs).getAll(), (stored) =>
-          installations(tx, (ids) => install(tx, [pack], stored, ids)),
-        );
-        return () => undefined;
-      }),
+      write(
+        [STORES.packs, STORES.settings, STORES.ownBook, STORES.derived, STORES.attempts],
+        (tx) => {
+          tx.store(STORES.ownBook).put(documents, ["pack", pack.id]);
+          tx.after(tx.store(STORES.packs).getAll(), (stored) =>
+            installations(tx, (ids) => install(tx, [pack], stored, ids)),
+          );
+          return () => undefined;
+        },
+      ),
     getLibrarySnapshot: () =>
       run([STORES.packs, STORES.settings], "readonly", (tx) => {
         let packs: unknown[] = [];
@@ -439,7 +468,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     putPacks: (packs) =>
-      write([STORES.packs, STORES.settings, STORES.derived], (tx) => {
+      write([STORES.packs, STORES.settings, STORES.derived, STORES.attempts], (tx) => {
         tx.after(tx.store(STORES.packs).getAll(), (stored) =>
           installations(tx, (ids) => install(tx, packs, stored, ids)),
         );
@@ -447,7 +476,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
 
     putDemoPacks: (packs, expected) =>
-      write([STORES.packs, STORES.settings, STORES.derived], (tx) => {
+      write([STORES.packs, STORES.settings, STORES.derived, STORES.attempts], (tx) => {
         let written = false;
         const demoIds = new Set(packs.map(({ id }) => id));
         tx.after(tx.store(STORES.packs).getAll() as IDBRequest<unknown[]>, (stored) => {
@@ -485,6 +514,21 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
             settings.get("pageZoom") as IDBRequest<{ value: Record<string, number> } | undefined>,
             (record) => {
               settings.put({ name: "pageZoom", value: { ...record?.value, [pack]: zoom } });
+            },
+          );
+        });
+        return () => undefined;
+      }),
+
+    putCoachFocus: (pack, topic, installation) =>
+      write([STORES.packs, STORES.settings], (tx) => {
+        checkInstallation(tx, pack, installation, (matches) => {
+          if (!matches) throw new StorageError("failed");
+          const settings = tx.store(STORES.settings);
+          tx.after(
+            settings.get("coachFocus") as IDBRequest<{ value: Record<string, string> } | undefined>,
+            (record) => {
+              settings.put({ name: "coachFocus", value: { ...record?.value, [pack]: topic } });
             },
           );
         });
@@ -541,6 +585,18 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
               tx.store(STORES.drafts).delete(range);
             }
             const settings = tx.store(STORES.settings);
+            tx.after(
+              settings.get("coachExempt") as IDBRequest<
+                { value: Record<string, string[]> } | undefined
+              >,
+              (record) => {
+                if (!record) return;
+                const next = { ...record.value };
+                for (const id of ids) delete next[id];
+                if (ids.includes(coachDrills)) settings.delete("coachExempt");
+                else settings.put({ name: "coachExempt", value: next });
+              },
+            );
             installations(tx, (current) => {
               const next = { ...current };
               for (const id of ids) delete next[id];

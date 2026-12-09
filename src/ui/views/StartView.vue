@@ -5,6 +5,9 @@
 import { useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import DailyChecklist from "../components/DailyChecklist.vue";
+import CoachToday from "../components/CoachToday.vue";
+import { coachBooks } from "../../domain/programs/coach";
+import { computed } from "vue";
 import DemoBooks from "../components/DemoBooks.vue";
 import LibraryFailure from "../components/LibraryFailure.vue";
 import { canPickPdf } from "../../storage/pdf/picker";
@@ -19,6 +22,9 @@ const library = useLibrary();
 const books = useStoredProgress();
 const router = useRouter();
 const supported = canPickPdf();
+const hasCoach = computed(() =>
+  library.books.some((book) => coachBooks.some((id) => id === book.id)),
+);
 </script>
 
 <template>
@@ -29,6 +35,9 @@ const supported = canPickPdf();
   </p>
   <template v-if="books !== undefined">
     <ProgramToday ref="program" :books="books" />
+  </template>
+  <CoachToday v-if="hasCoach" />
+  <template v-if="books !== undefined || hasCoach">
     <DailyChecklist />
   </template>
   <LibraryFailure />
