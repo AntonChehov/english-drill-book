@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/AntonChehov/english-drill-book/compare/v1.0.1...v1.1.0) (2026-12-09)
+
+
+### Features
+
+* add study coach today ([#59](https://github.com/AntonChehov/english-drill-book/issues/59)) ([8446961](https://github.com/AntonChehov/english-drill-book/commit/8446961c027abef9a5822b8925b9891547b61d52))
+
 ## [1.0.1](https://github.com/AntonChehov/english-drill-book/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 
