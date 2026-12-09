@@ -45,7 +45,9 @@ export function coachTopics(
       links,
       progress,
       weak: unit.id in (weak ?? {}),
-      waived: waived && links.length > 0 && progress.passed,
+      needsBook: drills === undefined,
+      waived:
+        progress.passed && (rows[unit.id]?.length ?? 0) > 0 && (drills === undefined || waived),
     };
   });
 }

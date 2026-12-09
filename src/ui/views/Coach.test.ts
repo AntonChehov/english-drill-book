@@ -112,3 +112,60 @@ it("@req PROG-006 resumes at the unfinished drill after the lead is complete", a
     ).toBe("/study/golitsynsky-9/7?ex=164"),
   );
 });
+
+it("@req PROG-016 @req PROG-008 shows a lead-only pass before import and optional done counts after import", async () => {
+  const store = await getStore();
+  const base = packOf("essential-4");
+  const unit = base.units[0]!;
+  await store.putPacks([
+    {
+      ...base,
+      license: "CC0",
+      units: [
+        unit,
+        {
+          ...unit,
+          id: "9",
+          title: "Empty mapping",
+          exercises: [{ ...unit.exercises[0]!, id: "9.1" }],
+        },
+      ],
+    },
+  ]);
+  await markDoneElsewhere("essential-4", "1.1");
+  await markDoneElsewhere("essential-4", "9.1");
+  const { router } = await mountApp("/");
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Добавьте Голицынского для практики"),
+  );
+  expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  await router.push("/topics");
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Добавьте Голицынского для практики"),
+  );
+  expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  resetApp();
+  const drillBase = packOf("golitsynsky-9");
+  const drill = drillBase.units[0]!;
+  await store.putPacks([
+    {
+      ...drillBase,
+      license: "CC0",
+      units: [
+        {
+          ...drill,
+          id: "7",
+          exercises: [
+            { ...drill.exercises[0]!, id: "164" },
+            { ...drill.exercises[0]!, id: "165" },
+          ],
+        },
+      ],
+    },
+  ]);
+  await markDoneElsewhere("golitsynsky-9", "164");
+  await mountApp("/topics");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("практика 1 из 2"));
+  expect(document.body.textContent).toContain("Пройдена без упражнений");
+  expect(document.body.textContent).not.toContain("Добавьте Голицынского");
+});

@@ -372,6 +372,10 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
     );
     if (packs.some(({ id }) => id === coachDrills) && !existing.has(coachDrills)) {
       const exempt: Record<string, string[]> = {};
+      let pending = 1;
+      const finish = () => {
+        if (--pending === 0) tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+      };
       for (const item of stored) {
         const result = validatePack(item);
         if (!result.ok || !coachBooks.some((id) => id === result.pack.id)) continue;
@@ -381,15 +385,17 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
           if (unit.exercises.length === 0) continue;
           let remaining = unit.exercises.length;
           let complete = true;
-          for (const exercise of unit.exercises)
+          for (const exercise of unit.exercises) {
+            pending++;
             currentState(tx, [pack.id, exercise.id], undefined, (state) => {
               complete &&= state.done;
               if (--remaining === 0 && complete) exempt[pack.id]!.push(unit.id);
-              tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+              finish();
             });
+          }
         }
       }
-      tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+      finish();
     }
     const next = { ...ids };
     for (const pack of packs) {

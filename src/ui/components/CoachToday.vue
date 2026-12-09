@@ -74,7 +74,10 @@ async function change(event: Event) {
     <p v-else>Все темы книги пройдены.</p>
     <div v-for="row in rows.filter((item) => item.waived)" :key="row.topic.id">
       <h3>{{ row.topic.title }}</h3>
-      <p>Пройдена без упражнений; практика для закрепления.</p>
+      <p>
+        Пройдена без упражнений; практика для закрепления.
+        <template v-if="row.needsBook">Добавьте Голицынского для практики.</template>
+      </p>
       <p v-if="row.weak">Тема может не совпадать с упражнениями</p>
       <ul>
         <li v-for="link in row.links" :key="link.exercise">
