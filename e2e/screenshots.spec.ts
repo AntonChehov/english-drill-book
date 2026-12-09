@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { seedCoach } from "./coach-fixture";
 import { demoStates } from "./demo";
 import { expect, test } from "./fixtures";
 import { addressOf, plainViews as views, themes } from "./views";
@@ -57,6 +58,26 @@ for (const state of demoStates) {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
         await capture(page, `${state.name}-${theme}-${width}`);
+      });
+    }
+  }
+}
+
+for (const theme of themes) {
+  for (const width of widths) {
+    for (const [name, path] of [
+      ["coach-today", "/"],
+      ["coach-topics", "/topics"],
+    ] as const) {
+      test(`@req PROG-006 @req PROG-008 screenshot ${name} ${theme} ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+        await seedCoach(page);
+        if (path === "/topics") {
+          await page.goto(addressOf(path));
+          await expect(page.getByRole("heading", { name: "Pack essential-4" })).toBeVisible();
+        }
+        await capture(page, `${name}-${theme}-${width}`);
       });
     }
   }

@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { seedCoach } from "./coach-fixture";
 import { demoStates } from "./demo";
 import { expect, test } from "./fixtures";
 import { addressOf, plainViews as views, themes } from "./views";
@@ -45,6 +46,21 @@ for (const state of demoStates) {
       await page.emulateMedia({ colorScheme: theme });
       await state.reach(page, allowConsoleError);
 
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+  }
+}
+for (const theme of themes) {
+  for (const path of ["/", "/topics"]) {
+    test(`@req PROG-006 @req PROG-008 Coach ${path} in ${theme} has no serious accessibility violations`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await seedCoach(page);
+      if (path === "/topics") {
+        await page.goto(addressOf(path));
+        await expect(page.getByRole("heading", { name: "Pack essential-4" })).toBeVisible();
+      }
       expect(await seriousViolations(page)).toEqual([]);
     });
   }

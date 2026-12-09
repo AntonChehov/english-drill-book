@@ -7,7 +7,7 @@ The list of the active program's topics, where the learner sees where each stand
 
 ### Requirement: PROG-008 Topics
 
-Topics SHALL list every topic in order, grouped by level, with its state (not started, in progress, passed) and done counts. The learner SHALL be able to set any topic not passed as the focus; a passed topic is shown as passed and cannot be chosen.
+Topics SHALL list demo topics by level and Coach topics in study order for the selected Murphy book, with states and done counts. Coach topics SHALL link to available mapped drills; weaker matches SHALL retain their links and show a visible, unobtrusive warning. The learner SHALL be able to focus any unpassed topic, but not a passed one. Coach focus SHALL remain separate per Murphy book.
 
 #### Scenario: Grouped by level
 
@@ -25,7 +25,7 @@ Topics SHALL list every topic in order, grouped by level, with its state (not st
 #### Scenario: Choosing the focus
 
 - **GIVEN** nothing is done
-- **WHEN** the learner chooses topic 3 in Topics, by pointer or by keyboard
+- **WHEN** the learner chooses demo topic 3 in Topics, by pointer or by keyboard
 - **THEN** Today is shown with topic 3 as today's topic
 - **AND** after a reload Today still shows topic 3
 
@@ -43,7 +43,7 @@ Topics SHALL list every topic in order, grouped by level, with its state (not st
 
 #### Scenario: Own books without a program
 
-- **GIVEN** an own book is stored and the demo is not
+- **GIVEN** an own book other than Murphy is stored, and neither Murphy nor the demo is installed
 - **WHEN** the learner opens «Темы»
 - **THEN** it says topics come with a program and offers no demo
 
@@ -52,3 +52,21 @@ Topics SHALL list every topic in order, grouped by level, with its state (not st
 - **GIVEN** the demo books are added
 - **WHEN** the learner chooses «другая тема» on Today's card, or «Темы» in the top bar
 - **THEN** Topics is shown in the same window
+
+#### Scenario: Switching books keeps separate focus
+
+- **GIVEN** the learner has chosen an unfinished focus in each of the two Murphy books
+- **WHEN** the learner switches the selected book on Today, then switches back
+- **THEN** each book's own focus is used when selected, without altering the other book's progress
+
+#### Scenario: Optional practice for a passed topic
+
+- **GIVEN** a Coach topic passed without drills and Golitsynsky was added later
+- **WHEN** the learner opens a recommended drill from that topic in Topics
+- **THEN** Study opens in the same window at that exact Golitsynsky exercise, without changing the topic's passed status
+
+#### Scenario: A weaker match stays in Topics
+
+- **GIVEN** the selected Murphy book contains a unit with a weaker match
+- **WHEN** Topics is shown
+- **THEN** the unit appears with lead progress, Golitsynsky drill links, and a visible note «Тема может не совпадать с упражнениями»
