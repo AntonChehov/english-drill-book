@@ -38,3 +38,20 @@ Severity: minor
 The diff keeps the demo program separate and resolves drill links through the installed book's actual unit IDs. The numeric inventory check found 115 + 145 disjoint rows, 16 weaker matches and 109 reviewed empty rows; all row IDs and drill ranges checked out. The thematic quality of the numeric joins was not independently verified against external books or projects.
 
 PR #59, run `48244386468`, reports success for static, unit, build, all browser shards, Lighthouse and screenshots at `d70a70f2449944a3fd058a44d17f032fe8c6d2dd`. The build reports 72.29 kB JS and 3.17 kB CSS gzip; the unit coverage and checker-speed steps took 33 s and 4 s; Chromium ran the Coach scenario successfully in 1.8 s. The merge evidence job was skipped on the draft; final evidence still needs the requirement IDs in the PR description and the current-head comparisons. No local suite or manual browser run; browser behavior was reviewed through the implementation and CI tests.
+
+## Round 2
+
+Reviewed: f6f76a5bf932
+Verdict: approved
+
+- F1: fixed
+- F2: fixed
+- F3: fixed
+- F4: fixed
+- F5: fixed
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at `93bc67d2c8e1a9cb79aa6fcdd8a86e59607ae956`. The approved artifacts and numeric maps are unchanged. Today and Topics now distinguish a mapped lead-only pass from an empty mapping and show actual optional drill progress. Initial installation writes the exemption snapshot once, after the last state read in the same transaction.
+
+Browser coverage now exercises choosing between topics, a refused focus write and retry, keyboard links from both screens, and manual credit surviving the import and reload. Axe and screenshot cases render Coach on both screens in both themes. The implementer reported 26 focused unit and component tests, two Coach browser tests, four axe cases and eight screenshot cases passing. CI evidence from round 1 is for the earlier commit; final evidence still needs a run on the published head. No local suites rerun as part of this review.
