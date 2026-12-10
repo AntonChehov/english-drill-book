@@ -76,3 +76,14 @@ Severity: critical
 ### Notes
 
 A replacement reviewer took this round after the previous reviewer reached its usage limit. Reviewed the whole diff against `origin/main` at commit `46319571af2567c7de433c05b0b6cec135e1fa09`. The Prettier check now passes. Strict OpenSpec validation, traceability (77 requirements), `git diff --check`, and one run of `pnpm test src/ui/views/Coach.test.ts` (8 tests) passed. The unit test race was identified from the asynchronous read and the test's wait condition.
+
+## Round 5
+
+Reviewed: 36ff117f7c1d
+Verdict: approved
+
+- F6: fixed
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at commit `6a03f68b63e0169cf7eceb2fec36b89a6bcd0304`. The test waits for both the extra-drills note and the completed Murphy chip before remounting. The eight Coach unit tests and `git diff --check` passed.
