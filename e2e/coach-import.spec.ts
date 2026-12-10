@@ -52,8 +52,8 @@ test("@req PROG-016 @req PROG-008 manual credit remains passed through a real dr
     { exercises: exercisePdf, keys: keyPdf, expected: hashes["golitsynsky-9"] },
   );
   await seedCoach(page, false);
-  const coach = page.getByRole("region", { name: "Учебный план" });
-  await coach.getByRole("link", { name: "Открыть раздел" }).click();
+  const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
+  await coach.getByRole("link", { name: "Открыть юнит" }).click();
   const lead = page.locator('[id="ex-6-1"]');
   await lead.getByRole("button", { name: "Выполнить упражнение" }).click();
   await expect(lead).toContainText("✓ Сделано");

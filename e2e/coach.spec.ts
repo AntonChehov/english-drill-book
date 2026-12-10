@@ -9,7 +9,8 @@ test("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-009 @req PROG-013 @req
 }) => {
   await refusePuts(page);
   await seedCoach(page);
-  const coach = page.getByRole("region", { name: "Учебный план" });
+  const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
+  const progress = page.getByRole("region", { name: "Прогресс по учебникам" });
   await expect(coach.getByText("Тема может не совпадать с упражнениями")).toBeVisible();
   await coach.getByRole("link", { name: "другая тема" }).focus();
   await page.keyboard.press("Enter");
@@ -23,9 +24,11 @@ test("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-009 @req PROG-013 @req
   await topic.focus();
   await page.keyboard.press("Enter");
   await expect(coach.getByRole("heading", { name: "Synthetic seven" })).toBeVisible();
-  await coach.getByLabel("Книга").selectOption("english-4");
+  await progress.getByRole("button", { name: /Pack english-4/ }).click();
   await expect(coach.getByRole("heading", { name: "Synthetic one" })).toBeVisible();
-  await coach.getByLabel("Книга").selectOption("essential-4");
+  const essential = progress.getByRole("button", { name: /Pack essential-4/ });
+  await essential.focus();
+  await page.keyboard.press("Enter");
   await expect(coach.getByRole("heading", { name: "Synthetic seven" })).toBeVisible();
   await page.reload();
   await expect(coach.getByRole("heading", { name: "Synthetic seven" })).toBeVisible();
@@ -44,4 +47,48 @@ test("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-009 @req PROG-013 @req
   await context.setOffline(true);
   await page.reload();
   await expect(tick).toBeChecked();
+});
+
+test("@req PROG-018 Coach highlights each step under the pointer without a tooltip", async ({
+  page,
+}) => {
+  await seedCoach(page);
+  const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
+  const steps = coach.locator(".step");
+  await expect(steps).toHaveCount(2);
+  for (const index of [0, 1]) {
+    const hovered = steps.nth(index);
+    const other = steps.nth(1 - index);
+    await hovered.hover();
+    await expect
+      .poll(() => hovered.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .not.toBe(await other.evaluate((element) => getComputedStyle(element).backgroundColor));
+  }
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(coach.locator("[title]")).toHaveCount(0);
+});
+
+test("@req PROG-006 @req PROG-009 @req PROG-013 responsive Coach layout and keyboard order", async ({
+  page,
+}) => {
+  await seedCoach(page);
+  const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
+  const checklist = page.getByRole("region", { name: "Другие дела дня" });
+  const progress = page.getByRole("region", { name: "Прогресс по учебникам" });
+  await expect(checklist.getByRole("checkbox")).toHaveCount(5);
+  const todayBox = (await coach.boundingBox())!;
+  const checklistBox = (await checklist.boundingBox())!;
+  expect(checklistBox.x).toBeGreaterThan(todayBox.x + todayBox.width - 1);
+  await coach.getByRole("link", { name: "другая тема" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(coach.getByRole("link", { name: "Открыть юнит" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(coach.getByRole("link", { name: /Упражнение 6.1, не сделано/ })).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const narrowToday = (await coach.boundingBox())!;
+  const narrowChecklist = (await checklist.boundingBox())!;
+  const narrowProgress = (await progress.boundingBox())!;
+  expect(narrowChecklist.y).toBeGreaterThan(narrowToday.y + narrowToday.height - 1);
+  expect(narrowProgress.y).toBeGreaterThan(narrowChecklist.y + narrowChecklist.height - 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

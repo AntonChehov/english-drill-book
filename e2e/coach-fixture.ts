@@ -69,5 +69,5 @@ export async function seedCoach(page: Page, includeDrills = true) {
     { name: databaseName, packs: includeDrills ? coachPacks : coachPacks.slice(0, 2) },
   );
   await page.reload();
-  await expect(page.getByRole("region", { name: "Учебный план" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Сегодня: учебный план" })).toBeVisible();
 }

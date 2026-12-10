@@ -75,7 +75,7 @@ Today's topic SHALL be the focus topic if one is set and not passed; otherwise t
 
 ### Requirement: PROG-006 What Today shows
 
-Today SHALL show the demo goal, level ladder with shares, topic exercise states and daily checklist. For Coach, it SHALL show the selected Murphy book's passed count and today's topic (PROG-005), exercise states, Study links to the lead unit and available drills, and a resume action at the first unfinished required exercise. Weaker matches SHALL keep links and show a visible note. Coach SHALL share the checklist without a goal or level ladder.
+Today SHALL show the full-width demo goal, level ladder with shares, exercise states and checklist. Coach SHALL show topic (PROG-005), book and unit, two steps with states, counts and unit/drill links, «Открыть юнит» at the first unfinished required exercise, total drills if more are listed than needed, and topic status. Weak matches SHALL keep links and a visible note. Coach omits goal, ladder and level tag. Wide screens SHALL show Today beside checklist and book progress; narrow screens stack.
 
 #### Scenario: A fresh start
 
@@ -138,9 +138,15 @@ Today SHALL show the demo goal, level ladder with shares, topic exercise states 
 - **WHEN** Today shows that unit
 - **THEN** its lead work and progress, Golitsynsky drill links, and a visible note «Тема может не совпадать с упражнениями» are shown
 
+#### Scenario: Coach before the drill book is added
+
+- **GIVEN** a Murphy book is installed without Golitsynsky
+- **WHEN** Today is shown
+- **THEN** Coach offers the Murphy exercises and explains that Golitsynsky can be added for practice
+
 ### Requirement: PROG-013 One active program
 
-At most one program SHALL be active at a time. The Coach is not a second active program: it SHALL be shown when a Murphy book is added, using one installed Murphy edition selected by the learner, and SHALL remember the choice across reloads. With no active program, Today SHALL offer the units of the added books directly. With no books added, Today SHALL show only the offers of PROD-002.
+At most one program SHALL be active. Coach SHALL appear when a Murphy book is added without activating a second program and SHALL remember the learner's selected edition across reloads. «Прогресс по учебникам» SHALL show each installed Murphy edition with passed and total topic counts and a bar, offer pointer and keyboard selection, and mark the selection visibly and by accessible name. Without a program, Today SHALL offer added units directly or, with no books, only the PROD-002 offers.
 
 #### Scenario: The demo program is active with the demo books
 
@@ -172,13 +178,19 @@ At most one program SHALL be active at a time. The Coach is not a second active 
 - **WHEN** the learner selects the other Murphy book and reloads Today
 - **THEN** only the chosen Murphy book appears in the Coach, the demo remains unchanged, and the daily checklist appears once
 
+#### Scenario: The edition choice cannot be saved
+
+- **GIVEN** the browser refuses the edition selection write
+- **WHEN** the learner chooses another edition
+- **THEN** the previous selection remains active and an alert offers another attempt
+
 ### Requirement: PROG-009 The daily checklist
 
-The daily checklist SHALL be per calendar day in the device's time zone. Ticks SHALL be stored for the day and start empty the next day.
+The daily checklist SHALL be per calendar day in the device's time zone. Ticks SHALL be stored for the day and start empty the next day. Coach SHALL show five blocks with hints: «Слова», «Слушание», «Чтение», «Говорение» and «Письмо». The demo alone SHALL retain its three blocks; when both are shown, the single checklist SHALL use the Coach blocks.
 
 #### Scenario: A tick is kept for the day
 
-- **GIVEN** Today shows «Другие дела дня»
+- **GIVEN** Today shows «Другие дела дня» for the demo without Coach
 - **WHEN** the learner ticks «Прочитать страницу текста на английском» and reloads the page
 - **THEN** that block is ticked and the other two are not
 
@@ -199,6 +211,12 @@ The daily checklist SHALL be per calendar day in the device's time zone. Ticks S
 - **GIVEN** the browser refuses the write
 - **WHEN** the learner ticks a block
 - **THEN** the block stays unticked, a message beside the list says the tick could not be kept, and ticking again after the fault is gone keeps it
+
+#### Scenario: The demo and Coach share the checklist
+
+- **GIVEN** the demo and a Murphy book are installed
+- **WHEN** Today is shown
+- **THEN** there is one checklist with the five Coach blocks
 
 ### Requirement: PROG-018 Today answers the pointer
 

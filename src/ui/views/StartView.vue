@@ -33,13 +33,17 @@ const hasCoach = computed(() =>
     Тренажёр английской грамматики по вашим рабочим тетрадям: страницы книги рядом с упражнениями,
     проверка ответов и память о том, что уже сделано.
   </p>
-  <template v-if="books !== undefined">
-    <ProgramToday ref="program" :books="books" />
-  </template>
-  <CoachToday v-if="hasCoach" />
-  <template v-if="books !== undefined || hasCoach">
-    <DailyChecklist />
-  </template>
+  <div
+    v-if="books !== undefined || hasCoach"
+    class="today-layout"
+    :class="{ 'has-demo': books !== undefined }"
+  >
+    <ProgramToday v-if="books !== undefined" ref="program" :books="books" />
+    <CoachToday v-if="hasCoach">
+      <DailyChecklist :coach="true" />
+    </CoachToday>
+    <div v-else class="sidebar"><DailyChecklist /></div>
+  </div>
   <LibraryFailure />
   <DemoBooks @added="program?.focus()" />
   <BookCards
@@ -73,6 +77,30 @@ const hasCoach = computed(() =>
 .lead {
   color: var(--color-muted);
   margin: 0;
+}
+.today-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 800px) {
+  .today-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+  .today-layout :deep(.goal) {
+    grid-column: 1 / -1;
+  }
+  .today-layout :deep(.today),
+  .today-layout :deep(.coach) {
+    grid-column: 1;
+  }
+  .today-layout :deep(.sidebar) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .today-layout.has-demo :deep(.sidebar) {
+    grid-row: 2 / span 2;
+  }
 }
 .own-books {
   margin: 1.5rem 0;
