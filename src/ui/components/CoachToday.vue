@@ -118,7 +118,9 @@ const stateWords = { new: "не начата", started: "в процессе", p
           >
             <span
               >{{ edition.book.id === book.id ? "✓ " : "" }}{{ edition.book.title
-              }}<span v-if="edition.book.id === book.id" class="visually-hidden"> — выбрана</span></span
+              }}<span v-if="edition.book.id === book.id" class="visually-hidden">
+                — выбрана</span
+              ></span
             >
             <span>{{ edition.passed }} / {{ edition.rows.length }} тем</span>
             <span class="bar" aria-hidden="true"
