@@ -268,10 +268,10 @@ it("@req PROG-006 shows extra drills, done names, and the completed state", asyn
   await store.putPacks([lead, drills]);
   await markDoneElsewhere("essential-4", "1.1");
   await mountApp("/");
-  await vi.waitFor(() =>
-    expect(document.querySelector(".coach")?.textContent).toContain("можно больше: подобрано 3"),
-  );
-  expect(document.querySelector('.coach a[aria-label="Упражнение 1.1, сделано"]')).not.toBeNull();
+  await vi.waitFor(() => {
+    expect(document.querySelector(".coach")?.textContent).toContain("можно больше: подобрано 3");
+    expect(document.querySelector('.coach a[aria-label="Упражнение 1.1, сделано"]')).not.toBeNull();
+  });
   resetApp();
   await markDoneElsewhere("golitsynsky-9", "164");
   await markDoneElsewhere("golitsynsky-9", "165");
