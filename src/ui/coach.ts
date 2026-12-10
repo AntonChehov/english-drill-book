@@ -15,15 +15,23 @@ export function useCoach() {
   const book = computed(
     () => books.value.find(({ id }) => id === selected.value) ?? books.value[0],
   );
-  const rows = computed(() =>
-    book.value === undefined
-      ? []
-      : coachTopics(
-          book.value,
-          library.books.find(({ id }) => id === coachDrills),
-          isDone,
-          exemptions.value[book.value.id] ?? [],
-        ),
+  const editions = computed(() =>
+    books.value.map((item) => {
+      const topics = coachTopics(
+        item,
+        library.books.find(({ id }) => id === coachDrills),
+        isDone,
+        exemptions.value[item.id] ?? [],
+      );
+      return {
+        book: item,
+        rows: topics,
+        passed: topics.filter((row) => row.progress.passed).length,
+      };
+    }),
+  );
+  const rows = computed(
+    () => editions.value.find((item) => item.book.id === book.value?.id)?.rows ?? [],
   );
   const today = computed(
     () =>
@@ -62,5 +70,5 @@ export function useCoach() {
     stop = onStoredDataChange(() => void read());
   });
   onUnmounted(() => stop?.());
-  return { books, book, rows, today, select, choose };
+  return { books, book, rows, editions, today, select, choose };
 }

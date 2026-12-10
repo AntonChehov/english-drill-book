@@ -14,11 +14,15 @@ On a narrow screen the top bar gives way to a compact bar fixed to the top of th
 
 ## Сегодня (Today)
 
-On a clean start, two equally prominent cards offer the demo and explain that adding own books comes in the next update. The own-book card has no action yet.
+On a clean start, two cards offer the demo and adding own books (where file selection is supported).
 
-With the demo added, its program is active: a goal card shows the current level and level ladder, and a Today card shows the topic, its status, the course unit and exercise links. A daily checklist and the book cards follow. Each book card lists its units and done counts. **Убрать демо** asks for confirmation inline before deleting the demo and its progress.
+With the demo added, its goal card shows the current level and level ladder. Its Today card shows the topic and two steps with links to exercises. The daily checklist and book cards follow. **Убрать демо** asks for confirmation inline before deleting the demo and its progress.
 
-Own books are listed alongside the demo when both are stored. Without the demo there is no program: Today lists the own books and their units, without the goal, Today or checklist cards. Once an own book is stored, the demo is no longer offered and adding books is available from the Library section.
+With a supported Murphy edition, Coach shows **Сегодня** without a goal or level tag: the book and unit, topic, the Murphy and Golitsynsky steps with counts and exercise links, the next action, any weaker-match note and the topic status. Before the drill book is added, the card explains how to add it; passed topics and optional practice remain visible. **Прогресс по учебникам** shows passed and total topics and a bar for each installed edition. Selecting an edition makes it the remembered Coach book.
+
+On wide screens Today is on the left and **Другие дела дня** and book progress are on the right; on narrow screens they stack. The demo goal spans the full width. Coach has five daily blocks with hints: words, listening, reading, speaking and writing. The demo alone has three; when both are present the shared checklist uses the five Coach blocks. Ticks are kept per day.
+
+Own books are listed alongside the demo when both are stored. Once an own book is stored, the demo is no longer offered and adding books is available from the Library section.
 
 ## Темы (Topics)
 

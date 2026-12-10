@@ -16,7 +16,7 @@ Coach shipped in 1.1.0 as an unstyled list with a drop-down. The planned layout 
 - No exercise-type labels: packs lack them.
 - `docs/product/08-interface-reference.md` describes the new Today layout.
 
-Size: small. About 350 lines, three requirements, no storage format change.
+Size: large. The implemented diff exceeds the small-change line threshold; there is no storage format change.
 
 ## Requirements
 
@@ -24,4 +24,4 @@ PROG-006 (what Today shows), PROG-009 (daily checklist), PROG-013 (the Coach boo
 
 ## Capabilities
 
-None.
+Modified: `today` (PROG-006, PROG-009, PROG-013).

@@ -7,6 +7,15 @@ import { demoProgram as program } from "../../domain/programs";
 import { localDay } from "../demo/day";
 import { getStore, noteStorageFailure, onStoredDataChange } from "../storage";
 
+const props = defineProps<{ coach?: boolean }>();
+const coachBlocks = [
+  { id: "words", title: "Слова", hint: "Повторите новые слова." },
+  { id: "listen", title: "Слушание", hint: "Послушайте английскую речь." },
+  { id: "read", title: "Чтение", hint: "Прочитайте текст на английском." },
+  { id: "speak", title: "Говорение", hint: "Поговорите на английском." },
+  { id: "write", title: "Письмо", hint: "Напишите несколько предложений." },
+];
+
 const day = ref(localDay(new Date()));
 const ticks = ref<readonly string[]>([]);
 const failed = ref(false);
@@ -57,14 +66,17 @@ onUnmounted(() => stop?.());
   <section class="checklist card" aria-labelledby="checklist-heading">
     <h2 id="checklist-heading">Другие дела дня</h2>
     <ul class="blocks">
-      <li v-for="block in program.dailyBlocks" :key="block.id">
+      <li v-for="block in props.coach ? coachBlocks : program.dailyBlocks" :key="block.id">
         <label class="block">
           <input
             type="checkbox"
             :checked="ticks.includes(block.id)"
             @change="toggle(block.id, $event.target as HTMLInputElement)"
           />
-          {{ block.title }}
+          <span
+            >{{ block.title
+            }}<small v-if="'hint' in block" class="hint">{{ block.hint }}</small></span
+          >
         </label>
       </li>
     </ul>
@@ -105,6 +117,12 @@ h2 {
   height: 1.25rem;
   margin: 0;
   width: 1.25rem;
+}
+
+.hint {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.875rem;
 }
 
 .failure {
