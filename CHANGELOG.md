@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/AntonChehov/english-drill-book/compare/v1.1.0...v1.2.0) (2026-12-10)
+
+
+### Features
+
+* align coach today with planned layout ([#61](https://github.com/AntonChehov/english-drill-book/issues/61)) ([cb6ebcc](https://github.com/AntonChehov/english-drill-book/commit/cb6ebccd09f5699d81970858bd97c82a82ad23b2))
+
 ## [1.1.0](https://github.com/AntonChehov/english-drill-book/compare/v1.0.1...v1.1.0) (2026-12-09)
 
 
