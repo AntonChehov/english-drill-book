@@ -50,3 +50,14 @@ Severity: critical
 ### Notes
 
 Reviewed the whole current diff against `origin/main` at commit `f0e4fb4295700d06dbee19d5b56a9e76a30887a5`. The Coach hover test checks each step; the edition test now distinguishes the two edition counts; the checklist scenario is demo-only; the selected label uses the shared utility. Strict OpenSpec validation, traceability (77 requirements) and `git diff --check` passed. Tests were not rerun in this review.
+
+## Round 3
+
+Reviewed: 6bd623f366f4
+Verdict: approved
+
+- F5: fixed
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at commit `b8db2e6511f7167045b01d5f49cb13b5af5ca7fe`. The edition test waits for both displayed counts and the selected edition on initial mount, after switching and after remounting. No new findings. Strict OpenSpec validation, traceability (77 requirements) and `git diff --check` passed. Tests were not rerun in this review.
