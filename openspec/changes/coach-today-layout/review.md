@@ -30,3 +30,23 @@ Severity: minor
 ### Notes
 
 Reviewed all 14 files against `origin/main` at commit `72e4e1e670c543c88b13699ba08cf056b6500e87`. Vue 3.5, Pinia and Vite reuse the existing progress calculation and keep one daily tick store, with no dependency or storage format changes. Existing screenshot and axe cases pick up the restyle through the updated synthetic Coach fixture. Strict OpenSpec validation, traceability (77 requirements), artifact word limits and `git diff --check` passed. Build and test suites were not rerun locally.
+
+## Round 2
+
+Reviewed: cf843ce80571
+Verdict: changes requested
+
+- F1: fixed
+- F2: fixed
+- F3: fixed
+- F4: fixed
+
+### F5 Edition progress test does not wait for stored progress
+
+Severity: critical
+
+`src/ui/views/Coach.test.ts:42–51,57–64` waits for the Coach links or the selected button and immediately asserts `1 / 1 тем`. Both wait conditions can succeed before `readDone` completes the exercise-state transactions (`src/ui/demo/program.ts:58–63`, `src/ui/demo/progress.ts:14–25`, `src/storage/db/store.ts:686–695`). The buttons can still display `0 / 1 тем` at that point, especially after `resetApp` clears the in-memory progress. Wait for both rendered counts along with the selected state on each mount.
+
+### Notes
+
+Reviewed the whole current diff against `origin/main` at commit `f0e4fb4295700d06dbee19d5b56a9e76a30887a5`. The Coach hover test checks each step; the edition test now distinguishes the two edition counts; the checklist scenario is demo-only; the selected label uses the shared utility. Strict OpenSpec validation, traceability (77 requirements) and `git diff --check` passed. Tests were not rerun in this review.
