@@ -87,3 +87,12 @@ Verdict: approved
 ### Notes
 
 Reviewed the whole diff against `origin/main` at commit `6a03f68b63e0169cf7eceb2fec36b89a6bcd0304`. The test waits for both the extra-drills note and the completed Murphy chip before remounting. The eight Coach unit tests and `git diff --check` passed.
+
+## Round 6
+
+Reviewed: a48a8ec6ff20
+Verdict: approved
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at commit `f2610bf2412e99c0fc637dfcc7542caeba7ddf0f`. The archive preflight reproduced a null match at `Coach.test.ts:163` when the notice to add Golitsynsky rendered before the saved lead progress. The test now waits for the notice and pass status together on Today and Topics, and for all three Topics assertions after import. All eight Coach unit tests and `git diff --check` passed in this review.
