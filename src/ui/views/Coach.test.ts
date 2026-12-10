@@ -37,6 +37,8 @@ it("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-013 @req PROG-017 shows 
     ],
   };
   await store.putPacks([lead, other, drills]);
+  await markDoneElsewhere("english-4", "1.1");
+  await markDoneElsewhere("golitsynsky-9", "164");
   await mountApp("/");
   await vi.waitFor(() => expect(document.querySelector("#coach-heading")).not.toBeNull());
   await vi.waitFor(() =>
@@ -45,14 +47,21 @@ it("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-013 @req PROG-017 shows 
   const editions = document.querySelectorAll<HTMLButtonElement>(".edition");
   expect(editions).toHaveLength(2);
   expect(editions[0]!.getAttribute("aria-pressed")).toBe("true");
+  expect(editions[0]!.textContent).toContain("0 / 1 тем");
+  expect(editions[1]!.textContent).toContain("1 / 1 тем");
   editions[1]!.click();
   await vi.waitFor(async () => expect(await store.getSetting("coachBook")).toBe("english-4"));
   expect(editions[1]!.getAttribute("aria-pressed")).toBe("true");
+  expect(editions[0]!.textContent).toContain("0 / 1 тем");
+  expect(editions[1]!.textContent).toContain("1 / 1 тем");
   resetApp();
   await mountApp("/");
   await vi.waitFor(() =>
     expect(document.querySelectorAll(".edition")[1]?.getAttribute("aria-pressed")).toBe("true"),
   );
+  const reloaded = document.querySelectorAll<HTMLButtonElement>(".edition");
+  expect(reloaded[0]!.textContent).toContain("0 / 1 тем");
+  expect(reloaded[1]!.textContent).toContain("1 / 1 тем");
 });
 
 it("@req PROG-008 @req PROG-017 keeps a weak link usable and saves the chosen topic", async () => {

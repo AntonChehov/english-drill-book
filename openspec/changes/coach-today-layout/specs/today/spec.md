@@ -119,7 +119,7 @@ The daily checklist SHALL be per calendar day in the device's time zone. Ticks S
 
 #### Scenario: A tick is kept for the day
 
-- **GIVEN** Today shows «Другие дела дня»
+- **GIVEN** Today shows «Другие дела дня» for the demo without Coach
 - **WHEN** the learner ticks «Прочитать страницу текста на английском» and reloads the page
 - **THEN** that block is ticked and the other two are not
 

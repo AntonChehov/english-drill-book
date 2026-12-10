@@ -49,6 +49,25 @@ test("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-009 @req PROG-013 @req
   await expect(tick).toBeChecked();
 });
 
+test("@req PROG-018 Coach highlights each step under the pointer without a tooltip", async ({
+  page,
+}) => {
+  await seedCoach(page);
+  const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
+  const steps = coach.locator(".step");
+  await expect(steps).toHaveCount(2);
+  for (const index of [0, 1]) {
+    const hovered = steps.nth(index);
+    const other = steps.nth(1 - index);
+    await hovered.hover();
+    await expect
+      .poll(() => hovered.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .not.toBe(await other.evaluate((element) => getComputedStyle(element).backgroundColor));
+  }
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(coach.locator("[title]")).toHaveCount(0);
+});
+
 test("@req PROG-006 @req PROG-009 @req PROG-013 responsive Coach layout and keyboard order", async ({
   page,
 }) => {

@@ -118,7 +118,7 @@ const stateWords = { new: "не начата", started: "в процессе", p
           >
             <span
               >{{ edition.book.id === book.id ? "✓ " : "" }}{{ edition.book.title
-              }}<span v-if="edition.book.id === book.id" class="sr-only"> — выбрана</span></span
+              }}<span v-if="edition.book.id === book.id" class="visually-hidden"> — выбрана</span></span
             >
             <span>{{ edition.passed }} / {{ edition.rows.length }} тем</span>
             <span class="bar" aria-hidden="true"
@@ -175,6 +175,11 @@ p {
 }
 .step {
   margin-top: 1rem;
+}
+@media (hover: hover) {
+  .step:hover {
+    background: var(--color-surface-muted);
+  }
 }
 .open {
   display: inline-block;
@@ -241,16 +246,5 @@ p {
   background: var(--color-accent);
   display: block;
   height: 100%;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 </style>
