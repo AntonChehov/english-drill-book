@@ -61,3 +61,18 @@ Verdict: approved
 ### Notes
 
 Reviewed the whole diff against `origin/main` at commit `b8db2e6511f7167045b01d5f49cb13b5af5ca7fe`. The edition test waits for both displayed counts and the selected edition on initial mount, after switching and after remounting. No new findings. Strict OpenSpec validation, traceability (77 requirements) and `git diff --check` passed. Tests were not rerun in this review.
+
+## Round 4
+
+Reviewed: 5d3fbf1c07d9
+Verdict: changes requested
+
+### F6 Completed exercise chip assertion races the stored progress read
+
+Severity: critical
+
+`src/ui/views/Coach.test.ts:271–274` waits for the extra-drills note and immediately checks the completed Murphy chip. The note uses the mapped drill totals (`CoachToday.vue:80–82`), which render from library data while `readDone` is still awaiting exercise states (`demo/program.ts:58–63`, `demo/progress.ts:14–25`). If the poll sees the note first, the chip still says «не сделано» and the test fails. Wait for both the note and the completed chip in `vi.waitFor`.
+
+### Notes
+
+A replacement reviewer took this round after the previous reviewer reached its usage limit. Reviewed the whole diff against `origin/main` at commit `46319571af2567c7de433c05b0b6cec135e1fa09`. The Prettier check now passes. Strict OpenSpec validation, traceability (77 requirements), `git diff --check`, and one run of `pnpm test src/ui/views/Coach.test.ts` (8 tests) passed. The unit test race was identified from the asynchronous read and the test's wait condition.
