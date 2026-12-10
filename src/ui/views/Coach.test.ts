@@ -157,15 +157,15 @@ it("@req PROG-016 @req PROG-008 shows a lead-only pass before import and optiona
   await markDoneElsewhere("essential-4", "1.1");
   await markDoneElsewhere("essential-4", "9.1");
   const { router } = await mountApp("/");
-  await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("Добавьте Голицынского для практики"),
-  );
-  expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain("Добавьте Голицынского для практики");
+    expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  });
   await router.push("/topics");
-  await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("Добавьте Голицынского для практики"),
-  );
-  expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain("Добавьте Голицынского для практики");
+    expect(document.body.textContent?.match(/Пройдена без упражнений/g)).toHaveLength(1);
+  });
   resetApp();
   const drillBase = packOf("golitsynsky-9");
   const drill = drillBase.units[0]!;
@@ -187,9 +187,11 @@ it("@req PROG-016 @req PROG-008 shows a lead-only pass before import and optiona
   ]);
   await markDoneElsewhere("golitsynsky-9", "164");
   await mountApp("/topics");
-  await vi.waitFor(() => expect(document.body.textContent).toContain("практика 1 из 2"));
-  expect(document.body.textContent).toContain("Пройдена без упражнений");
-  expect(document.body.textContent).not.toContain("Добавьте Голицынского");
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain("практика 1 из 2");
+    expect(document.body.textContent).toContain("Пройдена без упражнений");
+    expect(document.body.textContent).not.toContain("Добавьте Голицынского");
+  });
 });
 
 it("@req PROG-013 preserves the selected edition when saving fails", async () => {
