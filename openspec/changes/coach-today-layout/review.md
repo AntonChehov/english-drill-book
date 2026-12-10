@@ -1,0 +1,32 @@
+## Round 1
+
+Reviewed: c35f6818d625
+Verdict: changes requested
+
+### F1 Coach steps do not highlight under the pointer
+
+Severity: critical
+
+Both steps in `src/ui/components/CoachToday.vue:41,60` keep the same background on hover. PROG-018 (`openspec/specs/today/spec.md:205`) requires each step of today's topic to highlight without a tooltip; the existing scoped rule in `ProgramToday.vue:307–313` and the demo-only test in `e2e/today.spec.ts:241–263` do not cover the new Coach steps. Reuse the hover treatment and assert it on Coach Today.
+
+### F2 Tests do not distinguish the progress of two editions
+
+Severity: minor
+
+`src/ui/views/Coach.test.ts:26–55` checks that two buttons exist and that selection persists, but only the single-edition cases assert a passed count. A sidebar that showed the selected edition's totals for every row would pass. Give the two editions different progress and assert both displayed counts before and after switching.
+
+### F3 Checklist reload scenario omits its demo-only precondition
+
+Severity: minor
+
+The PROG-009 scenario at `specs/today/spec.md:120–124` applies to any Today with a checklist, but the named checkbox and “the other two” exist only in the demo-only checklist. Scope the scenario to the demo without Coach so it agrees with the five-block rule and the coexistence scenario below it.
+
+### F4 The selected edition duplicates the hidden-text utility
+
+Severity: minor
+
+`src/ui/components/CoachToday.vue:121,245–255` adds a local `.sr-only` rule for text that should stay in the accessible name. Reuse `.visually-hidden` from `src/ui/styles/base.css:189–199`, as the study controls already do.
+
+### Notes
+
+Reviewed all 14 files against `origin/main` at commit `72e4e1e670c543c88b13699ba08cf056b6500e87`. Vue 3.5, Pinia and Vite reuse the existing progress calculation and keep one daily tick store, with no dependency or storage format changes. Existing screenshot and axe cases pick up the restyle through the updated synthetic Coach fixture. Strict OpenSpec validation, traceability (77 requirements), artifact word limits and `git diff --check` passed. Build and test suites were not rerun locally.
