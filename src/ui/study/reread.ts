@@ -149,17 +149,21 @@ export function useReread({
             return;
           }
           const text = entry.answers[typing];
+          const textWasEdited = entry.textEdited;
           entry.state = fresh.state;
           entry.attempts = fresh.attempts;
           entry.answers = { ...fresh.answers };
+          entry.textEdited = fresh.textEdited;
           // The text kept in the field is newer than what was read: an edit, saved as a draft.
-          if (text !== undefined && text !== fresh.answers[typing]) setAnswer(entry, typing, text);
+          if (text !== undefined && (text !== fresh.answers[typing] || textWasEdited))
+            setAnswer(entry, typing, text);
           else if (text !== undefined) entry.answers[typing] = text;
           return;
         }
         entry.state = fresh.state;
         entry.attempts = fresh.attempts;
         entry.answers = fresh.answers;
+        entry.textEdited = fresh.textEdited;
       });
       if (changedPack) replacePack(currentPack, currentUnit);
       for (const [id, state] of read.states) if (!kept.has(id)) done.set(id, state.done);

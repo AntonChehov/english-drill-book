@@ -2,6 +2,7 @@
 // the exercise, and its result is shown and announced only once the store has kept it.
 
 import { nextTick, ref, type Ref } from "vue";
+import { alignText, type TextResult } from "../../domain/checking";
 import type { Pack } from "../../domain/packs/types";
 import {
   compareAttempts,
@@ -38,6 +39,11 @@ import {
 } from "./messages";
 import type { ExerciseEntry } from "./unit-read";
 
+const textResults = new WeakMap<
+  ExerciseEntry,
+  { model: string; answer: string; result: TextResult }
+>();
+
 /** What the domain shows of `entry`. */
 export function viewOf(entry: ExerciseEntry): ExerciseView {
   return viewOfExercise(
@@ -46,7 +52,23 @@ export function viewOf(entry: ExerciseEntry): ExerciseView {
     entry.answers,
     entry.attempts,
     entry.keys === undefined,
+    entry.textEdited,
+    (model, answer) => {
+      const cached = textResults.get(entry);
+      if (cached?.model === model && cached.answer === answer) return cached.result;
+      const result = alignText(model, answer);
+      textResults.set(entry, { model, answer, result });
+      return result;
+    },
   );
+}
+
+function attemptAnswers(entry: ExerciseEntry) {
+  if (entry.exercise.type !== "text" || (entry.answers[TEXT]?.length ?? 0) <= MAX_ANSWER_CHARACTERS)
+    return { ...entry.answers };
+  const answers = { ...entry.answers };
+  delete answers[TEXT];
+  return answers;
 }
 
 /**
@@ -57,6 +79,8 @@ export function useAttempts(
   pack: Readonly<Ref<Pack | undefined>>,
   done: Map<string, boolean>,
   flush: (entry: ExerciseEntry) => void,
+  afterWrites: <T>(entry: ExerciseEntry, action: () => Promise<T>) => Promise<T>,
+  checked: (entry: ExerciseEntry, edits: number) => void,
   installations: Readonly<Ref<Readonly<Record<string, string | null>>>>,
 ) {
   /** What the polite live region says. */
@@ -84,6 +108,7 @@ export function useAttempts(
     build: () => Attempt | undefined,
     said: (state: ExerciseState) => string,
     localFailure?: (message: string) => void,
+    textCheck?: { answer: string; edits: number },
   ): Promise<boolean> {
     if (entry.busy) return false;
     const attempt = build();
@@ -91,9 +116,23 @@ export function useAttempts(
     entry.busy = true;
     entry.notice = null;
     try {
-      const state = await (
-        await getStore()
-      ).appendAttempt(attempt, installations.value[attempt.pack] ?? null);
+      let state: ExerciseState;
+      if (textCheck === undefined) {
+        state = await (
+          await getStore()
+        ).appendAttempt(attempt, installations.value[attempt.pack] ?? null);
+      } else {
+        const saved = await afterWrites(entry, async () =>
+          (await getStore()).appendTextAttempt(
+            attempt,
+            entry.edits === textCheck.edits ? textCheck.answer : null,
+            installations.value[attempt.pack] ?? null,
+          ),
+        );
+        state = saved.state;
+        if (saved.consumed && entry.edits === textCheck.edits) checked(entry, textCheck.edits);
+        else entry.textEdited = true;
+      }
       entry.failure = null;
       entry.attempts = [...entry.attempts, attempt];
       entry.state = state;
@@ -104,7 +143,11 @@ export function useAttempts(
       noteStorageFailure(error);
       const message = notKeptMessage(action, error);
       if (localFailure) localFailure(message);
-      else entry.failure = { message, retry: () => void keep(entry, action, build, said) };
+      else
+        entry.failure = {
+          message,
+          retry: () => void keep(entry, action, build, said, undefined, textCheck),
+        };
       return false;
     } finally {
       entry.busy = false;
@@ -127,12 +170,15 @@ export function useAttempts(
         void announce(entry.notice);
         return;
       }
+      const edits = entry.edits;
       void keep(
         entry,
         "check",
         () => checkTextAttempt(contextOf(entry), exercise, answer),
         (state) =>
           `Упражнение ${exercise.id}: ${state.verdicts[TEXT] === "ok" ? "верно" : "неверно"}${state.done ? ". Упражнение сделано" : ""}`,
+        undefined,
+        { answer, edits },
       );
       return;
     }
@@ -155,10 +201,11 @@ export function useAttempts(
   }
 
   function reveal(entry: ExerciseEntry, item: string) {
+    if (entry.exercise.type === "text") flush(entry);
     void keep(
       entry,
       item === TEXT ? "sample" : "reveal",
-      () => revealAttempt(contextOf(entry), item, entry.answers),
+      () => revealAttempt(contextOf(entry), item, attemptAnswers(entry)),
       () => (item === TEXT ? sampleMessage(entry.exercise.id) : revealedMessage(item)),
     );
   }
@@ -212,7 +259,7 @@ export function useAttempts(
     void keep(
       entry,
       "mark-done",
-      () => markDoneAttempt(contextOf(entry), { ...entry.answers }),
+      () => markDoneAttempt(contextOf(entry), attemptAnswers(entry)),
       () => markedDoneMessage(entry.exercise.id),
     );
   }

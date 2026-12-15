@@ -160,14 +160,16 @@ export function viewOfExercise(
   answers: Answers,
   attempts: readonly Attempt[],
   open = false,
+  textEdited = false,
+  textAlignment = alignText,
 ): ExerciseView {
   if (exercise.type === "items" && !open) return itemsView(exercise, state, answers, attempts);
   if (exercise.type === "text") {
     const judged = judgedAnswers(state, attempts);
     const answer = answerOf(answers, TEXT);
     const result =
-      Object.hasOwn(judged, TEXT) && judged[TEXT] === answer
-        ? alignText(exercise.model, answer)
+      !textEdited && Object.hasOwn(judged, TEXT) && judged[TEXT] === answer
+        ? textAlignment(exercise.model, answer)
         : null;
     return {
       kind: "text",

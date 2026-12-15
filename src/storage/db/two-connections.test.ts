@@ -4,6 +4,46 @@ import { attemptOf, freshFactory, packOf } from "./db.fixture";
 import { openStore } from "./store";
 
 describe("two tabs", () => {
+  it("@req PLAY-006 reads the check and consumed draft as one snapshot across tabs", async () => {
+    const factory = freshFactory();
+    const first = await openStore({ factory });
+    const second = await openStore({ factory });
+    await first.putPacks([packOf("test-pack")]);
+    const draft = { pack: "test-pack", exercise: "1.1", answers: { text: "Omar runs" } };
+    await first.putDraft(draft);
+    const check = attemptOf(1, { text: "bad" });
+    const reading = second.getExerciseWork("test-pack", "1.1");
+    const saving = first.appendTextAttempt(check, "Omar runs");
+    expect(await reading).toEqual({ attempts: [], draft });
+    await saving;
+    expect(await second.getExerciseWork("test-pack", "1.1")).toEqual({
+      attempts: [check],
+      draft: undefined,
+    });
+  });
+
+  it("@req PLAY-006 atomically consumes only the checked draft and preserves another tab's later draft on failure", async () => {
+    const factory = freshFactory();
+    const first = await openStore({ factory });
+    const second = await openStore({ factory });
+    await first.putPacks([packOf("test-pack")]);
+    const draft = { pack: "test-pack", exercise: "1.1", answers: { text: "Omar runs" } };
+    await first.putDraft(draft);
+    const firstCheck = attemptOf(1, { text: "bad" });
+    expect((await first.appendTextAttempt(firstCheck, "Omar runs")).consumed).toBe(true);
+    expect(await second.getDraft("test-pack", "1.1")).toBeUndefined();
+
+    const later = { ...draft, answers: { text: "Omar lives" } };
+    await second.putDraft(later);
+    const secondCheck = attemptOf(2, { text: "bad" });
+    expect((await first.appendTextAttempt(secondCheck, "Omar runs")).consumed).toBe(false);
+    expect(await first.getDraft("test-pack", "1.1")).toEqual(later);
+    await expect(first.appendTextAttempt(secondCheck, "Omar lives")).rejects.toThrow(
+      "Storage failed",
+    );
+    expect(await second.getDraft("test-pack", "1.1")).toEqual(later);
+  });
+
   it("@req DATA-012 two connections appending to one exercise in turn lose nothing and read the same state", async () => {
     const factory = freshFactory();
     const first = await openStore({ factory });

@@ -50,11 +50,17 @@ export function useUnit(
   /** The demo book the address names, if it names one. */
   const demoBook = demoBooks.find((book) => book.profile.id === packId);
 
-  const { draftFailed, setAnswer, flush, writeUnsaved } = useDrafts(pack, entries, installations);
+  const { draftFailed, setAnswer, flush, writeUnsaved, afterWrites, checked } = useDrafts(
+    pack,
+    entries,
+    installations,
+  );
   const { announcement, check, reveal, change, correctKey, markDone } = useAttempts(
     pack,
     done,
     flush,
+    afterWrites,
+    checked,
     installations,
   );
   useReread({

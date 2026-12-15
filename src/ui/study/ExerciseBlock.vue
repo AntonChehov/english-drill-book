@@ -340,6 +340,7 @@ button.number:hover {
 .text-diff {
   line-height: 1.8;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .word-missing {

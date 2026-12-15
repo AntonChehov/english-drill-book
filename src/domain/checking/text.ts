@@ -17,7 +17,6 @@ interface Edge {
   readonly word: number;
   readonly part: string;
   readonly expanded: boolean;
-  readonly optional: boolean;
 }
 
 interface Graph {
@@ -48,7 +47,7 @@ function graph(text: string, model: boolean): Graph {
     const start = edges.length - 1;
     let at = start;
     const add = (from: number, to: number, forms: string[], part: string, expanded: boolean) => {
-      edges[from]!.push({ to, forms, word, part, expanded, optional: optional > 0 });
+      edges[from]!.push({ to, forms, word, part, expanded });
     };
     for (const token of normal) {
       const ambiguous = /'[sd]$/u.test(token);
@@ -85,10 +84,7 @@ function alignment(model: string, answer: string) {
       if (i === height - 1 && j === width - 1) continue;
       let best = 65_535;
       for (const a of expected.edges[i]!) {
-        best = Math.min(
-          best,
-          costs[a.to * width + j]! + (a.forms.length === 0 || a.optional ? 0 : 1),
-        );
+        best = Math.min(best, costs[a.to * width + j]! + (a.forms.length === 0 ? 0 : 1));
         if (a.forms.length)
           for (const b of actual.edges[j]!) {
             if (a.forms.some((form) => b.forms.includes(form)))
@@ -110,7 +106,8 @@ export function checkText(model: string, answer: string): "ok" | "bad" {
 /** Construct the reading-order diff of a checked answer. */
 export function alignText(model: string, answer: string): TextResult {
   const { expected, actual, width, height, costs } = alignment(model, answer);
-  const missing = new Map<number, number>();
+  const missing = new Map<number, number[]>();
+  const matched = new Set<number>();
   const words: { text: string; kind: TextWord["kind"] }[] = [];
   const emitted = new Map<number, number>();
   let i = 0;
@@ -129,6 +126,7 @@ export function alignText(model: string, answer: string): TextResult {
       if (!a.forms.length) continue;
       for (const b of actual.edges[j]!) {
         if (a.forms.some((form) => b.forms.includes(form)) && costs[a.to * width + b.to] === cost) {
+          matched.add(a.word);
           learner(b, false);
           i = a.to;
           j = b.to;
@@ -140,16 +138,13 @@ export function alignText(model: string, answer: string): TextResult {
     }
     if (advanced) continue;
     for (const a of expected.edges[i]!) {
-      const skipped = a.forms.length === 0 || a.optional;
+      const skipped = a.forms.length === 0;
       if (costs[a.to * width + j]! + (skipped ? 0 : 1) !== cost) continue;
       if (!skipped) {
-        const previous = missing.get(a.word);
-        if (previous === undefined) {
-          missing.set(a.word, words.length);
-          words.push({ text: a.expanded ? a.part : expected.words[a.word]!, kind: "missing" });
-        } else {
-          words[previous]!.text = expected.words[a.word]!;
-        }
+        const indexes = missing.get(a.word) ?? [];
+        indexes.push(words.length);
+        missing.set(a.word, indexes);
+        words.push({ text: a.expanded ? a.part : expected.words[a.word]!, kind: "missing" });
       }
       i = a.to;
       advanced = true;
@@ -163,5 +158,14 @@ export function alignText(model: string, answer: string): TextResult {
       break;
     }
   }
-  return { verdict: costs[0] === 0 ? "ok" : "bad", words };
+  const remove = new Set<number>();
+  for (const [word, indexes] of missing) {
+    if (matched.has(word) || indexes.length < 2) continue;
+    words[indexes[0]!]!.text = expected.words[word]!;
+    for (const index of indexes.slice(1)) remove.add(index);
+  }
+  return {
+    verdict: costs[0] === 0 ? "ok" : "bad",
+    words: remove.size === 0 ? words : words.filter((_, index) => !remove.has(index)),
+  };
 }

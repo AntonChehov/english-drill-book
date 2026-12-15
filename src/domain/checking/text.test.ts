@@ -16,6 +16,21 @@ describe("connected text alignment", () => {
       expect(alignText(model!, answer!).verdict).toBe("ok");
   });
 
+  it("@req CHK-010 omits an optional contraction as a whole, not just its unmatched part", () => {
+    expect(alignText("We (can't) stay", "We can stay").verdict).toBe("bad");
+    expect(alignText("We (can't) stay", "We stay").verdict).toBe("ok");
+    expect(alignText("We (can't) stay", "We can not stay").verdict).toBe("ok");
+  });
+
+  it("@req CHK-011 keeps missing contraction parts on either side of a matched word", () => {
+    expect(alignText("I'll've stayed", "will stayed").words).toEqual([
+      { text: "i", kind: "missing" },
+      { text: "will", kind: "same" },
+      { text: "have", kind: "missing" },
+      { text: "stayed", kind: "same" },
+    ]);
+  });
+
   it("@req CHK-010 @req CHK-011 aligns repeated words without reporting omitted optional words", () => {
     expect(alignText("I’ll (certainly) stay here", "I will stay stay here")).toEqual({
       verdict: "bad",

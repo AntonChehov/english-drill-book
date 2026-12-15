@@ -81,6 +81,9 @@ test.describe("PROD-003 Offline after the first load", () => {
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText("Omar lives");
     await expect(exercise).not.toContainText("Неверно");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("Omar runs");
+    await expect(exercise).not.toContainText("Неверно");
     await field.blur();
     await expect
       .poll(async () =>
@@ -92,13 +95,20 @@ test.describe("PROD-003 Offline after the first load", () => {
             typeof draft.answers === "object" &&
             draft.answers !== null &&
             "text" in draft.answers &&
-            draft.answers.text === "Omar lives",
+            draft.answers.text === "Omar runs",
         ),
       )
       .toBe(true);
     await page.reload();
-    await expect(field).toHaveValue("Omar lives");
+    await expect(field).toHaveValue("Omar runs");
     await expect(exercise).not.toContainText("Неверно");
+    await checkButton(exercise).focus();
+    await page.keyboard.press("Enter");
+    await expect(exercise).toContainText("Неверно");
+    await expect(exercise).toContainText("Лишнее: runs");
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("Omar lives");
     await checkButton(exercise).focus();
     await page.keyboard.press("Enter");
     await expect(exercise).toContainText("Неверно");

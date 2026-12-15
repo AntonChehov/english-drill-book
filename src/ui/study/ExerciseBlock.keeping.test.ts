@@ -93,17 +93,92 @@ describe("drafts", () => {
 });
 
 describe("a result that cannot be kept", () => {
+  it("@req PLAY-006 keeps later edits, including editing back, while a draft write and check are in flight", async () => {
+    const { app } = await mountStudy("/study/demo-course/2");
+    const exercise = exerciseOf("2.3");
+    const field = exercise.querySelector("textarea")!;
+    const store = await getStore();
+    const put = store.putDraft.bind(store);
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+    vi.spyOn(store, "putDraft").mockImplementationOnce(async (...args) => {
+      started = true;
+      await waiting;
+      return put(...args);
+    });
+    await type(field, "Omar runs");
+    field.dispatchEvent(new FocusEvent("blur"));
+    await vi.waitFor(() => expect(started).toBe(true));
+    await click(buttonNamed("Проверить", exercise));
+    await type(field, "Omar lives");
+    await type(field, "Omar runs");
+    field.dispatchEvent(new FocusEvent("blur"));
+    release();
+    await vi.waitFor(async () => {
+      expect((await store.getAttempts("demo-course", "2.3")).length).toBe(1);
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe("Omar runs");
+    });
+    expect(exercise.querySelector(".text-diff")).toBeNull();
+    app.unmount();
+    document.body.innerHTML = "";
+    await mountStudy("/study/demo-course/2");
+    expect(exerciseOf("2.3").querySelector("textarea")!.value).toBe("Omar runs");
+    expect(exerciseOf("2.3").querySelector(".text-diff")).toBeNull();
+  });
+
+  it("@req PLAY-006 preserves an edit made while the check is committing", async () => {
+    const { app } = await mountStudy("/study/demo-course/2");
+    const exercise = exerciseOf("2.3");
+    const field = exercise.querySelector("textarea")!;
+    const store = await getStore();
+    const append = store.appendTextAttempt.bind(store);
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+    vi.spyOn(store, "appendTextAttempt").mockImplementationOnce(async (...args) => {
+      started = true;
+      await waiting;
+      return append(...args);
+    });
+    await type(field, "Omar runs");
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(started).toBe(true));
+    await type(field, "Omar lives");
+    field.dispatchEvent(new FocusEvent("blur"));
+    release();
+    await vi.waitFor(async () =>
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe("Omar lives"),
+    );
+    expect(exercise.querySelector(".text-diff")).toBeNull();
+    app.unmount();
+    document.body.innerHTML = "";
+    await mountStudy("/study/demo-course/2");
+    expect(exerciseOf("2.3").querySelector("textarea")!.value).toBe("Omar lives");
+    expect(exerciseOf("2.3").querySelector(".text-diff")).toBeNull();
+  });
+
   it("@req PLAY-012 retries a text check without showing an unsaved result", async () => {
     await mountStudy("/study/demo-course/2");
     const exercise = exerciseOf("2.3");
-    vi.spyOn(await getStore(), "appendAttempt").mockRejectedValueOnce(new StorageError("quota"));
+    vi.spyOn(await getStore(), "appendTextAttempt").mockRejectedValueOnce(
+      new StorageError("quota"),
+    );
     await type(exercise.querySelector("textarea")!, "Omar runs");
     await click(buttonNamed("Проверить", exercise));
     await vi.waitFor(() => expect(textOf(exercise)).toContain("на устройстве не хватает места"));
     expect(exercise.querySelector(".text-diff")).toBeNull();
+    expect((await (await getStore()).getDraft("demo-course", "2.3"))?.answers.text).toBe(
+      "Omar runs",
+    );
     await click(buttonNamed("Повторить", exercise));
     await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
     expect(exercise.querySelector(".text-diff")).not.toBeNull();
+    expect(await (await getStore()).getDraft("demo-course", "2.3")).toBeUndefined();
   });
 
   it("@req DATA-004 is not shown as kept; the exercise says why and the check is repeated by a button", async () => {
