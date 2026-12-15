@@ -36,3 +36,34 @@ Severity: minor
 ### Notes
 
 The Vue 3.5 / Pinia Study flow reuses the committed-attempt path and the polite live region; the offline test waits for worker control and for the edited draft to reach IndexedDB before reloading. Reviewed the browser test statically; no build or suite run.
+
+## Round 2
+
+Reviewed: 049038818ead
+Verdict: changes requested
+
+- F1: fixed
+- F2: fixed
+- F3: fixed
+- F4: fixed
+- F5: fixed
+- F6: fixed
+
+### F7 A focused field can recreate a draft already consumed by another tab
+Severity: critical
+
+`src/ui/study/unit-read.ts:131–135` and `src/ui/study/reread.ts:141–160`: save a draft, open that exercise in two tabs, and focus the second tab's textarea without editing. Check the draft in the first tab. The first tab consumes it, but the second tab's reread treats its old `textEdited` flag as a fresh edit and writes the already checked wording back to IndexedDB. The verdict then disappears on reopen. This does not require two competing identical-valued writes: there is no second learner edit at all. When a settled focused field matches the newly checked answer, do not recreate its consumed draft solely from the pre-reread flag.
+
+### F8 A verdict for superseded wording is still announced
+Severity: critical
+
+`src/ui/study/attempts.ts:125–140,173–181`: start a text check, then edit the textarea while the write is pending. Once the check commits, the visible diff is correctly hidden, but the live region still announces «верно» or «неверно» from the old answer with no indication that it refers to superseded wording. Keep the saved attempt, but gate the verdict announcement on the same current-answer condition as the visible feedback.
+
+### F9 An out-of-order check can consume an answer it does not restore
+Severity: critical
+
+`src/storage/db/store.ts:429–455`: check one answer, move the system clock back, then edit and check a different answer. The second transaction deletes the matching draft even though the log derives the first check as latest (`src/domain/progress/derive.ts:85–94,127–142`). Reopening restores the first answer, not the text just checked; the second answer survives only in the log. Consume the draft only when the resulting state restores that check, or ensure a new text check sorts after the prior effective check before consuming it.
+
+### Notes
+
+The transaction now reads the draft and log as one snapshot and leaves a distinct saved draft intact. The same-tab edit-away/back case, the oversized-draft actions, and the width and cache fixes have focused regression coverage. No build or suite run in this review.
