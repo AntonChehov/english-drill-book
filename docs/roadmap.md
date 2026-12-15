@@ -100,3 +100,4 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 - 2026-12-08 — M2 patch 1.0.1, own-book library (`own-book-library`, pull request #55): the top bar gets «Библиотека», the Today add action opens its form until an own book is stored, the form uses the app's controls with level labels, and it offers only editions without a stored pack (PROD-002, PACK-005). Archived.
 - 2026-12-09 — M2 patch 1.0.2 (`study-coach-today`): Today and Topics support selected Murphy editions, book-specific progress and Golitsynsky links, note weaker matches, and share the daily checklist.
 - 2026-12-10 — Study Coach Today layout (pull request #61): responsive Today and textbook-progress cards, edition selection in the progress card, and a five-block Coach checklist (PROG-006, PROG-009, PROG-013). Archived.
+- 2026-12-15 — `defer-pack-key-review` (pull request #63): defer PACK-008 extracted-answer review queue to Later, unscheduled; manual key correction remains in scope.
