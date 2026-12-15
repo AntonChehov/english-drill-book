@@ -67,3 +67,21 @@ Severity: critical
 ### Notes
 
 The transaction now reads the draft and log as one snapshot and leaves a distinct saved draft intact. The same-tab edit-away/back case, the oversized-draft actions, and the width and cache fixes have focused regression coverage. No build or suite run in this review.
+
+## Round 3
+
+Reviewed: 3aa0694144db
+Verdict: changes requested
+
+- F7: fixed
+- F8: fixed
+- F9: fixed
+
+### F10 A passive focused copy overwrites another tab's newer draft
+Severity: critical
+
+`src/ui/study/reread.ts:141–159`: save `Omar runs` in exercise 2.3 and open it in two tabs. In tab A, focus the textarea but do not type. In tab B, replace the text with 10,001 letters, let the draft save, then reveal the sample. A ignores the draft-only update while the field is focused. When the reveal adds an attempt, A sees the fresh draft, but calls `setAnswer` with its old `Omar runs` because the texts differ. That schedules a write that overwrites B's draft. The long answer is not in the reveal attempt (`src/ui/study/attempts.ts:63–70,212–219`), so reopening loses it, violating DATA-012. Distinguish a passive focused copy from locally edited text before writing it back; test with a distinct saved draft and no input in the focused tab.
+
+### Notes
+
+The original focused-copy case with equal wording no longer queues a write. The live announcement checks that the committed attempt still judges the current text, and the clock-rollback fix orders the check and consumes the draft in one transaction. No build or suite run in this review.
