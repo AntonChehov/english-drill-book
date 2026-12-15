@@ -87,6 +87,21 @@ export function initialAnswers(
 const answerOf = (answers: Answers, item: string) =>
   Object.hasOwn(answers, item) ? answers[item]! : "";
 
+/** Whether the current text still has the verdict of its latest check. */
+export function hasCurrentTextResult(
+  state: ExerciseState,
+  attempts: readonly Attempt[],
+  answers: Answers,
+  textEdited: boolean,
+): boolean {
+  const check = state.items[TEXT]?.check;
+  if (textEdited || check === undefined) return false;
+  const judged = attempts.find((attempt) => attempt.id === check)?.answers;
+  return (
+    judged !== undefined && Object.hasOwn(judged, TEXT) && judged[TEXT] === answerOf(answers, TEXT)
+  );
+}
+
 function statusOf(
   state: ExerciseState,
   attempts: readonly Attempt[],
@@ -165,12 +180,10 @@ export function viewOfExercise(
 ): ExerciseView {
   if (exercise.type === "items" && !open) return itemsView(exercise, state, answers, attempts);
   if (exercise.type === "text") {
-    const judged = judgedAnswers(state, attempts);
     const answer = answerOf(answers, TEXT);
-    const result =
-      !textEdited && Object.hasOwn(judged, TEXT) && judged[TEXT] === answer
-        ? textAlignment(exercise.model, answer)
-        : null;
+    const result = hasCurrentTextResult(state, attempts, answers, textEdited)
+      ? textAlignment(exercise.model, answer)
+      : null;
     return {
       kind: "text",
       status: statusOf(state, attempts, answers),

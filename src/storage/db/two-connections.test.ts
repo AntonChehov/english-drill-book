@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveExercise } from "../../domain/progress";
+import { initialAnswers } from "../../domain/study";
 import { attemptOf, freshFactory, packOf } from "./db.fixture";
 import { openStore } from "./store";
 
@@ -42,6 +43,37 @@ describe("two tabs", () => {
       "Storage failed",
     );
     expect(await second.getDraft("test-pack", "1.1")).toEqual(later);
+  });
+
+  it("@req PLAY-006 orders concurrent text checks after the effective check even with a rolled-back clock", async () => {
+    const factory = freshFactory();
+    const first = await openStore({ factory });
+    const second = await openStore({ factory });
+    await first.putPacks([packOf("test-pack")]);
+    const later = { ...attemptOf(3, { text: "bad" }), at: "2030-01-01T00:00:00.000Z" };
+    const older = { ...attemptOf(2, { text: "bad" }), at: "2020-01-01T00:00:00.000Z" };
+    const oldest = { ...attemptOf(1, { text: "bad" }), at: "2020-01-01T00:00:00.000Z" };
+    await first.appendTextAttempt(later, "answer 3");
+    const [next, last] = await Promise.all([
+      first.appendTextAttempt(older, "answer 2"),
+      second.appendTextAttempt(oldest, "answer 1"),
+    ]);
+    expect(next.attempt.at).toBe("2030-01-01T00:00:00.001Z");
+    expect(last.attempt.at).toBe("2030-01-01T00:00:00.002Z");
+    const { attempts, draft } = await second.getExerciseWork("test-pack", "1.1");
+    expect(initialAnswers(last.state, attempts, draft?.answers)).toEqual({ text: "answer 1" });
+  });
+
+  it("@req PLAY-006 preserves a text draft when no later valid instant exists", async () => {
+    const factory = freshFactory();
+    const store = await openStore({ factory });
+    await store.putPacks([packOf("test-pack")]);
+    const lastInstant = { ...attemptOf(2, { text: "bad" }), at: "9999-12-31T23:59:59.999Z" };
+    await store.appendTextAttempt(lastInstant, "answer 2");
+    const saved = await store.appendTextAttempt(attemptOf(1, { text: "bad" }), "answer 1");
+    expect(saved.consumed).toBe(false);
+    const { attempts, draft } = await store.getExerciseWork("test-pack", "1.1");
+    expect(initialAnswers(saved.state, attempts, draft?.answers)).toEqual({ text: "answer 1" });
   });
 
   it("@req DATA-012 two connections appending to one exercise in turn lose nothing and read the same state", async () => {

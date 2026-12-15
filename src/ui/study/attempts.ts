@@ -14,6 +14,7 @@ import {
 import {
   checkAttempt,
   checkTextAttempt,
+  hasCurrentTextResult,
   markDoneAttempt,
   overrideAttempt,
   prepareKeys,
@@ -87,10 +88,10 @@ export function useAttempts(
   const announcement = ref("");
 
   /** Says `message` through the polite live region, again even if it is the same. */
-  async function announce(message: string) {
+  async function announce(message: string, current: () => boolean = () => true) {
     announcement.value = "";
     await nextTick();
-    announcement.value = message;
+    if (current()) announcement.value = message;
   }
 
   function contextOf(entry: ExerciseEntry): AttemptContext {
@@ -117,6 +118,7 @@ export function useAttempts(
     entry.notice = null;
     try {
       let state: ExerciseState;
+      let keptAttempt = attempt;
       if (textCheck === undefined) {
         state = await (
           await getStore()
@@ -130,14 +132,21 @@ export function useAttempts(
           ),
         );
         state = saved.state;
+        keptAttempt = saved.attempt;
         if (saved.consumed && entry.edits === textCheck.edits) checked(entry, textCheck.edits);
         else entry.textEdited = true;
       }
       entry.failure = null;
-      entry.attempts = [...entry.attempts, attempt];
+      entry.attempts = [...entry.attempts, keptAttempt];
       entry.state = state;
       done.set(entry.exercise.id, state.done);
-      void announce(said(state));
+      void announce(
+        said(state),
+        () =>
+          textCheck === undefined ||
+          (entry.state.items[TEXT]?.check === keptAttempt.id &&
+            hasCurrentTextResult(entry.state, entry.attempts, entry.answers, entry.textEdited)),
+      );
       return true;
     } catch (error) {
       noteStorageFailure(error);
