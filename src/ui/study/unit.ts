@@ -50,11 +50,17 @@ export function useUnit(
   /** The demo book the address names, if it names one. */
   const demoBook = demoBooks.find((book) => book.profile.id === packId);
 
-  const { draftFailed, setAnswer, flush, writeUnsaved, afterWrites, checked } = useDrafts(
-    pack,
-    entries,
-    installations,
-  );
+  const {
+    draftFailed,
+    setAnswer,
+    flush,
+    leave,
+    leaveWindow,
+    hasLocalInput,
+    writeUnsaved,
+    afterWrites,
+    checked,
+  } = useDrafts(pack, entries, installations);
   const { announcement, check, reveal, change, correctKey, markDone } = useAttempts(
     pack,
     done,
@@ -75,6 +81,7 @@ export function useUnit(
     entries,
     done,
     editing,
+    hasLocalInput,
     setAnswer,
     writeUnsaved,
     replacePack: (updatedPack, updatedUnit) => {
@@ -193,6 +200,8 @@ export function useUnit(
     announcement,
     adding,
     demoTitle: demoBook?.profile.title,
+    leave,
+    leaveWindow,
     addDemoAndOpen,
     viewOf,
     load,

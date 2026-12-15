@@ -32,6 +32,21 @@ vi.mock("../../storage/pdf/render", () => ({
 
 const drills = "/study/demo-drills/1";
 
+async function revealTextElsewhere() {
+  const attempt = newAttempt({
+    id: "00000000-0000-4000-8000-000000000001",
+    at: "2026-01-01T10:00:00.000Z",
+    pack: { id: "demo-course", version: "1.0.0" },
+    exercise: "2.3",
+    action: "reveal",
+    answers: {},
+    results: {},
+    revealed: ["text"],
+    complete: false,
+  });
+  await (await getStore()).appendAttempt(attempt);
+}
+
 beforeEach(async () => {
   await freshStorage();
   stubObservers();
@@ -322,6 +337,70 @@ it("@req PLAY-022 locks the key editor while its own save is pending", async () 
 });
 
 describe("another tab", () => {
+  it.each(["loaded", "field-blur", "window-blur"])(
+    "@req DATA-012 a passive focused field does not overwrite another tab's oversized draft (%s)",
+    async (previousFocus) => {
+      const store = await getStore();
+      await store.putDraft({
+        pack: "demo-course",
+        exercise: "2.3",
+        answers: { text: "Omar runs" },
+      });
+      const { app } = await mountStudy("/study/demo-course/2");
+      const exercise = exerciseOf("2.3");
+      const field = exercise.querySelector("textarea")!;
+      if (previousFocus !== "loaded") {
+        await type(field, "Mira talks");
+        if (previousFocus === "field-blur") field.blur();
+        else window.dispatchEvent(new Event("blur"));
+      }
+      await vi.waitFor(async () =>
+        expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe(
+          previousFocus === "loaded" ? "Omar runs" : "Mira talks",
+        ),
+      );
+      field.focus();
+      const answer = "a".repeat(10_001);
+      await store.putDraft({ pack: "demo-course", exercise: "2.3", answers: { text: answer } });
+      await revealTextElsewhere();
+      const put = vi.spyOn(store, "putDraft");
+      window.dispatchEvent(new Event("focus"));
+      await vi.waitFor(() => expect(exercise.querySelector(".sample-text")).not.toBeNull());
+      expect(field.value).toBe(answer);
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe(answer);
+      app.unmount();
+      await flushPromises();
+      expect(put).not.toHaveBeenCalled();
+      document.body.innerHTML = "";
+      await mountStudy("/study/demo-course/2");
+      expect(exerciseOf("2.3").querySelector("textarea")!.value).toBe(answer);
+    },
+  );
+
+  it("@req DATA-012 keeps locally typed text when another tab writes and reveals", async () => {
+    const { app } = await mountStudy("/study/demo-course/2");
+    const store = await getStore();
+    const exercise = exerciseOf("2.3");
+    const field = exercise.querySelector("textarea")!;
+    await type(field, "Omar types");
+    await vi.waitFor(async () =>
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe("Omar types"),
+    );
+    const answer = "a".repeat(10_001);
+    await store.putDraft({ pack: "demo-course", exercise: "2.3", answers: { text: answer } });
+    await revealTextElsewhere();
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(exercise.querySelector(".sample-text")).not.toBeNull());
+    expect(field.value).toBe("Omar types");
+    await vi.waitFor(async () =>
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe("Omar types"),
+    );
+    app.unmount();
+    document.body.innerHTML = "";
+    await mountStudy("/study/demo-course/2");
+    expect(exerciseOf("2.3").querySelector("textarea")!.value).toBe("Omar types");
+  });
+
   it("@req PLAY-006 does not recreate a consumed draft from a focused, unchanged copy", async () => {
     const store = await getStore();
     await store.putDraft({

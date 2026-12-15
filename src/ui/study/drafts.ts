@@ -21,6 +21,8 @@ export function useDrafts(
   const draftFailed = ref(false);
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const queued = new Map<string, Promise<void>>();
+  /** The field edited locally since it or the window last lost focus. */
+  let local = new WeakMap<ExerciseEntry, string>();
   /** The exercises whose last draft write failed. */
   const failed = new Set<string>();
 
@@ -63,6 +65,7 @@ export function useDrafts(
 
   /** Puts `text` in a field and writes the draft once typing pauses. */
   function setAnswer(entry: ExerciseEntry, item: string, text: string) {
+    local.set(entry, item);
     entry.answers[item] = text;
     entry.edits += 1;
     if (entry.exercise.type === "text" && item === "text") entry.textEdited = true;
@@ -82,6 +85,20 @@ export function useDrafts(
     }
   }
 
+  /** Leaving a field ends its local editing session. */
+  function leave(entry: ExerciseEntry) {
+    local.delete(entry);
+    flush(entry);
+  }
+
+  /** Leaving the window ends local editing sessions and keeps their pending drafts. */
+  function leaveWindow() {
+    local = new WeakMap();
+    flush();
+  }
+
+  const hasLocalInput = (entry: ExerciseEntry, item: string) => local.get(entry) === item;
+
   /** Writes again every draft not stored that no timer and no write is about to store. */
   function writeUnsaved() {
     for (const entry of entries.value) {
@@ -92,6 +109,7 @@ export function useDrafts(
 
   function checked(entry: ExerciseEntry, edits: number) {
     entry.stored = edits;
+    local.delete(entry);
     entry.textEdited = false;
     failed.delete(entry.exercise.id);
     draftFailed.value = failed.size > 0;
@@ -99,5 +117,15 @@ export function useDrafts(
 
   onUnmounted(() => flush());
 
-  return { draftFailed, setAnswer, flush, writeUnsaved, afterWrites, checked };
+  return {
+    draftFailed,
+    setAnswer,
+    flush,
+    leave,
+    leaveWindow,
+    hasLocalInput,
+    writeUnsaved,
+    afterWrites,
+    checked,
+  };
 }
