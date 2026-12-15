@@ -85,3 +85,14 @@ Severity: critical
 ### Notes
 
 The original focused-copy case with equal wording no longer queues a write. The live announcement checks that the committed attempt still judges the current text, and the clock-rollback fix orders the check and consumes the draft in one transaction. No build or suite run in this review.
+
+## Round 4
+
+Reviewed: b1eb5d2644ff
+Verdict: approved
+
+- F10: fixed
+
+### Notes
+
+Only local input in the current focus session can carry an older field value through a reread. Field blur, window blur and page hiding end that session without dropping pending draft writes. The new component cases simulate an external write and focus refresh: they assert retained oversized text after reopening for passive fields, and distinguish an actively edited field. They do not by themselves exercise browser delivery of cross-tab events. No build or suite run in this review.
