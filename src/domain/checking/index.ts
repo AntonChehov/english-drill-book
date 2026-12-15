@@ -1,5 +1,6 @@
 // The answer checker: pure functions, no dependency on the UI.
 
+export { alignText, checkText, type TextResult } from "./text";
 export {
   checkAnswer,
   MAX_ANSWER_LENGTH,

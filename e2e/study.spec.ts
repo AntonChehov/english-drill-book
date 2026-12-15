@@ -365,12 +365,13 @@ test.describe("PLAY-013 Open exercises", () => {
   );
 
   test(
-    "@req PLAY-013 the connected text is presented like an open exercise, its model as the sample",
+    "@req PLAY-012 the connected text is checkable and its model remains available",
     { tag: "@demo" },
     async ({ page }) => {
       await openUnit(page, "2");
       const exercise = exerciseOf(page, "2.3");
       await expect(exercise.getByRole("textbox", { name: "Ваш текст" })).toBeVisible();
+      await expect(exercise.getByRole("button", { name: "Проверить" })).toBeVisible();
       await expect(exercise.getByRole("button", { name: "Выполнить упражнение" })).toBeVisible();
       await exercise.getByRole("button", { name: "Показать образец" }).click();
       await expect(exercise).toContainText("Omar lives in a flat near the river.");

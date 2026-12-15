@@ -3,6 +3,7 @@
 
 export {
   checkAttempt,
+  checkTextAttempt,
   latestCheck,
   markDoneAttempt,
   overriddenOf,

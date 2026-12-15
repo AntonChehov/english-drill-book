@@ -1,6 +1,6 @@
 // What Study shows of an exercise: pure, so the components only show it.
 
-import type { Verdict } from "../checking";
+import { alignText, type TextResult, type Verdict } from "../checking";
 import type { Exercise, ItemsExercise } from "../packs/types";
 import type { Attempt, ExerciseState } from "../progress";
 import { latestCheck, TEXT } from "./attempts";
@@ -40,7 +40,7 @@ export interface ItemsView {
   readonly rows: readonly RowView[];
 }
 
-/** An open exercise, a connected text for now, or an exercise whose key cannot be read. */
+/** An open exercise, or an exercise whose key cannot be read. */
 export interface FreeView {
   readonly kind: "free";
   readonly status: ExerciseStatus;
@@ -51,7 +51,12 @@ export interface FreeView {
   readonly done: boolean;
 }
 
-export type ExerciseView = ItemsView | FreeView;
+interface TextView extends Omit<FreeView, "kind"> {
+  readonly kind: "text";
+  readonly result: TextResult | null;
+}
+
+export type ExerciseView = ItemsView | FreeView | TextView;
 
 /** The answer each item's latest verdict judged: from the check that judged it. */
 export function judgedAnswers(
@@ -148,11 +153,7 @@ function sampleOf(exercise: Exercise): string | null {
   return null;
 }
 
-/**
- * What each row of `exercise` shows, given its derived state, the answers in its fields and its
- * attempts. `open` shows an `items` exercise as an open one, as when its key cannot be prepared;
- * text and open exercises are always shown so.
- */
+/** What the exercise shows; unreadable item keys fall back to open writing. */
 export function viewOfExercise(
   exercise: Exercise,
   state: ExerciseState,
@@ -161,6 +162,22 @@ export function viewOfExercise(
   open = false,
 ): ExerciseView {
   if (exercise.type === "items" && !open) return itemsView(exercise, state, answers, attempts);
+  if (exercise.type === "text") {
+    const judged = judgedAnswers(state, attempts);
+    const answer = answerOf(answers, TEXT);
+    const result =
+      Object.hasOwn(judged, TEXT) && judged[TEXT] === answer
+        ? alignText(exercise.model, answer)
+        : null;
+    return {
+      kind: "text",
+      status: statusOf(state, attempts, answers),
+      sample: exercise.model,
+      sampleShown: state.revealed.includes(TEXT),
+      done: state.done,
+      result,
+    };
+  }
   return {
     kind: "free",
     status: statusOf(state, attempts, answers),

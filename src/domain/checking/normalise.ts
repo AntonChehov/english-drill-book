@@ -50,7 +50,7 @@ const WHITE_SPACE = /\s/u;
  * closes one when white space or the end follows, and between punctuation (`'...yes'`) closes an
  * open quote or else opens one. Every quotation mark is removed.
  */
-function removeSingleQuotes(text: string): string {
+function removeSingleQuotes(text: string, preserveRuns = false): string {
   if (!text.includes("'")) return text;
   const characters = [...text];
   let open = 0;
@@ -65,28 +65,42 @@ function removeSingleQuotes(text: string): string {
     const beforeWord = WORD_CHARACTER.test(next);
     if (afterWord) {
       if (beforeWord || open === 0) result += character;
-      else open -= 1;
+      else {
+        open -= 1;
+        if (preserveRuns) result += "\u2060";
+      }
     } else if (beforeWord) {
       open += 1;
+      if (preserveRuns) result += "\u2060";
     } else if (next === "" || WHITE_SPACE.test(next)) {
       open = Math.max(0, open - 1);
+      if (preserveRuns) result += "\u2060";
     } else {
       open += open > 0 ? -1 : 1;
+      if (preserveRuns) result += "\u2060";
     }
   }
   return result;
 }
 
-/** Normalisation steps 1 – 4, on the text with its spaces. */
-function prepare(text: string): string {
-  const marks = text
+/** Normalise marks and quotes while retaining whitespace runs for display alignment. */
+export function normaliseTextRuns(text: string): string {
+  return removeSingleQuotes(normaliseMarks(text), true);
+}
+
+function normaliseMarks(text: string): string {
+  return text
     .normalize("NFC")
     .toLowerCase()
     .replaceAll("ё", "е")
     .replace(APOSTROPHES, "'")
     .replace(QUOTES, '"')
     .replaceAll("…", "...");
-  return removeSingleQuotes(marks).replace(
+}
+
+/** Normalisation steps 1 – 4, on the text with its spaces. */
+function prepare(text: string): string {
+  return removeSingleQuotes(normaliseMarks(text)).replace(
     CONTRACTION,
     (match) => CONTRACTIONS.get(match) ?? match,
   );

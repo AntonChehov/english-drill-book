@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ItemsExercise } from "../packs/types";
+import type { ItemsExercise, TextExercise } from "../packs/types";
 import { deriveExercise, type Attempt } from "../progress";
 import {
   checkAttempt,
+  checkTextAttempt,
   latestCheck,
   markDoneAttempt,
   overriddenOf,
@@ -10,7 +11,7 @@ import {
   revealAttempt,
 } from "./attempts";
 import { prepareKeys } from "./grade";
-import { contextOf, itemsOf } from "./study.fixture";
+import { contextOf, exerciseOf, itemsOf } from "./study.fixture";
 import { viewOfExercise } from "./view";
 
 const exercise = itemsOf("1.3");
@@ -65,6 +66,33 @@ describe("checkAttempt", () => {
 
     expect(state.done).toBe(true);
     expect(state.verdicts["3"]).toBe("bad");
+  });
+});
+
+describe("connected text attempts", () => {
+  it("@req PLAY-012 records one check, keeps completion after a later wrong check, and does not regrade legacy actions", () => {
+    const text = exerciseOf("2.3") as TextExercise;
+    const correct = checkTextAttempt(contextOf(1, text.id), text, text.model);
+    const wrong = checkTextAttempt(contextOf(2, text.id), text, "Omar walks.");
+    expect(correct).toMatchObject({
+      action: "check",
+      answers: { text: text.model },
+      results: { text: "ok" },
+      complete: true,
+    });
+    expect(wrong).toMatchObject({ results: { text: "bad" }, complete: false });
+    const log = [correct, wrong];
+    expect(deriveExercise(log)).toMatchObject({ done: true, verdicts: { text: "bad" } });
+    const legacy = [
+      revealAttempt(contextOf(3, text.id), "text", { text: "old" }),
+      markDoneAttempt(contextOf(4, text.id), { text: "old" }),
+    ];
+    expect(deriveExercise(legacy)).toMatchObject({ done: true, verdicts: {} });
+    expect(viewOfExercise(text, deriveExercise(legacy), { text: "old" }, legacy)).toMatchObject({
+      kind: "text",
+      result: null,
+      sampleShown: true,
+    });
   });
 });
 

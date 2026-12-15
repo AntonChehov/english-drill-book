@@ -93,6 +93,19 @@ describe("drafts", () => {
 });
 
 describe("a result that cannot be kept", () => {
+  it("@req PLAY-012 retries a text check without showing an unsaved result", async () => {
+    await mountStudy("/study/demo-course/2");
+    const exercise = exerciseOf("2.3");
+    vi.spyOn(await getStore(), "appendAttempt").mockRejectedValueOnce(new StorageError("quota"));
+    await type(exercise.querySelector("textarea")!, "Omar runs");
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("на устройстве не хватает места"));
+    expect(exercise.querySelector(".text-diff")).toBeNull();
+    await click(buttonNamed("Повторить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
+    expect(exercise.querySelector(".text-diff")).not.toBeNull();
+  });
+
   it("@req DATA-004 is not shown as kept; the exercise says why and the check is repeated by a button", async () => {
     await mountStudy(drills);
     const exercise = exerciseOf("1.1");

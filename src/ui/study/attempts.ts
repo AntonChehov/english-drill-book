@@ -5,12 +5,14 @@ import { nextTick, ref, type Ref } from "vue";
 import type { Pack } from "../../domain/packs/types";
 import {
   compareAttempts,
+  MAX_ANSWER_CHARACTERS,
   newAttempt,
   type Attempt,
   type ExerciseState,
 } from "../../domain/progress";
 import {
   checkAttempt,
+  checkTextAttempt,
   markDoneAttempt,
   overrideAttempt,
   prepareKeys,
@@ -111,18 +113,35 @@ export function useAttempts(
 
   function check(entry: ExerciseEntry) {
     const { exercise } = entry;
-    if (exercise.type !== "items" || entry.keys === undefined || entry.busy) return;
-    const keys =
-      entry.state.corrections === undefined
-        ? entry.keys
-        : prepareKeys(exercise, entry.state.corrections);
-    if (keys === undefined) return;
+    if (exercise.type === "open" || entry.busy) return;
     flush(entry);
     if (Object.values(entry.answers).every((text) => text.trim() === "")) {
       entry.notice = nothingToCheck;
       void announce(nothingToCheck);
       return;
     }
+    if (exercise.type === "text") {
+      const answer = entry.answers[TEXT] ?? "";
+      if (answer.length > MAX_ANSWER_CHARACTERS) {
+        entry.notice = "Текст слишком длинный: не более 10 000 символов.";
+        void announce(entry.notice);
+        return;
+      }
+      void keep(
+        entry,
+        "check",
+        () => checkTextAttempt(contextOf(entry), exercise, answer),
+        (state) =>
+          `Упражнение ${exercise.id}: ${state.verdicts[TEXT] === "ok" ? "верно" : "неверно"}${state.done ? ". Упражнение сделано" : ""}`,
+      );
+      return;
+    }
+    if (entry.keys === undefined) return;
+    const keys =
+      entry.state.corrections === undefined
+        ? entry.keys
+        : prepareKeys(exercise, entry.state.corrections);
+    if (keys === undefined) return;
     void keep(
       entry,
       "check",

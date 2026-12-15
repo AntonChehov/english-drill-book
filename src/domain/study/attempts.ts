@@ -1,7 +1,8 @@
 // The attempts Study appends to the log. The id and the time come from the caller: the domain has
 // no clock and no randomness (C-08).
 
-import type { ItemsExercise, Pack } from "../packs/types";
+import { checkText } from "../checking";
+import type { ItemsExercise, Pack, TextExercise } from "../packs/types";
 import { compareAttempts, newAttempt, type Attempt, type OverrideVerdict } from "../progress";
 import { gradeExercise, type Answers, type Keys } from "./grade";
 import { notEarlierThan } from "./time";
@@ -37,6 +38,22 @@ export function checkAttempt(
     Object.keys(results).map((item) => [item, Object.hasOwn(answers, item) ? answers[item]! : ""]),
   );
   return newAttempt({ ...context, action: "check", answers: judged, results, complete });
+}
+
+/** A connected text is one answer and one verdict in the existing attempt log. */
+export function checkTextAttempt(
+  context: AttemptContext,
+  exercise: TextExercise,
+  answer: string,
+): Attempt {
+  const verdict = checkText(exercise.model, answer);
+  return newAttempt({
+    ...context,
+    action: "check",
+    answers: { [TEXT]: answer },
+    results: { [TEXT]: verdict },
+    complete: verdict === "ok",
+  });
 }
 
 /** The reveal of one item's key, or of the sample of an open exercise (`TEXT`). */

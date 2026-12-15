@@ -302,6 +302,58 @@ describe("marking an exercise done", () => {
 });
 
 describe("an exercise with a text", () => {
+  it("@req PLAY-012 announces and completes a correct connected text", async () => {
+    await mountStudy(`${course}/2`);
+    const exercise = exerciseOf("2.3");
+    await click(buttonNamed("Показать образец", exercise));
+    await vi.waitFor(() => expect(exercise.querySelector(".sample-text")).not.toBeNull());
+    const model = exercise.querySelector(".sample-text")!.textContent!;
+    await type(exercise.querySelector("textarea")!, model);
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(statusOf(exercise)).toContain("Сделано"));
+    expect(textOf(exercise)).toContain("Верно");
+    expect(exercise.querySelector(".word-extra, .word-missing")).toBeNull();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Упражнение 2.3: верно"));
+  });
+
+  it("@req PLAY-012 checks the text, decorates differences, clears them on edit and retains manual completion", async () => {
+    await mountStudy(`${course}/2`);
+    const exercise = exerciseOf("2.3");
+    const field = exercise.querySelector("textarea")!;
+    await click(buttonNamed("Проверить", exercise));
+    expect(textOf(exercise)).toContain("Введите хотя бы один ответ");
+    await type(field, "Omar runs");
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
+    expect(exercise.querySelector(".word-missing")?.textContent).toContain("Пропущено:");
+    expect(exercise.querySelector(".word-extra")?.textContent).toContain("Лишнее:");
+    await type(field, "Omar lives");
+    expect(textOf(exercise)).not.toContain("Неверно");
+    expect(exercise.querySelector(".text-diff")).toBeNull();
+    await click(buttonNamed("Выполнить упражнение", exercise));
+    await vi.waitFor(() => expect(statusOf(exercise)).toContain("Сделано"));
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
+    expect(statusOf(exercise)).toContain("Сделано");
+  });
+
+  it("@req PLAY-012 refuses an oversized answer without dropping its draft or creating an attempt", async () => {
+    await mountStudy(`${course}/2`);
+    const exercise = exerciseOf("2.3");
+    const field = exercise.querySelector("textarea")!;
+    const answer = "a".repeat(10_001);
+    const store = await getStore();
+    const append = vi.spyOn(store, "appendAttempt");
+    await type(field, answer);
+    await click(buttonNamed("Проверить", exercise));
+    expect(textOf(exercise)).toContain("не более 10 000 символов");
+    expect(field.value).toBe(answer);
+    expect(append).not.toHaveBeenCalled();
+    await vi.waitFor(async () =>
+      expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe(answer),
+    );
+  });
+
   it("@req PLAY-013 an open exercise has one field, shows the sample on request and is marked done", async () => {
     await mountStudy(`${course}/4`);
     const exercise = exerciseOf("4.3");
