@@ -156,7 +156,8 @@ export function useAttempts(
       else
         entry.failure = {
           message,
-          retry: () => void keep(entry, action, build, said, undefined, textCheck),
+          retry: () =>
+            void keep(entry, action, textCheck ? () => attempt : build, said, undefined, textCheck),
         };
       return false;
     } finally {

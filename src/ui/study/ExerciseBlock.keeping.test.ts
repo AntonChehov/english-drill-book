@@ -7,6 +7,7 @@ import * as clock from "./ids";
 import {
   buttonNamed,
   click,
+  demoPacks,
   exerciseOf,
   fieldOf,
   flushPromises,
@@ -209,6 +210,48 @@ describe("a result that cannot be kept", () => {
     await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
     expect(exercise.querySelector(".text-diff")).not.toBeNull();
     expect(await (await getStore()).getDraft("demo-course", "2.3")).toBeUndefined();
+  });
+
+  it("@req PLAY-012 retries a failed check with its original model version after a pack refresh", async () => {
+    await mountStudy("/study/demo-course/2");
+    const exercise = exerciseOf("2.3");
+    const store = await getStore();
+    vi.spyOn(store, "appendTextAttempt").mockRejectedValueOnce(new StorageError("quota"));
+    await type(exercise.querySelector("textarea")!, "Omar runs");
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("на устройстве не хватает места"));
+    expect((await store.getDraft("demo-course", "2.3"))?.answers.text).toBe("Omar runs");
+
+    const current = structuredClone(demoPacks[0]!);
+    const text = current.units.flatMap((unit) => unit.exercises).find((item) => item.id === "2.3")!;
+    if (text.type !== "text") throw new Error("Expected a text exercise");
+    const updated = {
+      ...current,
+      version: "1.3.0",
+      units: current.units.map((unit) => ({
+        ...unit,
+        exercises: unit.exercises.map((item) =>
+          item.id === "2.3"
+            ? {
+                ...text,
+                prompt: `${text.prompt} New sentence.`,
+                model: `${text.model} New sentence.`,
+              }
+            : item,
+        ),
+      })),
+    };
+    await store.putPacks([updated]);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("New sentence."));
+    await click(buttonNamed("Повторить", exercise));
+    await vi.waitFor(() => expect(textOf(exercise)).toContain("Неверно"));
+    expect(exercise.querySelector(".text-diff")).toBeNull();
+    expect((await store.getAttempts("demo-course", "2.3"))[0]?.packVersion).toBe(current.version);
+    await click(buttonNamed("Проверить", exercise));
+    await vi.waitFor(() =>
+      expect(exercise.querySelector(".text-diff")?.textContent).toContain("New"),
+    );
   });
 
   it("@req DATA-004 is not shown as kept; the exercise says why and the check is repeated by a button", async () => {
@@ -415,7 +458,7 @@ describe("another tab", () => {
     const attempt = newAttempt({
       id: "00000000-0000-4000-8000-000000000001",
       at: "2026-01-01T10:00:00.000Z",
-      pack: { id: "demo-course", version: "1.0.0" },
+      pack: { id: "demo-course", version: demoPacks[0]!.version },
       exercise: "2.3",
       action: "check",
       answers: { text: "Omar runs" },
