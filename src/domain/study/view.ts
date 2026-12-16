@@ -53,7 +53,7 @@ export interface FreeView {
 
 interface TextView extends Omit<FreeView, "kind"> {
   readonly kind: "text";
-  readonly result: TextResult | null;
+  readonly result: { readonly verdict: Verdict; readonly words: TextResult["words"] | null } | null;
 }
 
 export type ExerciseView = ItemsView | FreeView | TextView;
@@ -181,9 +181,13 @@ export function viewOfExercise(
   if (exercise.type === "items" && !open) return itemsView(exercise, state, answers, attempts);
   if (exercise.type === "text") {
     const answer = answerOf(answers, TEXT);
-    const result = hasCurrentTextResult(state, attempts, answers, textEdited)
-      ? textAlignment(exercise.model, answer)
-      : null;
+    const verdict = state.items[TEXT]?.result;
+    const aligned =
+      verdict && hasCurrentTextResult(state, attempts, answers, textEdited)
+        ? textAlignment(exercise.model, answer)
+        : null;
+    const result =
+      aligned && verdict && verdict !== aligned.verdict ? { verdict, words: null } : aligned;
     return {
       kind: "text",
       status: statusOf(state, attempts, answers),

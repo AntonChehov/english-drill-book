@@ -385,7 +385,7 @@ test.describe("PLAY-013 Open exercises", () => {
     },
   );
 
-  test("@req PLAY-012 @req CHK-010 a direct reload waits for an installed old demo to refresh", async ({
+  test("@req PLAY-005 @req PLAY-012 @req CHK-010 a direct reload waits for an installed old demo to refresh", async ({
     page,
     allowConsoleError,
   }) => {
@@ -442,20 +442,11 @@ test.describe("PLAY-013 Open exercises", () => {
     const panel = page.getByRole("region", { name: "Страницы книги" });
     await expect(panel.getByRole("alert")).toContainText("сохранённой версии упражнений");
     await expect(panel.locator("canvas[data-drawn]")).toHaveCount(0);
-    await field.fill(
-      "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. In the evening he cooks dinner and calls his sister.",
-    );
+    const oldAnswer =
+      "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. In the evening he cooks dinner and calls his sister.";
+    await field.fill(oldAnswer);
     await exercise.getByRole("button", { name: "Проверить" }).click();
     await expect(exercise).toContainText("Верно");
-    await field.fill("My saved draft");
-    await expect
-      .poll(async () => {
-        const { stores } = await databaseOf(page);
-        return (stores["drafts"] as { exercise: string; answers: { text?: string } }[]).find(
-          (draft) => draft.exercise === "2.3",
-        )?.answers.text;
-      })
-      .toBe("My saved draft");
     await page.unroute(drillsPdf);
 
     let release!: () => void;
@@ -478,7 +469,12 @@ test.describe("PLAY-013 Open exercises", () => {
     } finally {
       release();
     }
-    await expect(field).toHaveValue("My saved draft");
+    await expect(field).toHaveValue(oldAnswer);
+    await expect(exercise).toContainText("Верно");
+    await expect(exercise).not.toContainText("Пропущено:");
+    await exercise.getByRole("button", { name: "Проверить" }).click();
+    await expect(exercise).toContainText("Неверно");
+    await expect(exercise).toContainText("Пропущено:");
     await field.fill(
       "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He doesn't drive to work. In the evening he cooks dinner and calls his sister.",
     );

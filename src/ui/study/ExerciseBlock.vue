@@ -151,7 +151,7 @@ watch(
       />
       <div v-if="view.kind === 'text' && view.result" class="text-result">
         <p class="text-verdict">{{ view.result.verdict === "ok" ? "✓ Верно" : "✗ Неверно" }}</p>
-        <p class="text-diff">
+        <p v-if="view.result.words" class="text-diff">
           <template v-for="(word, index) in view.result.words" :key="index">
             <span v-if="word.kind === 'same'" lang="en">{{ word.text }}</span>
             <span v-else :class="`word-${word.kind}`">
