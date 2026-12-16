@@ -96,3 +96,17 @@ Verdict: approved
 ### Notes
 
 Only local input in the current focus session can carry an older field value through a reread. Field blur, window blur and page hiding end that session without dropping pending draft writes. The new component cases simulate an external write and focus refresh: they assert retained oversized text after reopening for passive fields, and distinguish an actively edited field. They do not by themselves exercise browser delivery of cross-tab events. No build or suite run in this review.
+
+## Round 5
+
+Reviewed: d109af0383cd
+Verdict: changes requested
+
+### F11 A returning learner can be graded against the old demo model
+Severity: critical
+
+With the preceding demo course already installed, reload directly into demo unit 2 after deployment. `src/ui/library/library.ts:172–210` starts rebuilding the stale pack without awaiting it; `src/ui/study/unit.ts:107–129` and `unit-read.ts:143–154` can open the old model while that rebuild is still downloading. The same-tab replacement does not reload the open unit, and `src/ui/study/pages.ts:33–66` fetches the new PDF by URL. A learner who includes `He doesn't drive to work` from the new page can therefore have the whole sentence marked extra. Study should wait for the demo refresh or adopt the refreshed pack before comparing answers against the changed exercise. Cover a direct Study reload with an installed pack of the preceding PDF hash, not just a fresh demo install.
+
+### Notes
+
+The updated PDF has 12 pages, its digest matches both metadata files, and its prompt and expanded model agree with the generated text and pack. The new browser assertion exercises a contracted answer against that expanded model on a fresh install. Re-reviewed the content change against the previously reviewed implementation; no build or suite run in this review.
