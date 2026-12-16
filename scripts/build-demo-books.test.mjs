@@ -116,7 +116,7 @@ describe("build-demo-books", () => {
     // The hashes the change `demo-books` published; the layout reads no `learner` text.
     expect(JSON.parse(readFileSync(documentsPath(root), "utf8"))).toEqual({
       course: {
-        sha256: "3fee82fb7bf060f52defd2091003414e5503c564caf1a9b0c26dac78b0873019",
+        sha256: "8f03f2def2878b80c9e11787b137242f13b24b9d40ac7fd3058cf5fd04cb98c0",
         pages: 12,
       },
       drills: {

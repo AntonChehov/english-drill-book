@@ -163,6 +163,21 @@ it("@req PROD-011 opens an own book while an unrelated demo repair waits for the
   expect(textOf(document.querySelector("h1")!)).toContain("Раздел 1");
 });
 
+it("@req PLAY-012 opens an installed old demo when its refresh fails offline", async () => {
+  const { DemoError } =
+    await vi.importActual<typeof import("../demo/add-demo")>("../demo/add-demo");
+  adding.run = async () => {
+    throw new DemoError({ kind: "network", book: "Everyday Grammar: A Demo Course" });
+  };
+  await seededStore(demoPacks.map((pack) => ({ ...pack, version: "0.9.0" })));
+  await mountStudy("/study/demo-course/2");
+  expect(textOf(document.querySelector("h1")!)).toContain("Раздел 2");
+  expect((await (await getStore()).getPacks()).map((pack) => (pack as Pack).version)).toEqual([
+    "0.9.0",
+    "0.9.0",
+  ]);
+});
+
 it("@req PROD-002 hides an existing offer during a refresh and restores it after a clean read", async () => {
   await mountStudy(drills);
   const store = await getStore();

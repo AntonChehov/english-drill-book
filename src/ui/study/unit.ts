@@ -112,6 +112,7 @@ export function useUnit(
         phase.value = "failed";
         return;
       }
+      if (demoBook !== undefined) await library.waitForDemoRefresh();
       const opened = await openUnit(await getStore(), packId, unitId);
       if ("missing" in opened) {
         phase.value =

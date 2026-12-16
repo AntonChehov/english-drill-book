@@ -1,4 +1,4 @@
-import { databaseOf } from "./demo";
+import { databaseName, databaseOf } from "./demo";
 import {
   announced,
   answers11,
@@ -384,6 +384,77 @@ test.describe("PLAY-013 Open exercises", () => {
       await expect(exercise).toContainText("Верно");
     },
   );
+
+  test("@req PLAY-012 @req CHK-010 a direct reload waits for an installed old demo to refresh", async ({
+    page,
+  }) => {
+    await openUnit(page, "2");
+    const exercise = exerciseOf(page, "2.3");
+    const field = exercise.getByRole("textbox", { name: "Ваш текст" });
+    await field.fill("My saved draft");
+    await expect
+      .poll(async () => {
+        const { stores } = await databaseOf(page);
+        return (stores["drafts"] as { exercise: string; answers: { text?: string } }[]).find(
+          (draft) => draft.exercise === "2.3",
+        )?.answers.text;
+      })
+      .toBe("My saved draft");
+    await page.evaluate(async (name) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("packs", "readwrite");
+        const packs = tx.objectStore("packs");
+        const request = packs.get("demo-course");
+        request.onsuccess = () => {
+          const pack = request.result as {
+            source: { documents: { sha256: string }[] };
+            units: { exercises: { id: string; model?: string; prompt?: string }[] }[];
+          };
+          pack.source.documents[0]!.sha256 =
+            "3fee82fb7bf060f52defd2091003414e5503c564caf1a9b0c26dac78b0873019";
+          const text = pack.units.flatMap((unit) => unit.exercises).find((item) => item.id === "2.3")!;
+          text.model = text.model!.replace(" He does not drive to work.", "");
+          text.prompt = text.prompt!.replace(" He (not drive) to work.", "");
+          packs.put(pack);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }, databaseName);
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested!: () => void;
+    const requestedPdf = new Promise<void>((resolve) => {
+      requested = resolve;
+    });
+    await page.route(/\/demo\/course\.pdf$/, async (route) => {
+      requested();
+      await held;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await requestedPdf;
+    try {
+      await expect(field).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(field).toHaveValue("My saved draft");
+    await field.fill(
+      "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He doesn't drive to work. In the evening he cooks dinner and calls his sister.",
+    );
+    await exercise.getByRole("button", { name: "Проверить" }).click();
+    await expect(exercise).toContainText("Верно");
+  });
 });
 
 test.describe("PLAY-021 Do the exercise in one action", () => {
