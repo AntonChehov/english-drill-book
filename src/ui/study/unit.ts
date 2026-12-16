@@ -204,7 +204,7 @@ export function useUnit(
     leave,
     leaveWindow,
     addDemoAndOpen,
-    viewOf,
+    viewOf: (entry: ExerciseEntry) => viewOf(entry, pack.value!.version),
     load,
     setAnswer,
     flush,

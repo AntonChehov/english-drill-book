@@ -200,7 +200,7 @@ test.describe("PACK-004 A pack of the earlier version", () => {
         ),
       )
       .toEqual([
-        { id: "demo-course", version: "1.1.0" },
+        { id: "demo-course", version: "1.2.0" },
         { id: "demo-drills", version: "1.1.0" },
       ]);
     const packs = (await databaseOf(page)).stores["packs"] as {
@@ -209,7 +209,7 @@ test.describe("PACK-004 A pack of the earlier version", () => {
       units: { theory?: string; exercises: { help?: string }[] }[];
     }[];
     expect(packs.map(({ id, version }) => ({ id, version }))).toEqual([
-      { id: "demo-course", version: "1.1.0" },
+      { id: "demo-course", version: "1.2.0" },
       { id: "demo-drills", version: "1.1.0" },
     ]);
     for (const pack of packs) {

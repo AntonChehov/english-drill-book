@@ -74,14 +74,15 @@ describe("PACK-004 What the pack says to the learner", () => {
     }
   });
 
-  it("@req PACK-004 the profiles name version 1.1.0 and carry the learner texts of their book", () => {
+  it("@req PACK-004 the profiles match the pack versions and carry the learner texts of their book", () => {
+    expect(demoBooks.map((book) => book.profile.version)).toEqual([
+      coursePack.version,
+      drillsPack.version,
+    ]);
     for (const book of demoBooks) {
-      expect(book.profile.version).toBe("1.1.0");
       expect(Object.keys(book.learner.units)).toEqual(["1", "2", "3", "4"]);
       expect(Object.keys(book.learner.exercises)).toHaveLength(12);
     }
-    expect(coursePack.version).toBe("1.1.0");
-    expect(drillsPack.version).toBe("1.1.0");
   });
 
   it("@req PACK-004 leaves a unit or an exercise the texts do not name as it is, and changes nothing else", () => {

@@ -177,17 +177,21 @@ export function viewOfExercise(
   open = false,
   textEdited = false,
   textAlignment = alignText,
+  packVersion?: string,
 ): ExerciseView {
   if (exercise.type === "items" && !open) return itemsView(exercise, state, answers, attempts);
   if (exercise.type === "text") {
     const answer = answerOf(answers, TEXT);
     const verdict = state.items[TEXT]?.result;
+    const check = attempts.find((attempt) => attempt.id === state.items[TEXT]?.check);
+    const current = verdict && hasCurrentTextResult(state, attempts, answers, textEdited);
     const aligned =
-      verdict && hasCurrentTextResult(state, attempts, answers, textEdited)
-        ? textAlignment(exercise.model, answer)
-        : null;
-    const result =
-      aligned && verdict && verdict !== aligned.verdict ? { verdict, words: null } : aligned;
+      current && check?.packVersion === packVersion ? textAlignment(exercise.model, answer) : null;
+    const result = current
+      ? aligned?.verdict === verdict
+        ? aligned
+        : { verdict, words: null }
+      : null;
     return {
       kind: "text",
       status: statusOf(state, attempts, answers),

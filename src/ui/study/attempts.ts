@@ -46,7 +46,7 @@ const textResults = new WeakMap<
 >();
 
 /** What the domain shows of `entry`. */
-export function viewOf(entry: ExerciseEntry): ExerciseView {
+export function viewOf(entry: ExerciseEntry, packVersion: string): ExerciseView {
   return viewOfExercise(
     entry.exercise,
     entry.state,
@@ -61,6 +61,7 @@ export function viewOf(entry: ExerciseEntry): ExerciseView {
       textResults.set(entry, { model, answer, result });
       return result;
     },
+    packVersion,
   );
 }
 
@@ -202,7 +203,7 @@ export function useAttempts(
       "check",
       () => checkAttempt(contextOf(entry), exercise, keys, { ...entry.answers }),
       (state) => {
-        const view = viewOf(entry);
+        const view = viewOf(entry, pack.value!.version);
         const score = view.kind === "items" ? view.score : null;
         return checkedMessage(exercise.id, score?.ok ?? 0, score?.total ?? 0, state.done);
       },
