@@ -404,7 +404,7 @@ test.describe("PLAY-013 Open exercises", () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(name);
         request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
+        request.addEventListener("error", () => reject(request.error), { once: true });
       });
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction("packs", "readwrite");
@@ -417,13 +417,15 @@ test.describe("PLAY-013 Open exercises", () => {
           };
           pack.source.documents[0]!.sha256 =
             "3fee82fb7bf060f52defd2091003414e5503c564caf1a9b0c26dac78b0873019";
-          const text = pack.units.flatMap((unit) => unit.exercises).find((item) => item.id === "2.3")!;
+          const text = pack.units
+            .flatMap((unit) => unit.exercises)
+            .find((item) => item.id === "2.3")!;
           text.model = text.model!.replace(" He does not drive to work.", "");
           text.prompt = text.prompt!.replace(" He (not drive) to work.", "");
           packs.put(pack);
         };
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+        tx.addEventListener("error", () => reject(tx.error), { once: true });
       });
       db.close();
     }, databaseName);
