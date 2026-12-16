@@ -207,7 +207,7 @@ An `open` exercise SHALL show a field, a "show sample" action when the pack prov
 #### Scenario: A connected text, for now
 
 - **WHEN** the exercise that asks for a connected text is shown
-- **THEN** it is presented like an open exercise, with the model as its sample
+- **THEN** it is presented as a checkable text exercise (PLAY-012), not as an open exercise
 
 ### Requirement: PLAY-015 No help from the browser
 
@@ -339,3 +339,14 @@ A small icon next to a checked item's result SHALL open «Мой ответ ве
 - **WHEN** the browser refuses to save an edited key
 - **THEN** the prior key and progress stay in effect
 - **AND** the editor keeps the learner's text and offers a retry
+
+### Requirement: PLAY-012 Text exercises
+
+A `text` exercise SHALL show one multi-line field. After a check it SHALL show the diff (CHK-011) with extra and missing words distinguished by text decoration and label as well as colour.
+
+#### Scenario: An edited draft after reopening
+
+- **GIVEN** the learner checked a text answer and then edited it without checking again
+- **WHEN** the learner reopens the unit
+- **THEN** the edited draft is restored without showing the previous diff
+- **AND** checking again shows the diff for the edited answer
