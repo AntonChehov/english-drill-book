@@ -110,3 +110,14 @@ With the preceding demo course already installed, reload directly into demo unit
 ### Notes
 
 The updated PDF has 12 pages, its digest matches both metadata files, and its prompt and expanded model agree with the generated text and pack. The new browser assertion exercises a contracted answer against that expanded model on a fresh install. Re-reviewed the content change against the previously reviewed implementation; no build or suite run in this review.
+
+## Round 6
+
+Reviewed: b7c3c6d7d7d0
+Verdict: changes requested
+
+- F11: not fixed — the successful refresh is now awaited, but a failed refresh can still pair the old model with the new PDF. With the preceding demo installed, fail only `demo/drills.pdf`, leave `demo/course.pdf` reachable, and reload directly into course unit 2. The repair reads the new course, fails on the drills, and stores neither (`src/ui/demo/add-demo.ts:74–89`, `src/ui/library/library.ts:118–156,234–236`). Study then accepts the old pack (`src/ui/study/unit.ts:107–130`) while independently showing the new course PDF (`src/ui/study/pages.ts:33–66`), so the new sentence is still graded as extra. Keep the saved exercise usable offline without showing a PDF whose edition does not match that fallback pack, or refresh the current course independently. Cover a partial repair failure with the course PDF still reachable.
+
+### Notes
+
+The new direct-link browser case covers the successful upgrade and draft retention. The fallback component case verifies that the saved unit opens when repair fails, but not that the pages match its model. Own-book Study skips the demo wait. No build or suite run in this review.
