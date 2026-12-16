@@ -365,7 +365,7 @@ test.describe("PLAY-013 Open exercises", () => {
   );
 
   test(
-    "@req PLAY-012 the connected text is checkable and its model remains available",
+    "@req PLAY-012 @req CHK-010 the connected text accepts contractions and its model remains available",
     { tag: "@demo" },
     async ({ page }) => {
       await openUnit(page, "2");
@@ -375,6 +375,13 @@ test.describe("PLAY-013 Open exercises", () => {
       await expect(exercise.getByRole("button", { name: "Выполнить упражнение" })).toBeVisible();
       await exercise.getByRole("button", { name: "Показать образец" }).click();
       await expect(exercise).toContainText("Omar lives in a flat near the river.");
+      await exercise
+        .getByRole("textbox", { name: "Ваш текст" })
+        .fill(
+          "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He doesn't drive to work. In the evening he cooks dinner and calls his sister.",
+        );
+      await exercise.getByRole("button", { name: "Проверить" }).click();
+      await expect(exercise).toContainText("Верно");
     },
   );
 });
