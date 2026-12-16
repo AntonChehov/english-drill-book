@@ -1,0 +1,125 @@
+{
+  "size": {
+    "js": {
+      "files": [
+        "assets/FailureBoundary-D7TTpWIY.js",
+        "assets/LibraryFailure-ClvNK74M.js",
+        "assets/index-Cu2F09e-.js",
+        "assets/preload-helper-7y9sWmk5.js",
+        "assets/profiles-CfLYjX26.js",
+        "assets/router-CIveNH65.js",
+        "assets/validate-CMKlOwM3.js"
+      ],
+      "bytes": 202363,
+      "gzip": 75792,
+      "budget": 120000
+    },
+    "css": {
+      "files": [
+        "assets/LibraryFailure-Dx1LPTIC.css",
+        "assets/index-Ci-S0bOj.css",
+        "assets/router-DdowG-iN.css"
+      ],
+      "bytes": 14077,
+      "gzip": 3505,
+      "budget": 20000
+    },
+    "later": [
+      {
+        "file": "assets/LibraryView-Ck3i0_Z4.js",
+        "bytes": 9496,
+        "gzip": 3562
+      },
+      {
+        "file": "assets/StudyView-DB5ev3Zh.js",
+        "bytes": 60554,
+        "gzip": 20718
+      },
+      {
+        "file": "assets/TopicsView-D_EM9vAW.js",
+        "bytes": 4730,
+        "gzip": 2069
+      },
+      {
+        "file": "assets/add-demo-Du9bhrt-.js",
+        "bytes": 5463,
+        "gzip": 2262
+      },
+      {
+        "file": "assets/add-own-zzTU1TMk.js",
+        "bytes": 15658,
+        "gzip": 6544
+      },
+      {
+        "file": "assets/digest-CdhoFEeY.js",
+        "bytes": 350,
+        "gzip": 267
+      },
+      {
+        "file": "assets/kept-DsbUVb1n.js",
+        "bytes": 640,
+        "gzip": 418
+      },
+      {
+        "file": "assets/own-hashes-CxCcVb2R.js",
+        "bytes": 364,
+        "gzip": 271
+      },
+      {
+        "file": "assets/pdf-YwugTw7Y.js",
+        "bytes": 444231,
+        "gzip": 132001
+      },
+      {
+        "file": "assets/pdf.worker.min-CIqJB0yW.mjs",
+        "bytes": 1271915,
+        "gzip": 379243
+      },
+      {
+        "file": "assets/static-files-C8Ta7wg8.js",
+        "bytes": 604,
+        "gzip": 359
+      },
+      {
+        "file": "assets/text-ci0wRcIS.js",
+        "bytes": 2057,
+        "gzip": 1174
+      },
+      {
+        "file": "assets/validate-CR0GbEjU.js",
+        "bytes": 90,
+        "gzip": 99
+      }
+    ]
+  },
+  "sha": "a8a419e67520daf4a28626aec3ca8b9c69779e06",
+  "tests": {
+    "unit": {
+      "tests": 1185,
+      "passed": 1185,
+      "failed": 0,
+      "skipped": 0
+    },
+    "e2e": {
+      "tests": 438,
+      "passed": 435,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "coverage": {
+    "lines": 94.53,
+    "branches": 88.06,
+    "functions": 95.47,
+    "statements": 92.9
+  },
+  "lighthouse": {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 91
+  },
+  "pipeline": {
+    "seconds": 157
+  }
+}
