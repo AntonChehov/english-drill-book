@@ -137,3 +137,14 @@ Follow the partial-repair case in `e2e/study.spec.ts:434–449`: the answer with
 ### Notes
 
 The fallback now checks the PDF identity before using the shared cache; a mismatched demo PDF is not shown and the saved exercise remains usable. The browser case covers both partial failure and subsequent successful refresh. No build or suite run in this review.
+
+## Round 8
+
+Reviewed: ed9e07e2e047
+Verdict: changes requested
+
+- F12: not fixed — the saved verdict now stays intact, but `src/domain/study/view.ts:184–190` still displays a different model's diff whenever the old and new verdicts agree. In the same partial-refresh test, check `Omar runs` instead of the complete old answer. It is «Неверно» against both editions, so after refresh the UI adds `does`, `not` and `drive` to the missing words without a check. Those words were not part of what the learner was asked to write. Do not treat equal verdicts as proof of an unchanged model; distinguish the edition that was checked, for example using the existing attempt `packVersion` with a course version bump. Verify that a saved wrong answer does not acquire newly missing words on refresh.
+
+### Notes
+
+The new browser case covers the saved correct verdict and the explicit new check against the refreshed model. No build or suite run in this review.
