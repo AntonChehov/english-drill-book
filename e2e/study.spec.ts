@@ -1,4 +1,4 @@
-import { databaseName, databaseOf } from "./demo";
+import { databaseName, databaseOf, drillsPdf, failedLoad } from "./demo";
 import {
   announced,
   answers11,
@@ -387,6 +387,7 @@ test.describe("PLAY-013 Open exercises", () => {
 
   test("@req PLAY-012 @req CHK-010 a direct reload waits for an installed old demo to refresh", async ({
     page,
+    allowConsoleError,
   }) => {
     await openUnit(page, "2");
     const exercise = exerciseOf(page, "2.3");
@@ -429,6 +430,33 @@ test.describe("PLAY-013 Open exercises", () => {
       });
       db.close();
     }, databaseName);
+
+    allowConsoleError(failedLoad);
+    await page.route(drillsPdf, (route) => route.abort("internetdisconnected"));
+    const courseResponse = page.waitForResponse((response) =>
+      response.url().endsWith("/demo/course.pdf"),
+    );
+    await page.reload();
+    expect((await courseResponse).ok()).toBe(true);
+    await expect(field).toHaveValue("My saved draft");
+    const panel = page.getByRole("region", { name: "Страницы книги" });
+    await expect(panel.getByRole("alert")).toContainText("сохранённой версии упражнений");
+    await expect(panel.locator("canvas[data-drawn]")).toHaveCount(0);
+    await field.fill(
+      "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. In the evening he cooks dinner and calls his sister.",
+    );
+    await exercise.getByRole("button", { name: "Проверить" }).click();
+    await expect(exercise).toContainText("Верно");
+    await field.fill("My saved draft");
+    await expect
+      .poll(async () => {
+        const { stores } = await databaseOf(page);
+        return (stores["drafts"] as { exercise: string; answers: { text?: string } }[]).find(
+          (draft) => draft.exercise === "2.3",
+        )?.answers.text;
+      })
+      .toBe("My saved draft");
+    await page.unroute(drillsPdf);
 
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
