@@ -27,6 +27,7 @@ interface RereadOptions {
   readonly done: Map<string, boolean>;
   /** The field being typed in, asked when the read is back. */
   readonly editing: () => EditedField | undefined;
+  readonly hasLocalInput: (entry: ExerciseEntry, item: string) => boolean;
   readonly setAnswer: (entry: ExerciseEntry, item: string, text: string) => void;
   readonly writeUnsaved: () => void;
   readonly missing: () => void;
@@ -39,6 +40,7 @@ export function useReread({
   entries,
   done,
   editing,
+  hasLocalInput,
   setAnswer,
   writeUnsaved,
   missing,
@@ -47,8 +49,8 @@ export function useReread({
   /**
    * Reads the unit again, as another tab may have changed it. An exercise is left as it is when
    * what the screen holds is newer than what was read: its answers are not stored yet, an action on
-   * it is being written, or one was kept after the read began. In the exercise being typed in, the
-   * focused field keeps its text; the rest is read again only when another tab added to its log. A
+   * it is being written, or one was kept after the read began. In the focused exercise, a locally
+   * edited field keeps its text; the rest is read again only when another tab added to its log. A
    * draft whose write failed is written again.
    */
   let pending = false;
@@ -148,10 +150,11 @@ export function useReread({
             kept.add(entry.exercise.id);
             return;
           }
-          const text = entry.answers[typing];
+          const text = hasLocalInput(entry, typing) ? entry.answers[typing] : undefined;
           entry.state = fresh.state;
           entry.attempts = fresh.attempts;
           entry.answers = { ...fresh.answers };
+          entry.textEdited = fresh.textEdited;
           // The text kept in the field is newer than what was read: an edit, saved as a draft.
           if (text !== undefined && text !== fresh.answers[typing]) setAnswer(entry, typing, text);
           else if (text !== undefined) entry.answers[typing] = text;
@@ -160,6 +163,7 @@ export function useReread({
         entry.state = fresh.state;
         entry.attempts = fresh.attempts;
         entry.answers = fresh.answers;
+        entry.textEdited = fresh.textEdited;
       });
       if (changedPack) replacePack(currentPack, currentUnit);
       for (const [id, state] of read.states) if (!kept.has(id)) done.set(id, state.done);

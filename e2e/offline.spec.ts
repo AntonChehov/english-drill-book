@@ -1,4 +1,4 @@
-import { addDemo, failedLoad } from "./demo";
+import { addDemo, databaseOf, failedLoad } from "./demo";
 import { expect, test } from "./fixtures";
 import {
   answers11,
@@ -10,6 +10,7 @@ import {
   rowOf,
   todayCard,
   unitHeading,
+  unitAddress,
 } from "./study";
 
 test.describe("PROD-003 Offline after the first load", () => {
@@ -49,5 +50,69 @@ test.describe("PROD-003 Offline after the first load", () => {
     await page.reload();
     await expect(unitHeading(page)).toHaveText(/Раздел 1\.\s/);
     await expect(exerciseOf(page, "1.1")).toContainText("Сделано");
+  });
+
+  test("@req PLAY-006 @req PLAY-012 checks a text by keyboard and restores its diff and edited draft offline", async ({
+    page,
+    context,
+    allowConsoleError,
+  }) => {
+    allowConsoleError(failedLoad);
+    await addDemo(page);
+    await page.goto(unitAddress("2"));
+    await expect(unitHeading(page)).toHaveText(/Раздел 2\.\s/);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+
+    const exercise = exerciseOf(page, "2.3");
+    const field = exercise.getByRole("textbox", { name: "Ваш текст" });
+    await field.focus();
+    await page.keyboard.insertText("Omar runs");
+    await checkButton(exercise).focus();
+    await page.keyboard.press("Enter");
+    await expect(exercise).toContainText("Неверно");
+    await expect(exercise).toContainText("Лишнее: runs");
+    await context.setOffline(true);
+    await page.reload();
+    await expect(field).toHaveValue("Omar runs");
+    await expect(exercise).toContainText("Лишнее: runs");
+
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("Omar lives");
+    await expect(exercise).not.toContainText("Неверно");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("Omar runs");
+    await expect(exercise).not.toContainText("Неверно");
+    await field.blur();
+    await expect
+      .poll(async () =>
+        (await databaseOf(page)).stores["drafts"]?.some(
+          (draft) =>
+            typeof draft === "object" &&
+            draft !== null &&
+            "answers" in draft &&
+            typeof draft.answers === "object" &&
+            draft.answers !== null &&
+            "text" in draft.answers &&
+            draft.answers.text === "Omar runs",
+        ),
+      )
+      .toBe(true);
+    await page.reload();
+    await expect(field).toHaveValue("Omar runs");
+    await expect(exercise).not.toContainText("Неверно");
+    await checkButton(exercise).focus();
+    await page.keyboard.press("Enter");
+    await expect(exercise).toContainText("Неверно");
+    await expect(exercise).toContainText("Лишнее: runs");
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("Omar lives");
+    await checkButton(exercise).focus();
+    await page.keyboard.press("Enter");
+    await expect(exercise).toContainText("Неверно");
+    await expect(exercise).not.toContainText("Лишнее: runs");
+    await expect(exercise).toContainText("Пропущено:");
   });
 });

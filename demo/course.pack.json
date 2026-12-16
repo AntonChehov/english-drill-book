@@ -2,7 +2,7 @@
   "kind": "pack",
   "schemaVersion": 1,
   "id": "demo-course",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Everyday Grammar: A Demo Course",
   "language": "en",
   "instructionLanguage": "en",
@@ -18,7 +18,7 @@
     "documents": [
       {
         "role": "book",
-        "sha256": "3fee82fb7bf060f52defd2091003414e5503c564caf1a9b0c26dac78b0873019",
+        "sha256": "8f03f2def2878b80c9e11787b137242f13b24b9d40ac7fd3058cf5fd04cb98c0",
         "pages": 12
       }
     ]
@@ -410,8 +410,8 @@
               "to": 6
             }
           ],
-          "prompt": "Omar (live) in a flat near the river. He (get) up at seven and (have) a quick breakfast. Then he (walk) to the library, where he (look) after old maps. In the evening he (cook) dinner and (call) his sister.",
-          "model": "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. In the evening he cooks dinner and calls his sister."
+          "prompt": "Omar (live) in a flat near the river. He (get) up at seven and (have) a quick breakfast. Then he (walk) to the library, where he (look) after old maps. He (not drive) to work. In the evening he (cook) dinner and (call) his sister.",
+          "model": "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He does not drive to work. In the evening he cooks dinner and calls his sister."
         }
       ]
     },

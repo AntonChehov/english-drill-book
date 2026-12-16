@@ -166,11 +166,7 @@ describe("viewOfExercise of free exercises", () => {
     });
   });
 
-  it("@req PLAY-013 a connected text is shown as open, its model as the sample, and so is an exercise without a key", () => {
-    const text = viewOfExercise(exerciseOf("2.3"), emptyExerciseState, {}, []);
-    expect(text).toMatchObject({ kind: "free", status: "untouched" });
-    expect(text.kind === "free" && text.sample).toMatch(/^Omar lives/u);
-
+  it("@req PLAY-013 an exercise without a key remains open", () => {
     expect(viewOfExercise(exercise, emptyExerciseState, {}, [], true)).toMatchObject({
       kind: "free",
       sample: null,

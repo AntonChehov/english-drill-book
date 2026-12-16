@@ -16,6 +16,24 @@ const pagesPanel = (page: Page) => page.getByRole("region", { name: "Стран�
 const exercisesPanel = (page: Page) => page.getByRole("region", { name: "Упражнения" });
 
 test.describe("PROD-006 Layout by width", () => {
+  test("@req PLAY-012 a long checked word wraps in a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openUnit(page, "2");
+    const exercise = exerciseOf(page, "2.3");
+    const word = "a".repeat(200);
+    await exercise.getByRole("textbox", { name: "Ваш текст" }).fill(word);
+    await exercise.getByRole("button", { name: "Проверить" }).click();
+    await expect(exercise).toContainText(`Лишнее: ${word}`);
+    const diff = exercise.locator(".text-diff");
+    await expect(diff).toBeVisible();
+    expect(await diff.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+
   test(
     "@req PROD-006 1280 px wide: the pages and the exercises are side by side",
     { tag: "@demo" },

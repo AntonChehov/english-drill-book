@@ -19,6 +19,7 @@ import {
   type Attempt,
   type ExerciseState,
 } from "../../domain/progress";
+import { notEarlierThan } from "../../domain/study/time";
 import { StorageError } from "./errors";
 import { openDatabase, transact, type Migration, type Transaction } from "./idb";
 import { DATABASE_NAME, INDEXES, MIGRATIONS, STORES } from "./schema";
@@ -109,8 +110,19 @@ export interface Store {
    * transaction. An attempt whose `id` is in the log already is refused and nothing changes.
    */
   appendAttempt(attempt: Attempt, installation?: string | null): Promise<ExerciseState>;
+  /** Appends a text check and consumes only the draft it judged, in the same transaction. */
+  appendTextAttempt(
+    attempt: Attempt,
+    consume: string | null,
+    installation?: string | null,
+  ): Promise<{ state: ExerciseState; consumed: boolean; attempt: Attempt }>;
   /** The attempts of an exercise in time order. */
   getAttempts(pack: string, exercise: string): Promise<Attempt[]>;
+  /** Reads the log and draft together, before or after a concurrent check. */
+  getExerciseWork(
+    pack: string,
+    exercise: string,
+  ): Promise<{ attempts: Attempt[]; draft: Draft | undefined }>;
   /** The state of an exercise; a cached state that is missing or stale is rebuilt and kept. */
   getExerciseState(pack: string, exercise: string): Promise<ExerciseState>;
   /**
@@ -415,6 +427,58 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       tx.store(STORES.settings).put({ name: installationKey, value: next });
   }
 
+  function append(
+    attempt: Attempt,
+    installation: string | null | undefined,
+    consume?: string | null,
+  ) {
+    const stores: string[] = [STORES.packs, STORES.settings, STORES.attempts, STORES.derived];
+    if (consume !== undefined) stores.push(STORES.drafts);
+    return write(stores, (tx) => {
+      let state: ExerciseState = emptyExerciseState;
+      let consumed = false;
+      let keptAttempt = attempt;
+      const key: Key = [attempt.pack, attempt.exercise];
+      const add = () => {
+        tx.after(tx.store(STORES.attempts).add(keptAttempt), () =>
+          currentState(tx, key, keptAttempt, (next) => {
+            state = next;
+            if (consume === undefined || consume === null) return;
+            const drafts = tx.store(STORES.drafts);
+            tx.after(drafts.get(key) as IDBRequest<Draft | undefined>, (draft) => {
+              if (draft !== undefined && draft.answers["text"] !== consume) return;
+              if (state.items["text"]?.check === keptAttempt.id) {
+                if (draft !== undefined) drafts.delete(key);
+                consumed = true;
+              } else if (draft === undefined) {
+                drafts.put({
+                  pack: attempt.pack,
+                  exercise: attempt.exercise,
+                  answers: { text: consume },
+                });
+              }
+            });
+          }),
+        );
+      };
+      checkInstallation(tx, attempt.pack, installation, (matches) => {
+        if (!matches) throw new StorageError("failed");
+        if (consume === undefined) return add();
+        currentState(tx, key, undefined, (before) => {
+          const previous = before.items["text"]?.check;
+          const floor = previous === undefined ? undefined : before.checks[previous]?.at;
+          if (floor !== undefined) {
+            const at = notEarlierThan(attempt.at, floor);
+            // A time beyond year 9999 cannot be exported; then the draft stays instead.
+            if (at.length <= 24) keptAttempt = { ...attempt, at };
+          }
+          add();
+        });
+      });
+      return () => ({ state, consumed, attempt: keptAttempt });
+    });
+  }
+
   return {
     getOwnBook: () => getOne<OwnBook<FileSystemFileHandle>>(STORES.ownBook, "selection"),
     putOwnBook: (selection) =>
@@ -648,20 +712,8 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         },
       ),
 
-    appendAttempt: (attempt, installation) =>
-      write([STORES.packs, STORES.settings, STORES.attempts, STORES.derived], (tx) => {
-        let state: ExerciseState = emptyExerciseState;
-        checkInstallation(tx, attempt.pack, installation, (matches) => {
-          if (!matches) throw new StorageError("failed");
-          // `add`, never `put`: an attempt with an id already in the log is refused.
-          tx.after(tx.store(STORES.attempts).add(attempt), () =>
-            currentState(tx, [attempt.pack, attempt.exercise], attempt, (next) => {
-              state = next;
-            }),
-          );
-        });
-        return () => state;
-      }),
+    appendAttempt: async (attempt, installation) => (await append(attempt, installation)).state,
+    appendTextAttempt: (attempt, consume, installation) => append(attempt, installation, consume),
 
     getAttempts: (pack, exercise) =>
       run([STORES.attempts], "readonly", (tx) => {
@@ -671,6 +723,21 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
           attempts = found.toSorted(compareAttempts);
         });
         return () => attempts;
+      }),
+
+    getExerciseWork: (pack, exercise) =>
+      run([STORES.attempts, STORES.drafts], "readonly", (tx) => {
+        let attempts: Attempt[] = [];
+        let draft: Draft | undefined;
+        const key = [pack, exercise];
+        const index = tx.store(STORES.attempts).index(INDEXES.exercise);
+        tx.after(index.getAll(key) as IDBRequest<Attempt[]>, (found) => {
+          attempts = found.toSorted(compareAttempts);
+        });
+        tx.after(tx.store(STORES.drafts).get(key) as IDBRequest<Draft | undefined>, (found) => {
+          draft = found;
+        });
+        return () => ({ attempts, draft });
       }),
 
     // Read and write: a record that does not match the log is written again.

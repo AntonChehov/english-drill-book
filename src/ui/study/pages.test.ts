@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import drillsPack from "../../../demo/drills.pack.json";
 import type { PageRef } from "../../domain/packs/types";
 import { StaticFileError } from "../../storage/static-files";
 
@@ -28,7 +29,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const demo = { id: "demo-drills" };
+const demo = drillsPack;
 const document = { count: 3 };
 
 describe("the book of a pages panel", () => {
@@ -74,6 +75,20 @@ describe("the book of a pages panel", () => {
     await expect(pages.bookOf(demo)).rejects.toMatchObject({ failure: "failed" });
   });
 
+  it("@req DOC-001 does not show a newer PDF for an outdated saved pack, even if cached", async () => {
+    files.loadStaticFile.mockResolvedValue(new Uint8Array([1]));
+    render.openPdf.mockResolvedValue(document);
+    await pages.bookOf(demo);
+    const outdated = {
+      ...demo,
+      source: {
+        ...demo.source,
+        documents: demo.source.documents.map((item) => ({ ...item, sha256: "0".repeat(64) })),
+      },
+    };
+    await expect(pages.bookOf(outdated)).rejects.toMatchObject({ failure: "outdated" });
+    expect(files.loadStaticFile).toHaveBeenCalledTimes(1);
+  });
   it("@req DOC-001 a book the app has no file for is missing, and nothing is fetched", async () => {
     expect(pages.fileOf({ id: "own-book" })).toBeUndefined();
 

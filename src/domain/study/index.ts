@@ -3,6 +3,7 @@
 
 export {
   checkAttempt,
+  checkTextAttempt,
   latestCheck,
   markDoneAttempt,
   overriddenOf,
@@ -16,6 +17,7 @@ export { instantOf, millisecondsOf, notEarlierThan } from "./time";
 export { continueAt, isFinished, progressOf, type Progress } from "./progress";
 export { theoryParagraphs, type TheoryParagraph, type TheoryRun } from "./theory";
 export {
+  hasCurrentTextResult,
   initialAnswers,
   judgedAnswers,
   viewOfExercise,

@@ -2,15 +2,19 @@
 // the exercise, and its result is shown and announced only once the store has kept it.
 
 import { nextTick, ref, type Ref } from "vue";
+import { alignText, type TextResult } from "../../domain/checking";
 import type { Pack } from "../../domain/packs/types";
 import {
   compareAttempts,
+  MAX_ANSWER_CHARACTERS,
   newAttempt,
   type Attempt,
   type ExerciseState,
 } from "../../domain/progress";
 import {
   checkAttempt,
+  checkTextAttempt,
+  hasCurrentTextResult,
   markDoneAttempt,
   overrideAttempt,
   prepareKeys,
@@ -36,15 +40,37 @@ import {
 } from "./messages";
 import type { ExerciseEntry } from "./unit-read";
 
+const textResults = new WeakMap<
+  ExerciseEntry,
+  { model: string; answer: string; result: TextResult }
+>();
+
 /** What the domain shows of `entry`. */
-export function viewOf(entry: ExerciseEntry): ExerciseView {
+export function viewOf(entry: ExerciseEntry, packVersion: string): ExerciseView {
   return viewOfExercise(
     entry.exercise,
     entry.state,
     entry.answers,
     entry.attempts,
     entry.keys === undefined,
+    entry.textEdited,
+    (model, answer) => {
+      const cached = textResults.get(entry);
+      if (cached?.model === model && cached.answer === answer) return cached.result;
+      const result = alignText(model, answer);
+      textResults.set(entry, { model, answer, result });
+      return result;
+    },
+    packVersion,
   );
+}
+
+function attemptAnswers(entry: ExerciseEntry) {
+  if (entry.exercise.type !== "text" || (entry.answers[TEXT]?.length ?? 0) <= MAX_ANSWER_CHARACTERS)
+    return { ...entry.answers };
+  const answers = { ...entry.answers };
+  delete answers[TEXT];
+  return answers;
 }
 
 /**
@@ -55,16 +81,18 @@ export function useAttempts(
   pack: Readonly<Ref<Pack | undefined>>,
   done: Map<string, boolean>,
   flush: (entry: ExerciseEntry) => void,
+  afterWrites: <T>(entry: ExerciseEntry, action: () => Promise<T>) => Promise<T>,
+  checked: (entry: ExerciseEntry, edits: number) => void,
   installations: Readonly<Ref<Readonly<Record<string, string | null>>>>,
 ) {
   /** What the polite live region says. */
   const announcement = ref("");
 
   /** Says `message` through the polite live region, again even if it is the same. */
-  async function announce(message: string) {
+  async function announce(message: string, current: () => boolean = () => true) {
     announcement.value = "";
     await nextTick();
-    announcement.value = message;
+    if (current()) announcement.value = message;
   }
 
   function contextOf(entry: ExerciseEntry): AttemptContext {
@@ -82,6 +110,7 @@ export function useAttempts(
     build: () => Attempt | undefined,
     said: (state: ExerciseState) => string,
     localFailure?: (message: string) => void,
+    textCheck?: { answer: string; edits: number },
   ): Promise<boolean> {
     if (entry.busy) return false;
     const attempt = build();
@@ -89,20 +118,47 @@ export function useAttempts(
     entry.busy = true;
     entry.notice = null;
     try {
-      const state = await (
-        await getStore()
-      ).appendAttempt(attempt, installations.value[attempt.pack] ?? null);
+      let state: ExerciseState;
+      let keptAttempt = attempt;
+      if (textCheck === undefined) {
+        state = await (
+          await getStore()
+        ).appendAttempt(attempt, installations.value[attempt.pack] ?? null);
+      } else {
+        const saved = await afterWrites(entry, async () =>
+          (await getStore()).appendTextAttempt(
+            attempt,
+            entry.edits === textCheck.edits ? textCheck.answer : null,
+            installations.value[attempt.pack] ?? null,
+          ),
+        );
+        state = saved.state;
+        keptAttempt = saved.attempt;
+        if (saved.consumed && entry.edits === textCheck.edits) checked(entry, textCheck.edits);
+        else entry.textEdited = true;
+      }
       entry.failure = null;
-      entry.attempts = [...entry.attempts, attempt];
+      entry.attempts = [...entry.attempts, keptAttempt];
       entry.state = state;
       done.set(entry.exercise.id, state.done);
-      void announce(said(state));
+      void announce(
+        said(state),
+        () =>
+          textCheck === undefined ||
+          (entry.state.items[TEXT]?.check === keptAttempt.id &&
+            hasCurrentTextResult(entry.state, entry.attempts, entry.answers, entry.textEdited)),
+      );
       return true;
     } catch (error) {
       noteStorageFailure(error);
       const message = notKeptMessage(action, error);
       if (localFailure) localFailure(message);
-      else entry.failure = { message, retry: () => void keep(entry, action, build, said) };
+      else
+        entry.failure = {
+          message,
+          retry: () =>
+            void keep(entry, action, textCheck ? () => attempt : build, said, undefined, textCheck),
+        };
       return false;
     } finally {
       entry.busy = false;
@@ -111,24 +167,44 @@ export function useAttempts(
 
   function check(entry: ExerciseEntry) {
     const { exercise } = entry;
-    if (exercise.type !== "items" || entry.keys === undefined || entry.busy) return;
-    const keys =
-      entry.state.corrections === undefined
-        ? entry.keys
-        : prepareKeys(exercise, entry.state.corrections);
-    if (keys === undefined) return;
+    if (exercise.type === "open" || entry.busy) return;
     flush(entry);
     if (Object.values(entry.answers).every((text) => text.trim() === "")) {
       entry.notice = nothingToCheck;
       void announce(nothingToCheck);
       return;
     }
+    if (exercise.type === "text") {
+      const answer = entry.answers[TEXT] ?? "";
+      if (answer.length > MAX_ANSWER_CHARACTERS) {
+        entry.notice = "Текст слишком длинный: не более 10 000 символов.";
+        void announce(entry.notice);
+        return;
+      }
+      const edits = entry.edits;
+      void keep(
+        entry,
+        "check",
+        () => checkTextAttempt(contextOf(entry), exercise, answer),
+        (state) =>
+          `Упражнение ${exercise.id}: ${state.verdicts[TEXT] === "ok" ? "верно" : "неверно"}${state.done ? ". Упражнение сделано" : ""}`,
+        undefined,
+        { answer, edits },
+      );
+      return;
+    }
+    if (entry.keys === undefined) return;
+    const keys =
+      entry.state.corrections === undefined
+        ? entry.keys
+        : prepareKeys(exercise, entry.state.corrections);
+    if (keys === undefined) return;
     void keep(
       entry,
       "check",
       () => checkAttempt(contextOf(entry), exercise, keys, { ...entry.answers }),
       (state) => {
-        const view = viewOf(entry);
+        const view = viewOf(entry, pack.value!.version);
         const score = view.kind === "items" ? view.score : null;
         return checkedMessage(exercise.id, score?.ok ?? 0, score?.total ?? 0, state.done);
       },
@@ -136,10 +212,11 @@ export function useAttempts(
   }
 
   function reveal(entry: ExerciseEntry, item: string) {
+    if (entry.exercise.type === "text") flush(entry);
     void keep(
       entry,
       item === TEXT ? "sample" : "reveal",
-      () => revealAttempt(contextOf(entry), item, entry.answers),
+      () => revealAttempt(contextOf(entry), item, attemptAnswers(entry)),
       () => (item === TEXT ? sampleMessage(entry.exercise.id) : revealedMessage(item)),
     );
   }
@@ -193,7 +270,7 @@ export function useAttempts(
     void keep(
       entry,
       "mark-done",
-      () => markDoneAttempt(contextOf(entry), { ...entry.answers }),
+      () => markDoneAttempt(contextOf(entry), attemptAnswers(entry)),
       () => markedDoneMessage(entry.exercise.id),
     );
   }

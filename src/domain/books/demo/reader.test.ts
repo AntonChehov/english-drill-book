@@ -192,7 +192,8 @@ describe("PACK-003 The demo book: damaged text", () => {
     const damaged = without(
       course(),
       (line) =>
-        line.size === DEMO_SIZES.body && /^(Omar \(live\)|he \(walk\)|\(call\))/u.test(line.text),
+        line.size === DEMO_SIZES.body &&
+        /^(Omar \(live\)|he \(walk\)|he \(cook\))/u.test(line.text),
     );
     expect(problemsOf(damaged)).toEqual([{ kind: "exercise-empty", id: "2.3", page: 6 }]);
   });

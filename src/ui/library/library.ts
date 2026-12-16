@@ -82,6 +82,7 @@ export const useLibrary = defineStore("library", () => {
       !unreadable.value.some(({ id }) => !demoIds.includes(id)),
   );
   let loading: Promise<void> | undefined;
+  let demoRefresh: Promise<boolean> | undefined;
   let reload = false;
   let revision = 0;
   let operation = 0;
@@ -192,9 +193,13 @@ export const useLibrary = defineStore("library", () => {
         const storedDemo = stored.filter((item) => demoIds.includes(idOf(item) ?? ""));
         storedDemoIds.value = storedDemo.map((item) => idOf(item)!);
         installations.value = snapshot.installations;
-        if (kept.kind === "stale" && status.value === "loading") {
+        if (
+          kept.kind === "stale" &&
+          status.value === "loading" &&
+          adding.value.phase !== "reading"
+        ) {
           const expected = { packs: storedDemo, installations: snapshot.installations };
-          void addDemo(expected);
+          demoRefresh = addDemo(expected);
         }
       } else {
         if (before !== revision) {
@@ -225,6 +230,9 @@ export const useLibrary = defineStore("library", () => {
       loading = undefined;
     });
     return loading;
+  }
+  async function waitForDemoRefresh() {
+    await demoRefresh;
   }
   function refresh(): Promise<void> {
     status.value = "loading";
@@ -259,6 +267,7 @@ export const useLibrary = defineStore("library", () => {
     program,
     demoOffered,
     load,
+    waitForDemoRefresh,
     refresh,
     add,
     addDemo,

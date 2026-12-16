@@ -28,6 +28,8 @@ export interface ExerciseEntry {
   attempts: Attempt[];
   /** The answers in the fields; text and open exercises use `text`. */
   answers: Record<string, string>;
+  /** A text draft was edited after its last check, even if its wording was restored. */
+  textEdited: boolean;
   /** The result of an action could not be kept: what to say, and how to repeat it. */
   failure: { readonly message: string; readonly retry: () => void } | null;
   /** A quiet word next to Проверить, such as that there is nothing to check. */
@@ -114,10 +116,7 @@ export async function readUnit(store: Store, from: Pack, shown: Unit) {
   const stateOf = new Map(ids.map((id, index) => [id, read[index]!] as const));
   const exercises = await Promise.all(
     shown.exercises.map(async (exercise) => {
-      const [attempts, draft] = await Promise.all([
-        store.getAttempts(from.id, exercise.id),
-        store.getDraft(from.id, exercise.id),
-      ]);
+      const { attempts, draft } = await store.getExerciseWork(from.id, exercise.id);
       // Derived from the log just read, not taken from the cache read before it: a check that
       // another tab writes between the two reads would give a new log with an old state.
       const state =
@@ -132,6 +131,8 @@ export async function readUnit(store: Store, from: Pack, shown: Unit) {
         state,
         attempts,
         answers: initialAnswers(state, attempts, draft?.answers),
+        textEdited:
+          exercise.type === "text" && draft !== undefined && Object.hasOwn(draft.answers, "text"),
       };
     }),
   );
@@ -157,12 +158,13 @@ export async function openUnit(
     unit: shown,
     topic: topicOf(packs, validation.pack, shown),
     states: read.states,
-    entries: read.exercises.map(({ exercise, state, attempts, answers }) => ({
+    entries: read.exercises.map(({ exercise, state, attempts, answers, textEdited }) => ({
       exercise,
       keys: exercise.type === "items" ? prepareKeys(exercise) : undefined,
       state,
       attempts,
       answers,
+      textEdited,
       failure: null,
       notice: null,
       busy: false,

@@ -44,18 +44,20 @@ const {
   demoTitle,
 } = study;
 
-// A draft that waits for typing to pause is written at once when the page is hidden or left.
+// A draft waiting for typing to pause is written when the window loses focus or the page is hidden.
 const flushIfHidden = () => {
-  if (document.visibilityState === "hidden") study.flush();
+  if (document.visibilityState === "hidden") study.leaveWindow();
 };
-const flushAll = () => study.flush();
+const flushAll = () => study.leaveWindow();
 onMounted(() => {
   document.addEventListener("visibilitychange", flushIfHidden);
   window.addEventListener("pagehide", flushAll);
+  window.addEventListener("blur", flushAll);
 });
 onUnmounted(() => {
   document.removeEventListener("visibilitychange", flushIfHidden);
   window.removeEventListener("pagehide", flushAll);
+  window.removeEventListener("blur", flushAll);
 });
 
 const narrow = useNarrow();
@@ -296,7 +298,7 @@ watch(
             "
             @mark-done="study.markDone(entry)"
             @show-page="showPage(entry)"
-            @leave="study.flush(entry)"
+            @leave="study.leave(entry)"
           />
           <div v-if="topic?.step === 'course'" class="next-step" role="status">
             <div v-if="progress && progress.done === progress.total" class="card offer">

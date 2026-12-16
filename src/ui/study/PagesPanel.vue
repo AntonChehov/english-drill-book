@@ -51,6 +51,8 @@ const messages: Record<PagesFailure, string> = {
   offline: pagesOffline,
   failed: pagesFailed,
   missing: pagesMissing,
+  outdated:
+    "Страницы обновлённой демо-книги недоступны для сохранённой версии упражнений. Подключитесь к интернету и откройте раздел заново.",
   permission: "Разрешите доступ к PDF, чтобы увидеть страницы книги.",
 };
 
@@ -133,9 +135,12 @@ watch(
   () => void holdPlace(redraw),
 );
 
-// Another unit or another source: its own pages only.
+// Another unit, source, or PDF edition: its own pages only.
 watch(
-  () => props.pages.join(),
+  [
+    () => props.pages.join(),
+    () => props.pack.source?.documents?.find(({ role }) => role === "book")?.sha256,
+  ],
   () => {
     addedBefore.value = 0;
     addedAfter.value = 0;
@@ -169,7 +174,12 @@ watch(
       >
         Разрешить доступ к PDF
       </button>
-      <button v-else-if="failure !== 'missing'" type="button" class="secondary" @click="open">
+      <button
+        v-else-if="failure !== 'missing' && failure !== 'outdated'"
+        type="button"
+        class="secondary"
+        @click="open"
+      >
         Повторить
       </button>
     </div>

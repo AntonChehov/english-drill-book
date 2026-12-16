@@ -27,8 +27,6 @@ export interface DemoBook {
 const fourUnitsOfThree = ["1", "2", "3", "4"].map((id) => ({ id, exercises: 3 }));
 
 const common = {
-  // 1.1.0: the packs carry the Russian texts; a pack stored at 1.0.0 is read again.
-  version: "1.1.0",
   language: "en",
   instructionLanguage: "en",
   license: "CC-BY-4.0",
@@ -44,6 +42,7 @@ export const demoCourse: DemoBook = {
   learner: learner.course,
   profile: {
     ...common,
+    version: "1.2.0",
     id: "demo-course",
     title: "Everyday Grammar: A Demo Course",
     source: { ...source, title: "Everyday Grammar: A Demo Course" },
@@ -56,6 +55,7 @@ export const demoDrills: DemoBook = {
   learner: learner.drills,
   profile: {
     ...common,
+    version: "1.1.0",
     id: "demo-drills",
     title: "Everyday Grammar: Demo Drills",
     source: { ...source, title: "Everyday Grammar: Demo Drills" },

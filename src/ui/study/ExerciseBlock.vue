@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// An exercise of the unit: its number, which shows its page, its task, its state and score, its
-// rows and **Проверить**; or, for an open exercise and for now a connected text, one field and the
-// sample on request. Every exercise not done offers «Выполнить упражнение», which marks it done.
+// An exercise with item rows or one text field, and its available actions.
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { TEXT, type ExerciseView, type RowView } from "../../domain/study";
 import { blockIdOf, focusIfLost } from "./focus";
@@ -151,11 +149,32 @@ watch(
         @input="emit('answer', TEXT, ($event.target as HTMLTextAreaElement).value)"
         @blur="emit('leave')"
       />
+      <div v-if="view.kind === 'text' && view.result" class="text-result">
+        <p class="text-verdict">{{ view.result.verdict === "ok" ? "✓ Верно" : "✗ Неверно" }}</p>
+        <p v-if="view.result.words" class="text-diff">
+          <template v-for="(word, index) in view.result.words" :key="index">
+            <span v-if="word.kind === 'same'" lang="en">{{ word.text }}</span>
+            <span v-else :class="`word-${word.kind}`">
+              <span>{{ word.kind === "missing" ? "Пропущено: " : "Лишнее: " }}</span
+              ><span lang="en">{{ word.text }}</span> </span
+            >{{ " " }}
+          </template>
+        </p>
+      </div>
       <div v-if="view.sample !== null && view.sampleShown" class="sample">
         <p class="sample-label">Образец</p>
         <p class="sample-text" lang="en">{{ view.sample }}</p>
       </div>
       <div class="actions">
+        <button
+          v-if="view.kind === 'text'"
+          type="button"
+          class="action"
+          :aria-disabled="entry.busy || undefined"
+          @click="emit('check')"
+        >
+          Проверить
+        </button>
         <button
           v-if="!view.done"
           type="button"
@@ -174,9 +193,10 @@ watch(
         >
           Показать образец
         </button>
-        <p class="free-note">
+        <p v-if="view.kind === 'free'" class="free-note">
           Это упражнение приложение не проверяет: сравните свой текст с образцом.
         </p>
+        <p v-if="entry.notice" class="notice">{{ entry.notice }}</p>
       </div>
     </template>
 
@@ -306,6 +326,31 @@ button.number:hover {
   color: var(--color-muted);
   font-size: 0.875rem;
   margin: 0;
+}
+
+.text-result {
+  margin-top: 0.75rem;
+}
+
+.text-verdict {
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.text-diff {
+  line-height: 1.8;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.word-missing {
+  color: var(--color-error);
+  text-decoration: underline;
+}
+
+.word-extra {
+  color: var(--color-error);
+  text-decoration: line-through;
 }
 
 .free-prompt {

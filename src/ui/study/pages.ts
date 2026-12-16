@@ -19,6 +19,8 @@ export type PagesFailure =
   | "failed"
   /** The app has no file for this pack. */
   | "missing"
+  /** The saved pack describes a different edition of the demo PDF. */
+  | "outdated"
   | "permission";
 
 export class PagesError extends Error {
@@ -56,9 +58,16 @@ async function open(file: string): Promise<PdfPages> {
 }
 
 /** The opened book of `pack`, fetched and opened on first use. */
-export function bookOf(pack: Pick<Pack, "id">): Promise<PdfPages> {
-  const file = fileOf(pack);
-  if (file === undefined) return Promise.reject(new PagesError("missing"));
+export function bookOf(pack: Pick<Pack, "id" | "source">): Promise<PdfPages> {
+  const demo = demoBooks.find((book) => book.profile.id === pack.id);
+  if (demo === undefined) return Promise.reject(new PagesError("missing"));
+  if (
+    !pack.source?.documents?.some(
+      ({ role, sha256 }) => role === "book" && sha256 === demo.document.sha256,
+    )
+  )
+    return Promise.reject(new PagesError("outdated"));
+  const file = demo.file;
   let book = opened.get(file);
   if (book === undefined) {
     book = open(file);

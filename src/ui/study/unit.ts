@@ -50,11 +50,23 @@ export function useUnit(
   /** The demo book the address names, if it names one. */
   const demoBook = demoBooks.find((book) => book.profile.id === packId);
 
-  const { draftFailed, setAnswer, flush, writeUnsaved } = useDrafts(pack, entries, installations);
+  const {
+    draftFailed,
+    setAnswer,
+    flush,
+    leave,
+    leaveWindow,
+    hasLocalInput,
+    writeUnsaved,
+    afterWrites,
+    checked,
+  } = useDrafts(pack, entries, installations);
   const { announcement, check, reveal, change, correctKey, markDone } = useAttempts(
     pack,
     done,
     flush,
+    afterWrites,
+    checked,
     installations,
   );
   useReread({
@@ -69,6 +81,7 @@ export function useUnit(
     entries,
     done,
     editing,
+    hasLocalInput,
     setAnswer,
     writeUnsaved,
     replacePack: (updatedPack, updatedUnit) => {
@@ -99,6 +112,7 @@ export function useUnit(
         phase.value = "failed";
         return;
       }
+      if (demoBook !== undefined) await library.waitForDemoRefresh();
       const opened = await openUnit(await getStore(), packId, unitId);
       if ("missing" in opened) {
         phase.value =
@@ -187,8 +201,10 @@ export function useUnit(
     announcement,
     adding,
     demoTitle: demoBook?.profile.title,
+    leave,
+    leaveWindow,
     addDemoAndOpen,
-    viewOf,
+    viewOf: (entry: ExerciseEntry) => viewOf(entry, pack.value!.version),
     load,
     setAnswer,
     flush,

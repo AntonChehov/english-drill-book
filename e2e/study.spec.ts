@@ -1,4 +1,4 @@
-import { databaseOf } from "./demo";
+import { databaseName, databaseOf, drillsPdf, failedLoad } from "./demo";
 import {
   announced,
   answers11,
@@ -365,17 +365,126 @@ test.describe("PLAY-013 Open exercises", () => {
   );
 
   test(
-    "@req PLAY-013 the connected text is presented like an open exercise, its model as the sample",
+    "@req PLAY-012 @req CHK-010 the connected text accepts contractions and its model remains available",
     { tag: "@demo" },
     async ({ page }) => {
       await openUnit(page, "2");
       const exercise = exerciseOf(page, "2.3");
       await expect(exercise.getByRole("textbox", { name: "Ваш текст" })).toBeVisible();
+      await expect(exercise.getByRole("button", { name: "Проверить" })).toBeVisible();
       await expect(exercise.getByRole("button", { name: "Выполнить упражнение" })).toBeVisible();
       await exercise.getByRole("button", { name: "Показать образец" }).click();
       await expect(exercise).toContainText("Omar lives in a flat near the river.");
+      await exercise
+        .getByRole("textbox", { name: "Ваш текст" })
+        .fill(
+          "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He doesn't drive to work. In the evening he cooks dinner and calls his sister.",
+        );
+      await exercise.getByRole("button", { name: "Проверить" }).click();
+      await expect(exercise).toContainText("Верно");
     },
   );
+
+  for (const wrong of [false, true])
+    test(`@req PLAY-005 @req PLAY-012 @req CHK-010 a direct reload retains an old ${wrong ? "wrong" : "correct"} verdict`, async ({
+      page,
+      allowConsoleError,
+    }) => {
+      await openUnit(page, "2");
+      const exercise = exerciseOf(page, "2.3");
+      const field = exercise.getByRole("textbox", { name: "Ваш текст" });
+      await field.fill("My saved draft");
+      await expect
+        .poll(async () => {
+          const { stores } = await databaseOf(page);
+          return (stores["drafts"] as { exercise: string; answers: { text?: string } }[]).find(
+            (draft) => draft.exercise === "2.3",
+          )?.answers.text;
+        })
+        .toBe("My saved draft");
+      await page.evaluate(async (name) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open(name);
+          request.onsuccess = () => resolve(request.result);
+          request.addEventListener("error", () => reject(request.error), { once: true });
+        });
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction("packs", "readwrite");
+          const packs = tx.objectStore("packs");
+          const request = packs.get("demo-course");
+          request.onsuccess = () => {
+            const pack = request.result as {
+              version: string;
+              source: { documents: { sha256: string }[] };
+              units: { exercises: { id: string; model?: string; prompt?: string }[] }[];
+            };
+            pack.version = "1.1.0";
+            pack.source.documents[0]!.sha256 =
+              "3fee82fb7bf060f52defd2091003414e5503c564caf1a9b0c26dac78b0873019";
+            const text = pack.units
+              .flatMap((unit) => unit.exercises)
+              .find((item) => item.id === "2.3")!;
+            text.model = text.model!.replace(" He does not drive to work.", "");
+            text.prompt = text.prompt!.replace(" He (not drive) to work.", "");
+            packs.put(pack);
+          };
+          tx.oncomplete = () => resolve();
+          tx.addEventListener("error", () => reject(tx.error), { once: true });
+        });
+        db.close();
+      }, databaseName);
+
+      allowConsoleError(failedLoad);
+      await page.route(drillsPdf, (route) => route.abort("internetdisconnected"));
+      const courseResponse = page.waitForResponse((response) =>
+        response.url().endsWith("/demo/course.pdf"),
+      );
+      await page.reload();
+      expect((await courseResponse).ok()).toBe(true);
+      await expect(field).toHaveValue("My saved draft");
+      const panel = page.getByRole("region", { name: "Страницы книги" });
+      await expect(panel.getByRole("alert")).toContainText("сохранённой версии упражнений");
+      await expect(panel.locator("canvas[data-drawn]")).toHaveCount(0);
+      const oldAnswer = wrong
+        ? "Omar runs"
+        : "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. In the evening he cooks dinner and calls his sister.";
+      await field.fill(oldAnswer);
+      await exercise.getByRole("button", { name: "Проверить" }).click();
+      await expect(exercise).toContainText(wrong ? "Неверно" : "Верно");
+      await page.unroute(drillsPdf);
+
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requested!: () => void;
+      const requestedPdf = new Promise<void>((resolve) => {
+        requested = resolve;
+      });
+      await page.route(/\/demo\/course\.pdf$/, async (route) => {
+        requested();
+        await held;
+        await route.continue();
+      });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await requestedPdf;
+      try {
+        await expect(field).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(field).toHaveValue(oldAnswer);
+      await expect(exercise).toContainText(wrong ? "Неверно" : "Верно");
+      await expect(exercise).not.toContainText("Пропущено:");
+      await exercise.getByRole("button", { name: "Проверить" }).click();
+      await expect(exercise).toContainText("Неверно");
+      await expect(exercise).toContainText("Пропущено:");
+      await field.fill(
+        "Omar lives in a flat near the river. He gets up at seven and has a quick breakfast. Then he walks to the library, where he looks after old maps. He doesn't drive to work. In the evening he cooks dinner and calls his sister.",
+      );
+      await exercise.getByRole("button", { name: "Проверить" }).click();
+      await expect(exercise).toContainText("Верно");
+    });
 });
 
 test.describe("PLAY-021 Do the exercise in one action", () => {
