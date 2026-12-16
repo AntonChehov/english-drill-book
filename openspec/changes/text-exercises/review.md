@@ -121,3 +121,19 @@ Verdict: changes requested
 ### Notes
 
 The new direct-link browser case covers the successful upgrade and draft retention. The fallback component case verifies that the saved unit opens when repair fails, but not that the pages match its model. Own-book Study skips the demo wait. No build or suite run in this review.
+
+## Round 7
+
+Reviewed: dd5b63738c03
+Verdict: changes requested
+
+- F11: fixed
+
+### F12 Refreshing the demo silently changes a saved verdict
+Severity: critical
+
+Follow the partial-repair case in `e2e/study.spec.ts:434–449`: the answer without the new driving sentence is accepted and saved against the old model. Now restore access to the drills PDF and reopen without editing the answer. `src/domain/study/view.ts:90–103,182–193` restores the answer but derives its verdict against the new model; the saved «Верно» becomes «Неверно» with a new missing sentence even though no check was made, contrary to PLAY-005. The current browser case edits the answer before reopening, masking the regression. Keep the saved verdict authoritative, and do not show a new-model diff as though it were the saved one; cover refresh after an unchanged fallback check.
+
+### Notes
+
+The fallback now checks the PDF identity before using the shared cache; a mismatched demo PDF is not shown and the saved exercise remains usable. The browser case covers both partial failure and subsequent successful refresh. No build or suite run in this review.
