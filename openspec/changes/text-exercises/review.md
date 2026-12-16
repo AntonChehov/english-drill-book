@@ -148,3 +148,19 @@ Verdict: changes requested
 ### Notes
 
 The new browser case covers the saved correct verdict and the explicit new check against the refreshed model. No build or suite run in this review.
+
+## Round 9
+
+Reviewed: 506a6074a133
+Verdict: changes requested
+
+- F12: fixed
+
+### F13 Retrying after a pack refresh can record the wrong model version
+Severity: critical
+
+In the old demo fallback, check `Omar runs` and let saving the attempt fail while its draft is saved. Let a second tab refresh the pack, then return to the first tab and click «Повторить». The reread replaces the exercise but keeps its retry (`src/ui/study/reread.ts:139–168`). The retry still grades the old model captured by the original check, but `contextOf` stamps the currently loaded pack version (`src/ui/study/attempts.ts:98–100,157–159,183–191`). Both verdicts are `bad`, so even the new version guard now shows the new missing words for a check that used the old model. Capture the model and its pack version together for retry, or rerun the whole check against the current exercise; do not mix them.
+
+### Notes
+
+For already committed checks the edition guard retains the verdict without reconstructing a diff, including when both editions would return `bad`. An explicit new check uses the refreshed model. No build or suite run in this review.
