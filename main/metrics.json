@@ -2,16 +2,16 @@
   "size": {
     "js": {
       "files": [
-        "assets/FailureBoundary-eXY5m-ZY.js",
-        "assets/LibraryFailure-BvHrQXAi.js",
-        "assets/index-qORtM4_s.js",
+        "assets/FailureBoundary-D7TTpWIY.js",
+        "assets/LibraryFailure-ClvNK74M.js",
+        "assets/index-Cu2F09e-.js",
         "assets/preload-helper-7y9sWmk5.js",
-        "assets/profiles-NbxL-cWu.js",
-        "assets/router-DkOSwEXv.js",
-        "assets/validate-DYRbO5MD.js"
+        "assets/profiles-CfLYjX26.js",
+        "assets/router-CIveNH65.js",
+        "assets/validate-CMKlOwM3.js"
       ],
-      "bytes": 195968,
-      "gzip": 73319,
+      "bytes": 202363,
+      "gzip": 75792,
       "budget": 120000
     },
     "css": {
@@ -26,27 +26,27 @@
     },
     "later": [
       {
-        "file": "assets/LibraryView-DIp8lvXH.js",
+        "file": "assets/LibraryView-Ck3i0_Z4.js",
         "bytes": 9496,
-        "gzip": 3566
+        "gzip": 3562
       },
       {
-        "file": "assets/StudyView-Bndh5nXg.js",
-        "bytes": 59458,
-        "gzip": 20598
+        "file": "assets/StudyView-DB5ev3Zh.js",
+        "bytes": 60554,
+        "gzip": 20718
       },
       {
-        "file": "assets/TopicsView-C_iIWIyC.js",
+        "file": "assets/TopicsView-D_EM9vAW.js",
         "bytes": 4730,
-        "gzip": 2076
+        "gzip": 2069
       },
       {
-        "file": "assets/add-demo-CPNM47l_.js",
+        "file": "assets/add-demo-Du9bhrt-.js",
         "bytes": 5463,
-        "gzip": 2261
+        "gzip": 2262
       },
       {
-        "file": "assets/add-own-CBocpO9n.js",
+        "file": "assets/add-own-zzTU1TMk.js",
         "bytes": 15658,
         "gzip": 6544
       },
@@ -56,9 +56,9 @@
         "gzip": 267
       },
       {
-        "file": "assets/kept-DRHc0lJ2.js",
+        "file": "assets/kept-DsbUVb1n.js",
         "bytes": 640,
-        "gzip": 417
+        "gzip": 418
       },
       {
         "file": "assets/own-hashes-CxCcVb2R.js",
@@ -86,32 +86,32 @@
         "gzip": 1174
       },
       {
-        "file": "assets/validate-S9_zodhJ.js",
+        "file": "assets/validate-CR0GbEjU.js",
         "bytes": 90,
         "gzip": 99
       }
     ]
   },
-  "sha": "2d64704b4a66b5e95c3d4dc3d78a25c52a8b4e48",
+  "sha": "cb2b34472dd950290e4e8fbaa1b52d89097d2374",
   "tests": {
     "unit": {
-      "tests": 1154,
-      "passed": 1154,
+      "tests": 1185,
+      "passed": 1185,
       "failed": 0,
       "skipped": 0
     },
     "e2e": {
-      "tests": 434,
-      "passed": 431,
+      "tests": 438,
+      "passed": 435,
       "failed": 0,
       "skipped": 3
     }
   },
   "coverage": {
-    "lines": 93.58,
-    "branches": 86.71,
-    "functions": 94.54,
-    "statements": 91.96
+    "lines": 94.53,
+    "branches": 88.06,
+    "functions": 95.47,
+    "statements": 92.9
   },
   "lighthouse": {
     "performance": 100,
@@ -120,6 +120,6 @@
     "seo": 91
   },
   "pipeline": {
-    "seconds": 151
+    "seconds": 175
   }
 }
