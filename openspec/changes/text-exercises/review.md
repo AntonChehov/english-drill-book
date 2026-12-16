@@ -164,3 +164,14 @@ In the old demo fallback, check `Omar runs` and let saving the attempt fail whil
 ### Notes
 
 For already committed checks the edition guard retains the verdict without reconstructing a diff, including when both editions would return `bad`. An explicit new check uses the refreshed model. No build or suite run in this review.
+
+## Round 10
+
+Reviewed: 89dc55180d77
+Verdict: approved
+
+- F13: fixed
+
+### Notes
+
+Retry saves the original text attempt, including the verdict and the pack version it was checked against. Draft deletion still requires the original edit count and checks the stored draft in the same transaction. The regression covers a failed write, a pack refresh, a retry without a mismatched diff, and a fresh check against the new model. The cross-tab draft test now uses the installed demo version, so its diff assertion exercises the same-version path. No build or suite run in this review.
