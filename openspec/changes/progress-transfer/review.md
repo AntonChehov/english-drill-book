@@ -77,3 +77,15 @@ Severity: minor
 ### Notes
 
 Reviewed the full diff at `21d84a0472c3717f681d8c25a8c426417b24e9ac`. The new stale-checklist and delayed-denial tests exercise the real write and navigation paths. Independently ran five focused Vitest files (54 passed); did not rerun Chromium or the static checks.
+
+## Round 3
+
+Reviewed: 042df7c290b9
+Verdict: approved
+
+- F8: fixed
+- F9: fixed
+
+### Notes
+
+Reviewed the full branch at `d46c8ab98958e8f1024262f18476918a594e77d1`. The settings import holds the shared theme lock until the transaction settles, including across About remounts. A repeat import with no changes reports its result without dispatching a refresh. The About regression covers both fixes. Did not rerun the reported green static, focused, or Chromium checks.
