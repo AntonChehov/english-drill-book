@@ -166,6 +166,47 @@ describe("About", () => {
       expect(settings.disabled).toBe(false);
     });
 
+    it("@req DATA-008 @req PROD-005 applies later theme choices after a settings import", async () => {
+      const store = await getStore();
+      const data = { ...(await store.exportProgress()), settings: { theme: "dark" as const } };
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const importProgress = store.importProgress.bind(store);
+      const imported = vi.spyOn(store, "importProgress").mockImplementation(async (...args) => {
+        await pending;
+        return importProgress(...args);
+      });
+      await mountApp("/about");
+      choice("Импортировать настройки").click();
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", {
+        value: [new File([JSON.stringify(data)], "progress.json")],
+      });
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(imported).toHaveBeenCalledOnce());
+      expect(choice("Светлая").disabled).toBe(true);
+      release();
+      await vi.waitFor(() => expect(choice("Тёмная").checked).toBe(true));
+      expect(await store.getSetting("theme")).toBe("dark");
+      await click(choice("Светлая"));
+      await vi.waitFor(async () => expect(await store.getSetting("theme")).toBe("light"));
+      expect(document.documentElement.dataset["theme"]).toBe("light");
+      expect(choice("Светлая").checked).toBe(true);
+
+      const focused = vi.fn<() => void>();
+      window.addEventListener("focus", focused);
+      try {
+        choice("Импортировать настройки").click();
+        input.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(document.body.textContent).toContain("Новых данных нет"));
+        expect(focused).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener("focus", focused);
+      }
+    });
+
     it("reports an invalid file without importing it", async () => {
       const store = await getStore();
       const imported = vi.spyOn(store, "importProgress");

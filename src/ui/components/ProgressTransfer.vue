@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref } from "vue";
 import { decodeProgressExport } from "../../storage/db";
 import { isStorageProtected } from "../persistence";
 import { getStore, noteStorageFailure } from "../storage";
-import { applyTheme } from "../theme";
+import { applyTheme, importingSettings } from "../theme";
 
 const protectedStorage = ref(false);
 const file = ref<File>();
@@ -68,21 +68,23 @@ async function share() {
 async function importFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const selected = input.files?.[0];
-  if (!selected) return;
+  if (!selected || importingSettings.value) return;
   const importSettings = useSettings.value;
+  if (importSettings) importingSettings.value = true;
   busy.value = true;
   status.value = "";
   try {
     const data = await decodeProgressExport(await selected.text());
     const changed = await (await getStore()).importProgress(data, importSettings);
     if (importSettings && data.settings?.theme) applyTheme(data.settings.theme);
-    window.dispatchEvent(new Event("focus"));
+    if (changed) window.dispatchEvent(new Event("focus"));
     status.value = changed ? "Данные импортированы." : "Новых данных нет.";
   } catch (error) {
     noteStorageFailure(error);
     status.value = "Не удалось импортировать данные. Проверьте файл и попробуйте ещё раз.";
   } finally {
     input.value = "";
+    if (importSettings) importingSettings.value = false;
     busy.value = false;
   }
 }
@@ -105,10 +107,15 @@ async function importFile(event: Event) {
     </div>
     <h3>Импорт данных</h3>
     <label
-      ><input v-model="useSettings" type="checkbox" :disabled="busy" /> Импортировать
-      настройки</label
+      ><input v-model="useSettings" type="checkbox" :disabled="busy || importingSettings" />
+      Импортировать настройки</label
     >
-    <button class="secondary" type="button" :disabled="busy" @click="fileInput?.click()">
+    <button
+      class="secondary"
+      type="button"
+      :disabled="busy || importingSettings"
+      @click="fileInput?.click()"
+    >
       Выбрать файл
     </button>
     <input
