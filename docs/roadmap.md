@@ -65,6 +65,8 @@ Technical debt is in [`docs/tech-debt.md`](tech-debt.md).
 
 ## Done
 - 2026-12-16 — M2 slice 2 (`text-exercises`, pull request #64): connected-text checks mark missing and extra words, accept equivalent contractions and optional words, and keep results offline (CHK-010, CHK-011, PLAY-012). Archived.
+- 2026-12-17 — M2 slice 3 (`progress-transfer`, pull request #65): offline progress export and import with merging, plus persistent-storage guidance (DATA-007 – DATA-009, DATA-011, DATA-013, DATA-014). Archived.
+
 
 - 2026-11-10 — first draft of the specification, contracts, constitution, factory graph, role prompts, holdout scenarios.
 - 2026-11-11 — model changed after review: the app knows supported books through built-in profiles and reads the learner's own PDFs; programs are built in and join books; Russian-only interface; demo is two original PDF books.
