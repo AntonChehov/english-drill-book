@@ -3,3 +3,4 @@
 export { StorageError, type StorageErrorKind } from "./errors";
 export { SCHEMA_VERSION } from "./schema";
 export { openStore, type Draft, type Settings, type Store, type StoreOptions } from "./store";
+export { decodeProgressExport, ProgressImportError, type ProgressExport } from "./transfer";

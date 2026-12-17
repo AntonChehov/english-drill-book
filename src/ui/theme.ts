@@ -8,6 +8,7 @@ export type Theme = Settings["theme"];
 
 /** The theme applied now, for «Оформление» on «О приложении». */
 export const theme = ref<Theme>("system");
+export const importingSettings = ref(false);
 
 /** Applies `theme` to the page at once; it is kept separately. */
 export function applyTheme(

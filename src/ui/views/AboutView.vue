@@ -3,8 +3,9 @@
 // is said beside the group, and still holds until the page is closed.
 import { ref } from "vue";
 import { RouterLink } from "vue-router";
+import ProgressTransfer from "../components/ProgressTransfer.vue";
 import { getStore, noteStorageFailure } from "../storage";
-import { applyTheme, theme, type Theme } from "../theme";
+import { applyTheme, importingSettings, theme, type Theme } from "../theme";
 
 const choices: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "Как в системе" },
@@ -15,6 +16,7 @@ const choices: readonly { value: Theme; label: string }[] = [
 const notKept = ref(false);
 
 async function choose(chosen: Theme) {
+  if (importingSettings.value) return;
   applyTheme(chosen);
   try {
     await (await getStore()).putSetting("theme", chosen);
@@ -43,6 +45,7 @@ async function choose(chosen: Theme) {
           name="theme"
           :value="choice.value"
           :checked="theme === choice.value"
+          :disabled="importingSettings"
           @change="choose(choice.value)"
         />
         {{ choice.label }}
@@ -52,6 +55,8 @@ async function choose(chosen: Theme) {
       Выбор не удалось сохранить: оформление изменено только до закрытия страницы.
     </p>
   </section>
+
+  <ProgressTransfer />
 
   <p><RouterLink to="/">На главную</RouterLink></p>
 </template>

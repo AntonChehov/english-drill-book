@@ -14,6 +14,21 @@ describe("times without a clock", () => {
     expect(instantOf(1_794_562_200_250)).toBe("2026-11-13T09:30:00.250Z");
   });
 
+  it("@req DATA-008 rejects normalized dates and out-of-range clock fields", () => {
+    for (const at of [
+      "1900-02-29T00:00:00Z",
+      "2024-04-31T00:00:00Z",
+      "2024-00-01T00:00:00Z",
+      "2024-13-01T00:00:00Z",
+      "2024-01-00T00:00:00Z",
+      "2024-01-01T24:00:00Z",
+      "2024-01-01T00:60:00Z",
+      "2024-01-01T00:00:60Z",
+    ])
+      expect(millisecondsOf(at)).toBeNaN();
+    expect(instantOf(millisecondsOf("2000-02-29T00:00:00Z"))).toBe("2000-02-29T00:00:00.000Z");
+  });
+
   it("goes round trip over any millisecond from 1600 to 2400, leap days included", () => {
     expect(instantOf(millisecondsOf("2024-02-28T23:59:59.999Z") + 1)).toBe(
       "2024-02-29T00:00:00.000Z",

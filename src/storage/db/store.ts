@@ -23,6 +23,7 @@ import { notEarlierThan } from "../../domain/study/time";
 import { StorageError } from "./errors";
 import { openDatabase, transact, type Migration, type Transaction } from "./idb";
 import { DATABASE_NAME, INDEXES, MIGRATIONS, STORES } from "./schema";
+import { transferredSettings, validateProgress, type ProgressExport } from "./transfer";
 
 /** Answers typed into an exercise and not yet checked; they may change at any time. */
 export interface Draft {
@@ -45,6 +46,8 @@ export interface Settings {
   readonly studySplit: number;
   /** The collapsed panel of Study; the setting is deleted when neither is. */
   readonly collapsedPanel: "pages" | "exercises";
+  /** Device-local storage protection outcome, never transferred. */
+  readonly storagePersistence: "granted" | "not-granted";
 }
 
 /**
@@ -79,6 +82,8 @@ export interface LibrarySnapshot {
 }
 
 export interface Store {
+  exportProgress(): Promise<ProgressExport>;
+  importProgress(data: ProgressExport, useSettings: boolean): Promise<boolean>;
   getOwnBook(): Promise<OwnBook<FileSystemFileHandle> | undefined>;
   putOwnBook(selection: OwnBook<FileSystemFileHandle>): Promise<void>;
   clearOwnBook(): Promise<void>;
@@ -142,6 +147,8 @@ export interface Store {
   getDayTicks(day: string): Promise<string[]>;
   /** Replaces the blocks ticked on `day`. */
   putDayTicks(day: string, blocks: readonly string[]): Promise<void>;
+  /** Changes one block against the latest stored day and returns the committed ticks. */
+  setDayTick(day: string, block: string, checked: boolean): Promise<string[]>;
   /**
    * Calls `listener` when another tab of the app has written; returns a function that stops it.
    * Only with the option `channel` and where the browser has `BroadcastChannel`.
@@ -178,6 +185,22 @@ function pageFactory(): IDBFactory | undefined {
 }
 
 type Key = [pack: string, exercise: string];
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const left = Object.keys(a);
+  const right = Object.keys(b);
+  return (
+    left.length === right.length &&
+    left.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+    )
+  );
+}
 
 /**
  * Calls `done` with the state of the exercise in `key`, from its cached record when that matches
@@ -218,6 +241,7 @@ function currentState(
         const exercise = validation.ok
           ? validation.pack.units.flatMap((unit) => unit.exercises).find(({ id }) => id === key[1])
           : undefined;
+        if (!validation.ok && appended === undefined) return done(deriveExercise(sorted));
         if (appended !== undefined && isCorrection(appended)) {
           if (
             exercise?.type !== "items" ||
@@ -383,31 +407,35 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       ),
     );
     if (packs.some(({ id }) => id === coachDrills) && !existing.has(coachDrills)) {
-      const exempt: Record<string, string[]> = {};
-      let pending = 1;
-      const finish = () => {
-        if (--pending === 0) tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
-      };
-      for (const item of stored) {
-        const result = validatePack(item);
-        if (!result.ok || !coachBooks.some((id) => id === result.pack.id)) continue;
-        const pack = result.pack;
-        exempt[pack.id] = [];
-        for (const unit of pack.units) {
-          if (unit.exercises.length === 0) continue;
-          let remaining = unit.exercises.length;
-          let complete = true;
-          for (const exercise of unit.exercises) {
-            pending++;
-            currentState(tx, [pack.id, exercise.id], undefined, (state) => {
-              complete &&= state.done;
-              if (--remaining === 0 && complete) exempt[pack.id]!.push(unit.id);
-              finish();
-            });
+      tx.after(tx.store(STORES.settings).get("coachExempt"), (record) => {
+        if (record !== undefined) return;
+        const exempt: Record<string, string[]> = {};
+        let pending = 1;
+        const finish = () => {
+          if (--pending === 0)
+            tx.store(STORES.settings).put({ name: "coachExempt", value: exempt });
+        };
+        for (const item of stored) {
+          const result = validatePack(item);
+          if (!result.ok || !coachBooks.some((id) => id === result.pack.id)) continue;
+          const pack = result.pack;
+          exempt[pack.id] = [];
+          for (const unit of pack.units) {
+            if (unit.exercises.length === 0) continue;
+            let remaining = unit.exercises.length;
+            let complete = true;
+            for (const exercise of unit.exercises) {
+              pending++;
+              currentState(tx, [pack.id, exercise.id], undefined, (state) => {
+                complete &&= state.done;
+                if (--remaining === 0 && complete) exempt[pack.id]!.push(unit.id);
+                finish();
+              });
+            }
           }
         }
-      }
-      finish();
+        finish();
+      });
     }
     const next = { ...ids };
     for (const pack of packs) {
@@ -480,6 +508,88 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
   }
 
   return {
+    exportProgress: () =>
+      run([STORES.attempts, STORES.days, STORES.settings], "readonly", (tx) => {
+        let attempts: Attempt[] = [];
+        let days: DayRecord[] = [];
+        const settings: [string, unknown][] = [];
+        tx.after(tx.store(STORES.attempts).getAll() as IDBRequest<Attempt[]>, (value) => {
+          attempts = value;
+        });
+        tx.after(tx.store(STORES.days).getAll() as IDBRequest<DayRecord[]>, (value) => {
+          days = value;
+        });
+        for (const name of transferredSettings) {
+          tx.after(
+            tx.store(STORES.settings).get(name) as IDBRequest<{ value: unknown } | undefined>,
+            (record) => {
+              if (record !== undefined) settings.push([name, record.value]);
+            },
+          );
+        }
+        return () => ({
+          kind: "export" as const,
+          formatVersion: 1 as const,
+          exportedAt: new Date().toISOString(),
+          attempts,
+          days: Object.fromEntries(days.map(({ day, blocks }) => [day, blocks])),
+          settings: Object.fromEntries(settings),
+        });
+      }),
+
+    importProgress: async (data, useSettings) => {
+      const validated = await validateProgress(data);
+      const committedChanges = await run(
+        [STORES.attempts, STORES.derived, STORES.days, STORES.settings],
+        "readwrite",
+        (tx) => {
+          let changed = false;
+          const attempts = tx.store(STORES.attempts);
+          const seen = new Set<string>();
+          for (const attempt of validated.attempts) {
+            if (seen.has(attempt.id)) continue;
+            seen.add(attempt.id);
+            tx.after(attempts.getKey(attempt.id), (key) => {
+              if (key !== undefined) return;
+              attempts.add(attempt);
+              tx.store(STORES.derived).delete([attempt.pack, attempt.exercise]);
+              changed = true;
+            });
+          }
+          const days = tx.store(STORES.days);
+          for (const [day, blocks] of Object.entries(validated.days)) {
+            tx.after(days.get(day) as IDBRequest<DayRecord | undefined>, (record) => {
+              const union = [...new Set([...(record?.blocks ?? []), ...blocks])];
+              if (record !== undefined && union.length === record.blocks.length) return;
+              if (record === undefined && union.length === 0) return;
+              days.put({ day, blocks: union } satisfies DayRecord);
+              changed = true;
+            });
+          }
+          if (useSettings && validated.settings !== undefined) {
+            const settings = tx.store(STORES.settings);
+            for (const name of transferredSettings) {
+              if (!Object.hasOwn(validated.settings, name)) continue;
+              const value = validated.settings[name];
+              tx.after(
+                settings.get(name) as IDBRequest<{ value: unknown } | undefined>,
+                (record) => {
+                  if (record !== undefined && sameValue(record.value, value)) return;
+                  settings.put({ name, value });
+                  changed = true;
+                },
+              );
+            }
+          }
+          return () => changed;
+        },
+      );
+      if (committedChanges) {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel reaches only this origin.
+        channel?.postMessage("written");
+      }
+      return committedChanges;
+    },
     getOwnBook: () => getOne<OwnBook<FileSystemFileHandle>>(STORES.ownBook, "selection"),
     putOwnBook: (selection) =>
       write([STORES.ownBook], (tx) => {
@@ -798,6 +908,26 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       write([STORES.days], (tx) => {
         tx.store(STORES.days).put({ day, blocks: [...blocks] } satisfies DayRecord);
         return () => undefined;
+      }),
+
+    setDayTick: (day, block, checked) =>
+      write([STORES.days], (tx) => {
+        let blocks: string[] = [];
+        const days = tx.store(STORES.days);
+        tx.after(days.get(day) as IDBRequest<DayRecord | undefined>, (record) => {
+          const current = record?.blocks ?? [];
+          const present = current.includes(block);
+          blocks =
+            present === checked
+              ? current
+              : checked
+                ? [...current, block]
+                : current.filter((id) => id !== block);
+          if (blocks !== current && (record !== undefined || blocks.length > 0)) {
+            days.put({ day, blocks } satisfies DayRecord);
+          }
+        });
+        return () => blocks;
       }),
 
     onOtherTabWrite(listener) {

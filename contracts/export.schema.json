@@ -28,6 +28,21 @@
         "theme": { "enum": ["system", "light", "dark"] },
         "activeProgram": { "$ref": "#/$defs/slug" },
         "focusTopic": { "$ref": "#/$defs/localId" },
+        "coachBook": { "$ref": "#/$defs/slug" },
+        "coachFocus": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/slug" },
+          "additionalProperties": { "$ref": "#/$defs/localId" }
+        },
+        "coachExempt": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/slug" },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/localId" }
+          }
+        },
         "pageZoom": {
           "type": "object",
           "description": "Zoom of the pages panel by pack id, as a multiple of the panel's width.",

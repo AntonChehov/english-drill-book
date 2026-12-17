@@ -344,6 +344,35 @@ describe("@req PLAY-022 a failed key edit", () => {
   });
 });
 
+it("@req DATA-008 keeps the key editor retryable at the last representable timestamp", async () => {
+  const store = await getStore();
+  await store.appendAttempt(
+    newAttempt({
+      id: "00000000-0000-4000-8000-000000000001",
+      at: "9999-12-31T23:59:59.999Z",
+      pack: { id: "demo-drills", version: "1.0.0" },
+      exercise: "1.1",
+      action: "check",
+      answers: { "1": "original answer" },
+      results: { "1": "bad" },
+      complete: false,
+    }),
+  );
+  await mountStudy(drills);
+  const exercise = exerciseOf("1.1");
+  await click(buttonNamed("Ключ: пункт 1", exercise));
+  await click(buttonNamed("Исправить ключ", exercise));
+  const editor = exercise.querySelector<HTMLInputElement>(".key-editor input")!;
+  await type(editor, "another answer");
+  await click(buttonNamed("Сохранить", exercise));
+  await vi.waitFor(() => expect(textOf(exercise)).toContain("не удалось сохранить"));
+  expect(editor.value).toBe("another answer");
+  expect(buttonNamed("Повторить", exercise)).not.toBeNull();
+  await click(buttonNamed("Повторить", exercise));
+  await vi.waitFor(() => expect(textOf(exercise)).toContain("не удалось сохранить"));
+  expect(await store.getAttempts("demo-drills", "1.1")).toHaveLength(1);
+});
+
 it("@req PLAY-022 locks the key editor while its own save is pending", async () => {
   await mountStudy(drills);
   const exercise = exerciseOf("1.1");

@@ -26,6 +26,7 @@ import {
   type ExerciseView,
   type RowChange,
 } from "../../domain/study";
+import { requestPersistence } from "../persistence";
 import { getStore, noteStorageFailure } from "../storage";
 import { newId, now } from "./ids";
 import {
@@ -113,11 +114,13 @@ export function useAttempts(
     textCheck?: { answer: string; edits: number },
   ): Promise<boolean> {
     if (entry.busy) return false;
-    const attempt = build();
-    if (attempt === undefined) return false;
     entry.busy = true;
     entry.notice = null;
+    let built: Attempt | undefined;
     try {
+      built = build();
+      if (built === undefined) return false;
+      const attempt = built;
       let state: ExerciseState;
       let keptAttempt = attempt;
       if (textCheck === undefined) {
@@ -137,6 +140,7 @@ export function useAttempts(
         if (saved.consumed && entry.edits === textCheck.edits) checked(entry, textCheck.edits);
         else entry.textEdited = true;
       }
+      if (action === "check") requestPersistence();
       entry.failure = null;
       entry.attempts = [...entry.attempts, keptAttempt];
       entry.state = state;
@@ -157,7 +161,14 @@ export function useAttempts(
         entry.failure = {
           message,
           retry: () =>
-            void keep(entry, action, textCheck ? () => attempt : build, said, undefined, textCheck),
+            void keep(
+              entry,
+              action,
+              textCheck && built ? () => built : build,
+              said,
+              undefined,
+              textCheck,
+            ),
         };
       return false;
     } finally {
@@ -241,13 +252,13 @@ export function useAttempts(
     finished?: (error: string | null) => void,
   ) {
     const latest = entry.attempts.toSorted(compareAttempts).at(-1);
-    const context = contextOf(entry);
     let failure = "";
     void keep(
       entry,
       "key-correction",
-      () =>
-        newAttempt({
+      () => {
+        const context = contextOf(entry);
+        return newAttempt({
           ...context,
           at: latest === undefined ? context.at : notEarlierThan(context.at, latest.at),
           action: "key-correction",
@@ -255,7 +266,8 @@ export function useAttempts(
           results: {},
           complete: false,
           correction: { item, operation, answer },
-        }),
+        });
+      },
       () => `Пункт ${item}: ключ исправлен`,
       finished
         ? (message) => {
