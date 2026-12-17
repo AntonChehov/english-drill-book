@@ -264,7 +264,7 @@ test.describe("PACK-003 The demo book", () => {
       });
       await page.keyboard.press("Enter");
 
-      await expect(page.getByRole("status")).toHaveText(
+      await expect(page.getByRole("main").getByRole("status")).toHaveText(
         "Читаем книгу 2 из 2: «Everyday Grammar: Demo Drills»…",
       );
       await expect(retryButton(page)).toBeFocused();

@@ -9,6 +9,7 @@ import {
   exerciseOf,
   fieldOf,
   freshStorage,
+  mountApp,
   mountStudy,
   seededStore,
   stubObservers,
@@ -51,7 +52,7 @@ describe("@req DATA-011 @req DATA-014 persistence after a kept check", () => {
     async (granted) => {
       const persist = vi.fn<() => Promise<boolean>>().mockResolvedValue(granted);
       storage({ persisted: async () => false, persist });
-      const { app } = await mountStudy("/study/demo-drills/1");
+      const { app } = await mountApp("/study/demo-drills/1");
       await check();
       await vi.waitFor(async () =>
         expect(await (await getStore()).getSetting("storagePersistence")).toBe(
@@ -63,13 +64,32 @@ describe("@req DATA-011 @req DATA-014 persistence after a kept check", () => {
       expect(document.body.textContent?.includes("Регулярно экспортируйте данные")).toBe(!granted);
       app.unmount();
       persistenceNotice.value = false;
-      await mountStudy("/study/demo-drills/1");
+      await mountApp("/study/demo-drills/1");
       await check();
       await vi.waitFor(() => expect(textOf(exerciseOf("1.1"))).toContain("Неверно"));
       expect(persist).toHaveBeenCalledTimes(1);
       expect(persistenceNotice.value).toBe(false);
     },
   );
+
+  it("announces a delayed denial after leaving Study", async () => {
+    let release!: (granted: boolean) => void;
+    const pending = new Promise<boolean>((resolve) => {
+      release = resolve;
+    });
+    const persist = vi.fn<() => Promise<boolean>>().mockReturnValue(pending);
+    storage({ persisted: async () => false, persist });
+    const { router } = await mountApp("/study/demo-drills/1");
+    await check();
+    await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce());
+    await router.push("/");
+    expect(document.body.textContent).not.toContain("Регулярно экспортируйте данные");
+    release(false);
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Регулярно экспортируйте данные"),
+    );
+    expect(document.querySelector('[role="status"] a[href*="/about"]')).not.toBeNull();
+  });
 
   it("treats missing API as denied", async () => {
     storage(undefined);

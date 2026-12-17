@@ -14,7 +14,7 @@ test("@req DATA-011 @req DATA-014 failed check, retry, reload and a second tab r
   page,
   context,
 }) => {
-  await page.addInitScript(() => {
+  await context.addInitScript(() => {
     Object.defineProperty(navigator, "storage", {
       configurable: true,
       value: {
@@ -48,6 +48,7 @@ test("@req DATA-011 @req DATA-014 failed check, retry, reload and a second tab r
   await fieldOf(exercise, "1").fill("another answer");
   await checkButton(exercise).click();
   await expect(exercise).toContainText("Неверно");
+  await other.evaluate(() => navigator.locks.request("english-drill-book-persistence", () => {}));
   expect(await page.evaluate(() => localStorage.getItem("persistence-requests"))).toBe("1");
   await other.goto(addressOf("/about"));
   await expect(other.getByText(/Регулярно экспортируйте данные/)).toBeVisible();

@@ -49,6 +49,25 @@ export function millisecondsOf(at: string): number {
     number,
     number,
   ];
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth =
+    month === 2
+      ? leap
+        ? 29
+        : 28
+      : month === 4 || month === 6 || month === 9 || month === 11
+        ? 30
+        : 31;
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  )
+    return Number.NaN;
   const milliseconds = Number((parts[7] ?? "").padEnd(3, "0"));
   return (
     daysFromCivil(year, month, day) * DAY +

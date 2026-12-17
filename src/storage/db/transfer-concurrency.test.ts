@@ -50,6 +50,32 @@ it("@req DATA-008 keeps existing correction evidence when a new attempt arrives"
   }
 });
 
+it("@req DATA-008 @req PROG-009 preserves imported ticks across concurrent checklist edits", async () => {
+  const factory = freshFactory();
+  const importer = await openStore({ factory });
+  const editor = await openStore({ factory });
+  const day = "2026-11-13";
+  try {
+    await editor.putDayTicks(day, ["listen"]);
+    const imported = { ...file([]), days: { [day]: ["read"] } };
+    const [changed, ticks] = await Promise.all([
+      importer.importProgress(imported, false),
+      editor.setDayTick(day, "words", true),
+    ]);
+    expect(changed).toBe(true);
+    expect(ticks).toContain("words");
+    expect(new Set(await editor.getDayTicks(day))).toEqual(new Set(["listen", "read", "words"]));
+
+    // The edit is queued from an older view after the import has committed.
+    const remaining = await editor.setDayTick(day, "listen", false);
+    expect(new Set(remaining)).toEqual(new Set(["words", "read"]));
+    expect(await importer.getDayTicks(day)).toEqual(remaining);
+  } finally {
+    importer.close();
+    editor.close();
+  }
+});
+
 it("@req DATA-008 serializes a normal append against an import and announces only changed commits", async () => {
   const factory = freshFactory();
   const channel = crypto.randomUUID();

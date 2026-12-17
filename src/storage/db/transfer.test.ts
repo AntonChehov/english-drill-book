@@ -112,20 +112,21 @@ it("@req DATA-008 merges by id, preserves correction evidence, unions days and i
       days: { "2026-11-13": ["reading", "writing"], "2026-11-14": ["speaking"] },
       settings: { theme: "light" as const, coachExempt: { "essential-4": ["1"] } },
     };
-    await store.importProgress(data, false);
+    expect(await store.importProgress(data, false)).toBe(true);
     expect(await store.getAttempts(pack.id, "1.1")).toEqual([existing, newCheck, event]);
     expect(await store.getDayTicks("2026-11-13")).toEqual(["reading", "writing"]);
     expect(await store.getDayTicks("2026-11-14")).toEqual(["speaking"]);
     expect(await store.getSetting("theme")).toBe("dark");
     expect((await store.getExerciseState(pack.id, "1.1")).checks[newCheck.id]).toBeDefined();
-    await store.importProgress(data, true);
+    expect(await store.importProgress(data, false)).toBe(false);
+    expect(await store.importProgress(data, true)).toBe(true);
     expect(await store.getSetting("theme")).toBe("light");
     expect(await store.getSetting("coachExempt")).toEqual({ "essential-4": ["1"] });
     const before = await snapshot(factory);
     const put = vi.spyOn(IDBObjectStore.prototype, "put");
     const add = vi.spyOn(IDBObjectStore.prototype, "add");
     const remove = vi.spyOn(IDBObjectStore.prototype, "delete");
-    await store.importProgress(data, true);
+    expect(await store.importProgress(data, true)).toBe(false);
     expect(put).not.toHaveBeenCalled();
     expect(add).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();

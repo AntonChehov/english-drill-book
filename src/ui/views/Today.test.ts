@@ -85,7 +85,7 @@ describe("Today with no demo added", () => {
 
     await click(buttonNamed("Попробовать демо"));
 
-    expect(textOf(document.querySelector('[role="status"]')!)).toBe(
+    expect(textOf(document.querySelector('main [role="status"]')!)).toBe(
       "Читаем книгу 1 из 2: «Everyday Grammar: A Demo Course»…",
     );
     expect(buttonNamed("Попробовать демо").getAttribute("aria-disabled")).toBe("true");
@@ -95,7 +95,7 @@ describe("Today with no demo added", () => {
     finish?.(demoPacks);
     await vi.waitFor(() => expect(heading("Демо-книги добавлены")).toBeDefined());
     expect(document.body.textContent).toContain("Обе книги прочитаны и сохранены в этом браузере");
-    expect(textOf(document.querySelector('[role="status"]')!)).toBe("");
+    expect(textOf(document.querySelector('main [role="status"]')!)).toBe("");
     const stored = (await (await getStore()).getPacks()) as { id: string }[];
     expect(stored.map((pack) => pack.id)).toEqual(demoPacks.map((pack) => pack.id));
     expect(document.body.textContent).toContain("Everyday Grammar: A Demo Course");
@@ -303,12 +303,36 @@ describe("the checklist of the day", () => {
     expect(box.checked).toBe(false);
   });
 
+  it("@req DATA-008 @req PROG-009 preserves imported ticks when the visible checklist is stale", async () => {
+    const store = await seededStore();
+    await openToday();
+    const listening = blockNamed("Послушать английскую речь 10 минут");
+    const reading = blockNamed("Прочитать страницу текста на английском");
+    await vi.waitFor(() => expect(listening.checked).toBe(false));
+    await store.importProgress(
+      {
+        kind: "export",
+        formatVersion: 1,
+        exportedAt: "2026-03-10T12:00:00Z",
+        attempts: [],
+        days: { [today]: ["listen"] },
+      },
+      false,
+    );
+    expect(listening.checked).toBe(false);
+    reading.checked = true;
+    reading.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(listening.checked).toBe(true));
+    expect(reading.checked).toBe(true);
+    expect(await store.getDayTicks(today)).toEqual(["listen", "read"]);
+  });
+
   it("@req DATA-004 a tick that could not be kept is not shown, and the failure is said", async () => {
     await seededStore();
     await openToday();
     await vi.waitFor(() => expect(heading("Другие дела дня")).toBeDefined());
     const store = await getStore();
-    vi.spyOn(store, "putDayTicks").mockRejectedValueOnce(new StorageError("failed"));
+    vi.spyOn(store, "setDayTick").mockRejectedValueOnce(new StorageError("failed"));
     const box = document.querySelector<HTMLInputElement>('.checklist input[type="checkbox"]')!;
 
     box.checked = true;

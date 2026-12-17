@@ -44,7 +44,9 @@ test.describe("PLAY-017 Two steps of a topic", () => {
     await page.goto(addressOf("/"));
     await completeInStore(page, ["demo-course/1.1", "demo-course/1.2"]);
     await openUnit(page, "1");
-    const offer = page.getByRole("status").filter({ has: page.getByRole("link") });
+    const offer = page.getByRole("status").filter({
+      has: page.getByRole("link", { name: "Перейти к практике" }),
+    });
     await expect(page.getByText("Курс по этой теме пройден")).toHaveCount(0);
     await expect(steps(page).getByRole("link", { name: drills })).toBeVisible();
 

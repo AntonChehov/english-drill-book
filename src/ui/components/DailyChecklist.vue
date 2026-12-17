@@ -31,22 +31,21 @@ async function read() {
   }
 }
 
-/** The writes of ticks, one after another: each is built from the set the one before wrote. */
+/** The writes of ticks, one after another, in the order they were requested. */
 let writing = Promise.resolve();
 
 function toggle(block: string, box: HTMLInputElement) {
+  const checked = box.checked;
   box.checked = ticks.value.includes(block);
-  writing = writing.then(() => write(block));
+  writing = writing.then(() => write(block, checked));
 }
 
-async function write(block: string) {
+async function write(block: string, checked: boolean) {
   const today = localDay(new Date());
-  const current = today === day.value ? ticks.value : [];
-  const next = current.includes(block) ? current.filter((id) => id !== block) : [...current, block];
   try {
-    await (await getStore()).putDayTicks(today, next);
+    const kept = await (await getStore()).setDayTick(today, block, checked);
     day.value = today;
-    ticks.value = next;
+    ticks.value = kept;
     failed.value = false;
   } catch (error) {
     noteStorageFailure(error);

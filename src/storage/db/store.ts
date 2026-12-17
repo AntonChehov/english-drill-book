@@ -83,7 +83,7 @@ export interface LibrarySnapshot {
 
 export interface Store {
   exportProgress(): Promise<ProgressExport>;
-  importProgress(data: ProgressExport, useSettings: boolean): Promise<void>;
+  importProgress(data: ProgressExport, useSettings: boolean): Promise<boolean>;
   getOwnBook(): Promise<OwnBook<FileSystemFileHandle> | undefined>;
   putOwnBook(selection: OwnBook<FileSystemFileHandle>): Promise<void>;
   clearOwnBook(): Promise<void>;
@@ -147,6 +147,8 @@ export interface Store {
   getDayTicks(day: string): Promise<string[]>;
   /** Replaces the blocks ticked on `day`. */
   putDayTicks(day: string, blocks: readonly string[]): Promise<void>;
+  /** Changes one block against the latest stored day and returns the committed ticks. */
+  setDayTick(day: string, block: string, checked: boolean): Promise<string[]>;
   /**
    * Calls `listener` when another tab of the app has written; returns a function that stops it.
    * Only with the option `channel` and where the browser has `BroadcastChannel`.
@@ -586,6 +588,7 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel reaches only this origin.
         channel?.postMessage("written");
       }
+      return committedChanges;
     },
     getOwnBook: () => getOne<OwnBook<FileSystemFileHandle>>(STORES.ownBook, "selection"),
     putOwnBook: (selection) =>
@@ -905,6 +908,26 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       write([STORES.days], (tx) => {
         tx.store(STORES.days).put({ day, blocks: [...blocks] } satisfies DayRecord);
         return () => undefined;
+      }),
+
+    setDayTick: (day, block, checked) =>
+      write([STORES.days], (tx) => {
+        let blocks: string[] = [];
+        const days = tx.store(STORES.days);
+        tx.after(days.get(day) as IDBRequest<DayRecord | undefined>, (record) => {
+          const current = record?.blocks ?? [];
+          const present = current.includes(block);
+          blocks =
+            present === checked
+              ? current
+              : checked
+                ? [...current, block]
+                : current.filter((id) => id !== block);
+          if (blocks !== current && (record !== undefined || blocks.length > 0)) {
+            days.put({ day, blocks } satisfies DayRecord);
+          }
+        });
+        return () => blocks;
       }),
 
     onOtherTabWrite(listener) {

@@ -9,6 +9,7 @@ import { nextBar, unitListOpen, type BarState } from "./bar";
 import FailureBoundary from "./components/FailureBoundary";
 import NewerVersion from "./components/NewerVersion.vue";
 import { useLibrary } from "./library/library";
+import { persistenceNotice } from "./persistence";
 import { appName } from "./router";
 import { newerVersion, onStoredDataChange } from "./storage";
 
@@ -65,6 +66,15 @@ onUnmounted(() => {
       </nav>
       <div id="bar-unit" class="bar-unit" />
     </header>
+    <div class="persistence-notice" role="status" aria-live="polite">
+      <template v-if="persistenceNotice">
+        <p>
+          Браузер может удалить прогресс, если на устройстве почти не осталось места. Регулярно
+          экспортируйте данные.
+        </p>
+        <RouterLink to="/about#data">Экспорт данных</RouterLink>
+      </template>
+    </div>
     <main class="app-main" :class="{ wide }">
       <RouterView v-slot="{ Component, route: shown }">
         <FailureBoundary :key="shown.path"><component :is="Component" /></FailureBoundary>
@@ -74,6 +84,12 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.persistence-notice:not(:empty) {
+  margin: 1rem auto;
+  max-width: 80rem;
+  padding: 0 1rem;
+}
+
 .topbar {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);

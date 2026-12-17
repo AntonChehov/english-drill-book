@@ -10,6 +10,7 @@ test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 offline transfer p
   context,
   openCleanPage,
 }) => {
+  await page.clock.setFixedTime(new Date("2026-05-15T12:00:00Z"));
   await seedCoach(page);
   const coach = page.getByRole("region", { name: "Сегодня: учебный план" });
   const progress = page.getByRole("region", { name: "Прогресс по учебникам" });
@@ -26,18 +27,23 @@ test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 offline transfer p
   await page.getByRole("button", { name: "Проверить" }).click();
   await expect(page.getByRole("article")).toContainText("Сделано");
   await page.goto(addressOf("/"));
+  await progress.getByRole("button", { name: /Pack english-4/ }).click();
+  await coach.getByRole("link", { name: "другая тема" }).click();
+  await page.getByRole("button", { name: /Synthetic two/ }).click();
+  await expect(coach.getByRole("heading", { name: "Synthetic two" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Сегодня: учебный план" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Другие дела дня" }).getByRole("checkbox").first(),
   ).toBeChecked();
   const today = await page.locator("main").innerText();
   await page.goto(addressOf("/topics"));
-  await expect(page.getByRole("button", { name: /Synthetic seven/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Synthetic two/ })).toBeVisible();
   const topics = await page.locator("main").innerText();
   await page.goto(addressOf("/about"));
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const target = await openCleanPage(addressOf("/"));
+  await target.clock.setFixedTime(new Date("2026-05-15T12:00:00Z"));
   await seedCoach(target);
   await target.goto(addressOf("/about"));
   await target.evaluate(() => navigator.serviceWorker.ready);
@@ -70,6 +76,16 @@ test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 offline transfer p
   await expect(
     target.getByRole("status").filter({ hasText: "Данные импортированы" }),
   ).toBeVisible();
+  const repeatChooser = target.waitForEvent("filechooser");
+  await target.getByRole("button", { name: "Выбрать файл" }).click();
+  await (
+    await repeatChooser
+  ).setFiles({
+    name: "progress.json",
+    mimeType: "application/json",
+    buffer: bytes,
+  });
+  await expect(target.getByRole("status").filter({ hasText: "Новых данных нет" })).toBeVisible();
   await target.goto(addressOf("/"));
   await expect(target.locator("main")).toHaveText(today, { useInnerText: true });
   await expect(

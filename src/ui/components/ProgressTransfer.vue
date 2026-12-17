@@ -13,11 +13,13 @@ const useSettings = ref(false);
 const status = ref("");
 const busy = ref(false);
 const fileInput = ref<HTMLInputElement>();
+let mounted = true;
 
 onMounted(async () => {
   protectedStorage.value = await isStorageProtected();
 });
 onUnmounted(() => {
+  mounted = false;
   if (url.value) URL.revokeObjectURL(url.value);
 });
 
@@ -30,6 +32,7 @@ async function prepare() {
   canShare.value = false;
   try {
     const data = await (await getStore()).exportProgress();
+    if (!mounted) return;
     const next = new File([JSON.stringify(data)], "english-drill-book-progress.json", {
       type: "application/json",
     });
@@ -66,14 +69,15 @@ async function importFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const selected = input.files?.[0];
   if (!selected) return;
+  const importSettings = useSettings.value;
   busy.value = true;
   status.value = "";
   try {
     const data = await decodeProgressExport(await selected.text());
-    await (await getStore()).importProgress(data, useSettings.value);
-    if (useSettings.value && data.settings?.theme) applyTheme(data.settings.theme);
+    const changed = await (await getStore()).importProgress(data, importSettings);
+    if (importSettings && data.settings?.theme) applyTheme(data.settings.theme);
     window.dispatchEvent(new Event("focus"));
-    status.value = "Данные импортированы.";
+    status.value = changed ? "Данные импортированы." : "Новых данных нет.";
   } catch (error) {
     noteStorageFailure(error);
     status.value = "Не удалось импортировать данные. Проверьте файл и попробуйте ещё раз.";
@@ -100,7 +104,10 @@ async function importFile(event: Event) {
       <p v-else>Файл можно отправить любым удобным способом.</p>
     </div>
     <h3>Импорт данных</h3>
-    <label><input v-model="useSettings" type="checkbox" /> Импортировать настройки</label>
+    <label
+      ><input v-model="useSettings" type="checkbox" :disabled="busy" /> Импортировать
+      настройки</label
+    >
     <button class="secondary" type="button" :disabled="busy" @click="fileInput?.click()">
       Выбрать файл
     </button>

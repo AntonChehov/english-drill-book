@@ -2,7 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
 import { getStore } from "../storage";
-import { click, freshStorage, mountApp, resetApp, textOf } from "../testing/study.fixture";
+import {
+  click,
+  flushPromises,
+  freshStorage,
+  mountApp,
+  resetApp,
+  textOf,
+} from "../testing/study.fixture";
 
 beforeEach(async () => {
   resetApp();
@@ -99,6 +106,64 @@ describe("About", () => {
       await click(button);
       await vi.waitFor(() => expect(document.querySelector("a[download]")).not.toBeNull());
       expect(document.body.textContent).toContain("Файл можно отправить любым удобным способом");
+    });
+
+    it("@req DATA-007 does not create a backup URL after leaving the screen", async () => {
+      const store = await getStore();
+      const data = await store.exportProgress();
+      let release!: (snapshot: typeof data) => void;
+      const pending = new Promise<typeof data>((resolve) => {
+        release = resolve;
+      });
+      vi.spyOn(store, "exportProgress").mockReturnValue(pending);
+      const create = vi.spyOn(URL, "createObjectURL");
+      const { router } = await mountApp("/about");
+      const button = [...document.querySelectorAll("button")].find(
+        (item) => textOf(item) === "Экспорт данных",
+      )!;
+      await click(button);
+      await vi.waitFor(() => expect(store.exportProgress).toHaveBeenCalledOnce());
+      await router.push("/");
+      release(data);
+      await vi.waitFor(() =>
+        expect(document.querySelector("h1")?.textContent).toBe("English Drill Book"),
+      );
+      await flushPromises();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("@req DATA-008 freezes the settings choice while import is in flight", async () => {
+      const store = await getStore();
+      const data = { ...(await store.exportProgress()), settings: { theme: "dark" as const } };
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const importProgress = store.importProgress.bind(store);
+      const imported = vi.spyOn(store, "importProgress").mockImplementation(async (...args) => {
+        await pending;
+        return importProgress(...args);
+      });
+      await mountApp("/about");
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [new File([JSON.stringify(data)], "progress.json")],
+      });
+      const settings = [...document.querySelectorAll("label")]
+        .find((label) => textOf(label).includes("Импортировать настройки"))!
+        .querySelector("input")!;
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(imported).toHaveBeenCalledOnce());
+      expect(settings.disabled).toBe(true);
+      settings.checked = true;
+      settings.dispatchEvent(new Event("change"));
+      release();
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Новых данных нет"));
+      expect(imported).toHaveBeenCalledWith(data, false);
+      expect(document.documentElement.getAttribute("data-theme")).not.toBe("dark");
+      expect(await store.getSetting("theme")).toBeUndefined();
+      expect(settings.disabled).toBe(false);
     });
 
     it("reports an invalid file without importing it", async () => {
