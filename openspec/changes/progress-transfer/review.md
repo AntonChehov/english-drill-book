@@ -89,3 +89,18 @@ Verdict: approved
 ### Notes
 
 Reviewed the full branch at `d46c8ab98958e8f1024262f18476918a594e77d1`. The settings import holds the shared theme lock until the transaction settles, including across About remounts. A repeat import with no changes reports its result without dispatching a refresh. The About regression covers both fixes. Did not rerun the reported green static, focused, or Chromium checks.
+
+## Round 4
+
+Reviewed: d3ac70c2211b
+Verdict: changes requested
+
+### F10 A previous import can report failure beside a successful retry
+
+Severity: critical
+
+`src/ui/components/ProgressTransfer.vue:4,20,74–106,146–147`: error feedback now survives remount, but the busy guard is per instance unless settings were selected. Start a progress-only import whose file read is pending, leave About, return, and import a valid file. If the old read subsequently fails, it writes the shared error next to the new success (the same happens if it fails between the new import clearing the error and committing). The learner cannot tell whether the current file was committed. Share the in-flight guard across remounts for all imports, or associate the displayed outcome with the latest selection. Test navigation during a delayed failed read followed by a successful import.
+
+### Notes
+
+Reviewed the full branch at `64a27f3cda12f6dfbaae27464e8deb921ab9abe1`. The new validation reasons still reject the file before any write, and the previous fixes remain intact. Did not rerun the reported green checks.
