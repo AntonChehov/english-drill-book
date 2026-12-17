@@ -48,3 +48,32 @@ Severity: minor
 ### Notes
 
 The export allowlist and single IndexedDB snapshot keep local metadata and book data out of the backup. Generating the validator at build time also keeps runtime code generation out of the browser. Reviewed the full branch at `4b36f289bd` (Vue 3.5, Pinia, Vite); did not rerun the reported green static, focused, or Chromium checks.
+
+## Round 2
+
+Reviewed: a788bcfae097
+Verdict: changes requested
+
+- F1: fixed
+- F2: fixed
+- F3: fixed
+- F4: fixed
+- F5: fixed
+- F6: fixed
+- F7: fixed
+
+### F8 A manual theme choice can disagree with storage after import
+
+Severity: critical
+
+`src/ui/components/ProgressTransfer.vue:72–79` locks the import checkbox, but `src/ui/views/AboutView.vue:18–25,40–48` still allows manual theme changes while the import runs. If the learner selects light after a dark-theme import transaction starts, the manual handler applies light immediately and queues its write behind the import. The import then applies dark on completion, and the manual write commits light without reapplying it. The selected radio and displayed theme stay dark until reload, unlike the saved choice (PROD-005). Disable the theme controls during a settings import or coordinate theme application in commit order. Test the later manual choice against both the displayed and saved theme.
+
+### F9 A no-op import still triggers a local storage refresh
+
+Severity: minor
+
+`src/ui/components/ProgressTransfer.vue:77–80` dispatches a synthetic `focus` even when `importProgress` returns `false`. The existing `onStoredDataChange` listener (`src/ui/storage.ts:51–66`) then reloads the library via `src/ui/App.vue:35–40`, contrary to the design's no-notification path for unchanged imports. Skip the refresh when the transaction reports no changes; keep the visible «Новых данных нет» status.
+
+### Notes
+
+Reviewed the full diff at `21d84a0472c3717f681d8c25a8c426417b24e9ac`. The new stale-checklist and delayed-denial tests exercise the real write and navigation paths. Independently ran five focused Vitest files (54 passed); did not rerun Chromium or the static checks.
