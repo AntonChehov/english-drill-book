@@ -1,6 +1,12 @@
+<script lang="ts">
+import { ref } from "vue";
+
+const importFailure = ref("");
+</script>
+
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
-import { decodeProgressExport } from "../../storage/db";
+import { onMounted, onUnmounted } from "vue";
+import { decodeProgressExport, ProgressImportError } from "../../storage/db";
 import { isStorageProtected } from "../persistence";
 import { getStore, noteStorageFailure } from "../storage";
 import { applyTheme, importingSettings } from "../theme";
@@ -72,6 +78,7 @@ async function importFile(event: Event) {
   const importSettings = useSettings.value;
   if (importSettings) importingSettings.value = true;
   busy.value = true;
+  importFailure.value = "";
   status.value = "";
   try {
     const data = await decodeProgressExport(await selected.text());
@@ -81,7 +88,18 @@ async function importFile(event: Event) {
     status.value = changed ? "Данные импортированы." : "Новых данных нет.";
   } catch (error) {
     noteStorageFailure(error);
-    status.value = "Не удалось импортировать данные. Проверьте файл и попробуйте ещё раз.";
+    const reason = error instanceof ProgressImportError ? error.reason : undefined;
+    const detail =
+      reason === undefined
+        ? "Попробуйте ещё раз."
+        : {
+            json: "Файл повреждён или не в формате JSON.",
+            kind: "Это не файл экспорта прогресса.",
+            version: "Эта версия файла не поддерживается.",
+            records: "В файле отсутствуют или повреждены данные.",
+            date: "В файле есть недопустимая дата.",
+          }[reason];
+    importFailure.value = `Не удалось импортировать данные. ${detail}`;
   } finally {
     input.value = "";
     if (importSettings) importingSettings.value = false;
@@ -125,6 +143,7 @@ async function importFile(event: Event) {
       accept=".json,application/json"
       @change="importFile"
     />
+    <p role="status" aria-live="polite">{{ importFailure }}</p>
     <p role="status" aria-live="polite">{{ status }}</p>
   </section>
 </template>

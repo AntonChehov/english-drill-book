@@ -207,21 +207,34 @@ describe("About", () => {
       }
     });
 
-    it("reports an invalid file without importing it", async () => {
-      const store = await getStore();
-      const imported = vi.spyOn(store, "importProgress");
-      await mountApp("/about");
-      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-      Object.defineProperty(input, "files", {
-        configurable: true,
-        value: [new File(["{}"], "bad.json")],
-      });
-      input.dispatchEvent(new Event("change"));
-      await vi.waitFor(() =>
-        expect(document.body.textContent).toContain("Не удалось импортировать данные"),
-      );
-      expect(imported).not.toHaveBeenCalled();
-    });
+    it.each([
+      ["{", "Файл повреждён или не в формате JSON."],
+      ["{}", "Это не файл экспорта прогресса."],
+      ['{"kind":"export","formatVersion":9}', "Эта версия файла не поддерживается."],
+      ['{"kind":"export","formatVersion":1}', "В файле отсутствуют или повреждены данные."],
+      [
+        '{"kind":"export","formatVersion":1,"exportedAt":"2026-02-30T00:00:00Z","attempts":[],"days":{}}',
+        "В файле есть недопустимая дата.",
+      ],
+    ])(
+      "@req DATA-008 explains a rejected import after returning to About (%#)",
+      async (file, message) => {
+        const store = await getStore();
+        const imported = vi.spyOn(store, "importProgress");
+        const { router } = await mountApp("/about");
+        const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+        Object.defineProperty(input, "files", {
+          configurable: true,
+          value: [new File([file], "bad.json")],
+        });
+        input.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(document.body.textContent).toContain(message));
+        await router.push("/");
+        await router.push("/about");
+        expect(document.body.textContent).toContain(message);
+        expect(imported).not.toHaveBeenCalled();
+      },
+    );
 
     it("@req DATA-008 retries a failed import and applies opted-in settings", async () => {
       const store = await getStore();
@@ -239,7 +252,9 @@ describe("About", () => {
       await click(settings);
       input.dispatchEvent(new Event("change"));
       await vi.waitFor(() =>
-        expect(document.body.textContent).toContain("Не удалось импортировать данные"),
+        expect(document.body.textContent).toContain(
+          "Не удалось импортировать данные. Попробуйте ещё раз.",
+        ),
       );
       expect(document.documentElement.getAttribute("data-theme")).not.toBe("dark");
       input.dispatchEvent(new Event("change"));

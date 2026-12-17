@@ -121,9 +121,14 @@ test("@req DATA-007 @req DATA-008 @req DATA-013 invalid files and cancelled shar
   await expect(
     page.getByRole("status").filter({ hasText: "Не удалось импортировать" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "На главную" }).click();
+  await page.getByRole("link", { name: "О приложении" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Это не файл экспорта прогресса" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Экспорт данных" }).click();
   await page.getByRole("button", { name: "Поделиться файлом" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Не удалось" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Не удалось отправить" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Скачать файл" })).toBeVisible();
 });
 

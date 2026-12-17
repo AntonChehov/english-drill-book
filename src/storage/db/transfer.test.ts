@@ -46,7 +46,7 @@ it("@req DATA-007 validates legacy files and Coach settings without accepting in
       "Invalid progress export",
     );
   }
-  await expect(decodeProgressExport("{")).rejects.toThrow(SyntaxError);
+  await expect(decodeProgressExport("{")).rejects.toMatchObject({ reason: "json" });
 });
 
 it("@req DATA-007 exports only learner data in a valid consistent envelope", async () => {
