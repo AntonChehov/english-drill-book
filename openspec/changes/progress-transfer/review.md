@@ -104,3 +104,14 @@ Severity: critical
 ### Notes
 
 Reviewed the full branch at `64a27f3cda12f6dfbaae27464e8deb921ab9abe1`. The new validation reasons still reject the file before any write, and the previous fixes remain intact. Did not rerun the reported green checks.
+
+## Round 5
+
+Reviewed: 46f8a53ab7c5
+Verdict: approved
+
+- F10: fixed
+
+### Notes
+
+Reviewed the full branch at `d029398733371f33f3f5dad13ff1865da04eb8ce`. All imports use the same guard across About remounts. The regression covers a delayed failure during navigation, the disabled picker, and a successful retry that clears the old error. Did not rerun the reported green checks.
