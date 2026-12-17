@@ -2,6 +2,7 @@
 import { ref } from "vue";
 
 const importFailure = ref("");
+const importing = ref(false);
 </script>
 
 <script setup lang="ts">
@@ -74,10 +75,10 @@ async function share() {
 async function importFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const selected = input.files?.[0];
-  if (!selected || importingSettings.value) return;
+  if (!selected || importing.value) return;
   const importSettings = useSettings.value;
   if (importSettings) importingSettings.value = true;
-  busy.value = true;
+  importing.value = true;
   importFailure.value = "";
   status.value = "";
   try {
@@ -103,7 +104,7 @@ async function importFile(event: Event) {
   } finally {
     input.value = "";
     if (importSettings) importingSettings.value = false;
-    busy.value = false;
+    importing.value = false;
   }
 }
 </script>
@@ -125,13 +126,13 @@ async function importFile(event: Event) {
     </div>
     <h3>Импорт данных</h3>
     <label
-      ><input v-model="useSettings" type="checkbox" :disabled="busy || importingSettings" />
-      Импортировать настройки</label
+      ><input v-model="useSettings" type="checkbox" :disabled="busy || importing" /> Импортировать
+      настройки</label
     >
     <button
       class="secondary"
       type="button"
-      :disabled="busy || importingSettings"
+      :disabled="busy || importing"
       @click="fileInput?.click()"
     >
       Выбрать файл

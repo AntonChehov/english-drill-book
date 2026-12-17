@@ -236,6 +236,40 @@ describe("About", () => {
       },
     );
 
+    it("@req DATA-008 waits for the current import after returning to About", async () => {
+      const store = await getStore();
+      const data = { ...(await store.exportProgress()), days: { "2026-11-13": ["reading"] } };
+      let finishFirst!: () => void;
+      const imported = vi.spyOn(store, "importProgress").mockImplementationOnce(
+        () =>
+          new Promise<boolean>((_, reject) => {
+            finishFirst = () => reject(new Error("disk"));
+          }),
+      );
+      const { router } = await mountApp("/about");
+      const selectBackup = () => {
+        const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+        Object.defineProperty(input, "files", {
+          value: [new File([JSON.stringify(data)], "progress.json")],
+        });
+        input.dispatchEvent(new Event("change"));
+      };
+      selectBackup();
+      await vi.waitFor(() => expect(imported).toHaveBeenCalledOnce());
+      await router.push("/");
+      await router.push("/about");
+      const picker = [...document.querySelectorAll("button")].find(
+        (button) => textOf(button) === "Выбрать файл",
+      )!;
+      expect(picker.disabled).toBe(true);
+      finishFirst();
+      await vi.waitFor(() => expect(picker.disabled).toBe(false));
+      expect(document.body.textContent).toContain("Не удалось импортировать данные");
+      selectBackup();
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Данные импортированы"));
+      expect(document.body.textContent).not.toContain("Не удалось импортировать данные");
+    });
+
     it("@req DATA-008 retries a failed import and applies opted-in settings", async () => {
       const store = await getStore();
       const data = { ...(await store.exportProgress()), settings: { theme: "dark" as const } };
