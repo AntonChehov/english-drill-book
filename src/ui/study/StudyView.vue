@@ -9,6 +9,7 @@ import { documentTitle } from "../../domain/document-title";
 import { theoryParagraphs } from "../../domain/study";
 import { useNarrow } from "../bar";
 import FailureBoundary from "../components/FailureBoundary";
+import { persistenceNotice } from "../persistence";
 import { appName } from "../router";
 import ExerciseBlock from "./ExerciseBlock.vue";
 import { blockIdOf, fieldBeingEdited } from "./focus";
@@ -58,6 +59,7 @@ onUnmounted(() => {
   document.removeEventListener("visibilitychange", flushIfHidden);
   window.removeEventListener("pagehide", flushAll);
   window.removeEventListener("blur", flushAll);
+  persistenceNotice.value = false;
 });
 
 const narrow = useNarrow();
@@ -186,6 +188,14 @@ watch(
       :draft-failed="draftFailed"
       :narrow="narrow"
     />
+
+    <div v-if="persistenceNotice" role="status">
+      <p>
+        Браузер может удалить прогресс, если на устройстве почти не осталось места. Регулярно
+        экспортируйте данные.
+      </p>
+      <RouterLink to="/about#data">Экспорт данных</RouterLink>
+    </div>
 
     <div
       class="body"

@@ -83,6 +83,19 @@ const accepted = (settings: unknown) =>
   schemas["export"]!({ ...(examples["export.valid.json"] as object), settings });
 
 describe("the settings of an export", () => {
+  it("@req DATA-007 accepts Coach identifiers and rejects malformed maps", () => {
+    expect(
+      accepted({
+        coachBook: "essential-4",
+        coachFocus: { "essential-4": "1", "english-4": "2" },
+        coachExempt: { "essential-4": ["1", "2"] },
+      }),
+    ).toBe(true);
+    expect(accepted({ coachBook: "Essential 4" })).toBe(false);
+    expect(accepted({ coachFocus: { "essential-4": "bad topic" } })).toBe(false);
+    expect(accepted({ coachExempt: { "essential-4": ["1", "1"] } })).toBe(false);
+  });
+
   it("@req DOC-002 accepts the zoom per book, the split and the collapsed panel", () => {
     expect(
       accepted({

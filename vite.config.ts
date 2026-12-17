@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import vue from "@vitejs/plugin-vue";
+import Ajv2020 from "ajv/dist/2020";
+import standaloneCode from "ajv/dist/standalone";
+import exportSchema from "./contracts/export.schema.json" with { type: "json" };
 import { build, defineConfig, type Plugin, type ResolvedConfig } from "vite";
 
 /**
@@ -10,6 +13,26 @@ import { build, defineConfig, type Plugin, type ResolvedConfig } from "vite";
  * It is left out of the dev server, which injects styles inline for hot reload.
  */
 export const contentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'";
+
+function progressValidator(): Plugin {
+  const id = "virtual:progress-validator";
+  const resolved = `\0${id}`;
+  return {
+    name: "progress-validator",
+    resolveId(source) {
+      if (source === id) return resolved;
+    },
+    load(source) {
+      if (source !== resolved) return;
+      const ajv = new Ajv2020({ strictRequired: false, code: { source: true, esm: true } });
+      const code = standaloneCode(ajv, ajv.compile(exportSchema));
+      return `function ucs2length(text) { let length = 0; for (const _ of text) length++; return length; }\n${code.replaceAll(
+        'require("ajv/dist/runtime/ucs2length").default',
+        "ucs2length",
+      )}`;
+    },
+  };
+}
 
 function contentSecurityPolicyMeta(): Plugin {
   return {
@@ -130,7 +153,13 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   // The demo is served from a subpath on GitHub Pages; the deploy workflow sets BASE_PATH.
   base: process.env["BASE_PATH"] ?? "/",
-  plugins: [vue(), contentSecurityPolicyMeta(), thirdPartyNoticesFile(), serviceWorker()],
+  plugins: [
+    vue(),
+    progressValidator(),
+    contentSecurityPolicyMeta(),
+    thirdPartyNoticesFile(),
+    serviceWorker(),
+  ],
   build: {
     // scripts/size.mjs reads the manifest to find what the first screen loads.
     manifest: true,

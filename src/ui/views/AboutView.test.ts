@@ -70,6 +70,95 @@ describe("About", () => {
 
     await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeNull());
   });
+
+  describe("@req DATA-007 @req DATA-008 @req DATA-013 transfer controls", () => {
+    it("@req DATA-008 opens the hidden picker with a Russian button", async () => {
+      await mountApp("/about");
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const open = vi.spyOn(input, "click").mockImplementation(() => undefined);
+      const button = [...document.querySelectorAll("button")].find(
+        (item) => textOf(item) === "Выбрать файл",
+      )!;
+      expect(input.hidden).toBe(true);
+      await click(button);
+      expect(open).toHaveBeenCalledOnce();
+    });
+
+    it("reports an export failure and allows retry", async () => {
+      const store = await getStore();
+      vi.spyOn(store, "exportProgress").mockRejectedValueOnce(new Error("disk"));
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:progress");
+      await mountApp("/about");
+      const button = [...document.querySelectorAll("button")].find(
+        (item) => textOf(item) === "Экспорт данных",
+      )!;
+      await click(button);
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("Не удалось подготовить данные"),
+      );
+      await click(button);
+      await vi.waitFor(() => expect(document.querySelector("a[download]")).not.toBeNull());
+      expect(document.body.textContent).toContain("Файл можно отправить любым удобным способом");
+    });
+
+    it("reports an invalid file without importing it", async () => {
+      const store = await getStore();
+      const imported = vi.spyOn(store, "importProgress");
+      await mountApp("/about");
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [new File(["{}"], "bad.json")],
+      });
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("Не удалось импортировать данные"),
+      );
+      expect(imported).not.toHaveBeenCalled();
+    });
+
+    it("@req DATA-008 retries a failed import and applies opted-in settings", async () => {
+      const store = await getStore();
+      const data = { ...(await store.exportProgress()), settings: { theme: "dark" as const } };
+      const imported = vi.spyOn(store, "importProgress").mockRejectedValueOnce(new Error("disk"));
+      await mountApp("/about");
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [new File([JSON.stringify(data)], "progress.json")],
+      });
+      const settings = [...document.querySelectorAll("label")]
+        .find((label) => textOf(label).includes("Импортировать настройки"))!
+        .querySelector("input")!;
+      await click(settings);
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("Не удалось импортировать данные"),
+      );
+      expect(document.documentElement.getAttribute("data-theme")).not.toBe("dark");
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Данные импортированы"));
+      expect(imported).toHaveBeenLastCalledWith(data, true);
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    });
+
+    it("@req DATA-014 checks the browser again on visiting export", async () => {
+      const descriptor = Object.getOwnPropertyDescriptor(navigator, "storage");
+      Object.defineProperty(navigator, "storage", {
+        configurable: true,
+        value: { persisted: async () => true },
+      });
+      try {
+        await mountApp("/about");
+        await vi.waitFor(() =>
+          expect(document.body.textContent).not.toContain("Регулярно экспортируйте данные"),
+        );
+      } finally {
+        if (descriptor) Object.defineProperty(navigator, "storage", descriptor);
+        else Reflect.deleteProperty(navigator, "storage");
+      }
+    });
+  });
 });
 
 describe("an address with nothing at it", () => {

@@ -26,6 +26,7 @@ import {
   type ExerciseView,
   type RowChange,
 } from "../../domain/study";
+import { requestPersistence } from "../persistence";
 import { getStore, noteStorageFailure } from "../storage";
 import { newId, now } from "./ids";
 import {
@@ -137,6 +138,7 @@ export function useAttempts(
         if (saved.consumed && entry.edits === textCheck.edits) checked(entry, textCheck.edits);
         else entry.textEdited = true;
       }
+      if (action === "check") requestPersistence();
       entry.failure = null;
       entry.attempts = [...entry.attempts, keptAttempt];
       entry.state = state;
