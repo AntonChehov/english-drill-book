@@ -44,8 +44,12 @@ After 1.0, not scheduled: DATA-006 Mistakes, DATA-010 erase all data, PLAY-014 c
 
 ### M3 — Catalogue, recognition, audio
 
+Start with one Study Coach goal for both Murphy books (PROG-002 – PROG-004, PROG-006, PROG-013, PROG-017, PROG-018). On «Сегодня», show A2 → B2, the current level including «+» when earned, and the percentage of Murphy units completed at each level from A1 through B2. Reaching B2 requires both books, not Golitsynsky practice.
+
 The catalogue, adding a book by pointing to its file, recognition by content, more profiles, audio, key pages, the real program.
 BOOK-001 – BOOK-016, PROG-011, PROG-012, PROG-016, PROG-017, PLAY-016, PLAY-019, DOC-007 for other source files.
+
+Before closing M3, review every screen and control in light and dark themes at phone and desktop widths. Aim for the simplicity of Apple interfaces through clear typography, spacing, a single accent and consistent controls, without copying assets. Include secondary buttons, confirmations, errors, menus, form fields and focus, hover, pressed and disabled states. Check keyboard access and contrast. Keep the same standard for M4.
 
 ### M4 — Review
 

@@ -18,7 +18,9 @@ On a clean start, two cards offer the demo and adding own books (where file sele
 
 With the demo added, its goal card shows the current level and level ladder. Its Today card shows the topic and two steps with links to exercises. The daily checklist and book cards follow. **Убрать демо** asks for confirmation inline before deleting the demo and its progress.
 
-With a supported Murphy edition, Coach shows **Сегодня** without a goal or level tag: the book and unit, topic, the Murphy and Golitsynsky steps with counts and exercise links, the next action, any weaker-match note and the topic status. Before the drill book is added, the card explains how to add it; passed topics and optional practice remain visible. **Прогресс по учебникам** shows passed and total topics and a bar for each installed edition. Selecting an edition makes it the remembered Coach book.
+With either supported Murphy edition, one full-width goal card shows A2 → B2, the current level and a ladder from A1 to B2. Each rung gives the percentage and count of completed units out of all units at that level across both books. The card explains that B2 requires completing both Murphy books. The demo goal remains separate.
+
+Coach shows **Сегодня** without a topic level tag: the book and unit, topic, the Murphy and Golitsynsky steps with counts and exercise links, the next action, any weaker-match note and the topic status. Before the drill book is added, the card explains how to add it; passed topics and optional practice remain visible. **Прогресс по учебникам** shows passed and total topics and a bar for each installed edition. Selecting an edition makes it the remembered Coach book without changing the shared goal.
 
 On wide screens Today is on the left and **Другие дела дня** and book progress are on the right; on narrow screens they stack. The demo goal spans the full width. Coach has five daily blocks with hints: words, listening, reading, speaking and writing. The demo alone has three; when both are present the shared checklist uses the five Coach blocks. Ticks are kept per day.
 

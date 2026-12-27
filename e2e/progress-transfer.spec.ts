@@ -5,7 +5,7 @@ import { addressOf } from "./views";
 
 test.use({ serviceWorkers: "allow" });
 
-test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 offline transfer preserves Coach and checklist across profiles", async ({
+test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 @req PROG-006 offline transfer preserves Coach and checklist across profiles", async ({
   page,
   context,
   openCleanPage,
@@ -35,6 +35,8 @@ test("@req DATA-007 @req DATA-008 @req DATA-009 @req DATA-013 offline transfer p
   await expect(
     page.getByRole("region", { name: "Другие дела дня" }).getByRole("checkbox").first(),
   ).toBeChecked();
+  const goal = page.getByRole("region", { name: "Цель по учебникам Мёрфи" });
+  await expect(goal.getByRole("listitem").first()).toContainText("2%");
   const today = await page.locator("main").innerText();
   await page.goto(addressOf("/topics"));
   await expect(page.getByRole("button", { name: /Synthetic two/ })).toBeVisible();

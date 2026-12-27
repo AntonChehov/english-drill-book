@@ -67,7 +67,7 @@ export function levelShares(
   });
 }
 
-interface CurrentLevel {
+export interface CurrentLevel {
   /** The index on the scale of the current level; -1 for "below" the lowest. */
   readonly index: number;
   /** The share of the next level is at least `plusThreshold`. */

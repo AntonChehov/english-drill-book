@@ -20,8 +20,8 @@ The link between books — which exercises of a drill book belong to which topic
 ## Requirements
 
 - **PROG-001 [M1]** A topic is **passed** when every exercise of its lead unit is done and at least `min(supplementMin, number of its supplements in books the learner has added)` of those supplements are done.
-- **PROG-002 [M1]** The share of a level is passed topics of that level divided by all topics of that level. A level with no topics has share 1.
-- **PROG-003 [M1]** The **current level** is the highest level L such that the share of L and of every level below it is at least `levelThreshold`. If no level qualifies, the current level is "below" the lowest level of the scale.
+- **PROG-002 [M1]** The share of a level is passed topics of that level divided by all topics of that level. A level with no topics has share 1. For the M3 Murphy goal, count completed units instead: all exercises in the unit must be done. Count both books, including missing units as unfinished. Golitsynsky practice affects topic credit, not this goal.
+- **PROG-003 [M1]** The **current level** is the highest level L such that the share of L and of every level below it is at least `levelThreshold`. If no level qualifies, the current level is "below" the lowest level of the scale. In the Murphy program only, reaching B2 additionally requires completing all 260 units of both course books.
 - **PROG-004 [M1]** The current level carries a "+" when the share of the next level is at least `plusThreshold`.
 - **PROG-005 [M1]** **Today's topic** is the focus topic if one is set and not passed; otherwise the first topic in order that is not passed. When every topic is passed, Today says the program is complete.
 - **PROG-006 [M1]** Today shows: the goal, the current level on the scale with the share of each level, today's topic with its lead unit and supplements and their states, and the daily checklist.
@@ -36,7 +36,7 @@ The link between books — which exercises of a drill book belong to which topic
 - **PROG-013 [M2]** Exactly one program is active at a time. With no active program, Today offers the units of the added books directly. With no books added there is no program and Today shows only the offers of `PROD-002`.
 - **PROG-014 [M1]** Today lists the units of each added book in order with their done counts and links to Study; while a program is active, below it.
 - **PROG-015 [M1]** The demo program runs over two demo books, a short course and a short drill book, so that the public demo shows the joining of books.
-- **PROG-017 [M3]** The first real program: English grammar on the Murphy courses with Golitsynsky as the supplementary book.
+- **PROG-017 [M3]** The first real program: English grammar on the Murphy courses with Golitsynsky as the supplementary book. One A2 → B2 goal spans both fourth editions. The A1, A2, B1 and B2 levels cover 60, 85, 86 and 29 units respectively, including English unit 120 at B2. Changing the selected course does not change the goal.
 
 ## Later
 

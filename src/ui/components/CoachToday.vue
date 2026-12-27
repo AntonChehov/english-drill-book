@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { useCoach } from "../coach";
+import type { useCoach } from "../coach";
 import { isDone } from "../demo/program";
 import { noteStorageFailure } from "../storage";
 
-const { book, rows, editions, today, select } = useCoach();
+const props = defineProps<{ coach: ReturnType<typeof useCoach> }>();
+const { book, rows, editions, today, select } = props.coach;
 const failed = ref(false);
 const nextTarget = computed(() => {
   const row = today.value;

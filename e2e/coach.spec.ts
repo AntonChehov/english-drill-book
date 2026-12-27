@@ -1,7 +1,33 @@
 import { seedCoach } from "./coach-fixture";
 import { expect, failNextPut, refusePuts, test } from "./study";
+import { addressOf } from "./views";
 
 test.use({ serviceWorkers: "allow" });
+
+test("@req PROG-006 @req PROG-013 shared Murphy goal survives switching and offline reload", async ({
+  page,
+  context,
+}) => {
+  await seedCoach(page);
+  const goal = page.getByRole("region", { name: "Цель по учебникам Мёрфи" });
+  const a1 = goal.getByRole("listitem").first();
+  await expect(a1).toContainText("0%");
+  const study = await context.newPage();
+  await study.goto(addressOf("/study/essential-4/7"));
+  await study.getByRole("button", { name: "Выполнить упражнение" }).click();
+  await expect(study.getByRole("article")).toContainText("Сделано");
+  await expect(a1).toContainText("2%");
+  const books = page.getByRole("region", { name: "Прогресс по учебникам" });
+  await books.getByRole("button", { name: /Pack english-4/ }).click();
+  await expect(page.getByRole("heading", { name: "Synthetic one" })).toBeVisible();
+  await expect(a1).toContainText("2%");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Synthetic one" })).toBeVisible();
+  await expect(a1).toContainText("2%");
+});
 
 test("@req PROG-005 @req PROG-006 @req PROG-008 @req PROG-009 @req PROG-013 @req PROG-017 focus, rejected write, exact drill and offline checklist", async ({
   page,
@@ -64,6 +90,13 @@ test("@req PROG-018 Coach highlights each step under the pointer without a toolt
       .poll(() => hovered.evaluate((element) => getComputedStyle(element).backgroundColor))
       .not.toBe(await other.evaluate((element) => getComputedStyle(element).backgroundColor));
   }
+  const goal = page.getByRole("region", { name: "Цель по учебникам Мёрфи" });
+  const rungs = goal.getByRole("listitem");
+  await rungs.first().hover();
+  await expect
+    .poll(() => rungs.first().evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toBe(await rungs.nth(1).evaluate((element) => getComputedStyle(element).backgroundColor));
+  await expect(goal.locator("[title]")).toHaveCount(0);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await expect(coach.locator("[title]")).toHaveCount(0);
 });
