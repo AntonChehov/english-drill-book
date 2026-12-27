@@ -75,6 +75,7 @@ async function add() {
     action.value?.focus();
 }
 async function ask() {
+  if (library.status !== "ready") return;
   confirmedInstallations = Object.fromEntries(
     library.storedDemoIds.map((id) => [id, library.installations[id] ?? null]),
   );
@@ -120,7 +121,7 @@ watch(
 );
 onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 async function confirm() {
-  if (removing.value || confirmedInstallations === undefined) return;
+  if (removing.value || library.status !== "ready" || confirmedInstallations === undefined) return;
   const expected = confirmedInstallations;
   const focused = document.activeElement === confirmButton.value;
   removing.value = true;
@@ -191,13 +192,21 @@ async function confirm() {
       :catalogue="catalogue"
     />
     <div v-if="library.storedDemoIds.length" class="removal">
-      <button v-if="!confirming" ref="remove" type="button" @click="ask">Убрать демо</button>
+      <button
+        v-if="!confirming"
+        ref="remove"
+        type="button"
+        :aria-disabled="library.status !== 'ready' || undefined"
+        @click="ask"
+      >
+        Убрать демо
+      </button>
       <template v-else>
         <p>Убрать демо и его прогресс?</p>
         <button
           ref="confirmButton"
           type="button"
-          :aria-disabled="removing || undefined"
+          :aria-disabled="removing || library.status !== 'ready' || undefined"
           @click="confirm"
         >
           Да, убрать

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { packOf } from "../../storage/db/db.fixture";
 import { useLibrary } from "../library/library";
+import { getStore } from "../storage";
 import {
   buttonNamed,
   buttonsNamed,
@@ -127,11 +128,45 @@ it("@req PROD-002 moves focus after adding and removing the demo", async () => {
   await vi.waitFor(() =>
     expect(document.activeElement).toBe(document.querySelector("#demo-heading")),
   );
+  await vi.waitFor(() =>
+    expect(buttonNamed("Убрать демо").hasAttribute("aria-disabled")).toBe(false),
+  );
   await click(buttonNamed("Убрать демо"));
   const confirm = buttonNamed("Да, убрать");
   confirm.focus();
   await click(confirm);
   await vi.waitFor(() => expect(document.activeElement).toBe(buttonNamed("Попробовать демо")));
+});
+
+it("@req PROD-002 waits for installation identities before allowing demo removal", async () => {
+  await mountApp("/library");
+  await demoChecked();
+  const store = await getStore();
+  const read = store.getLibrarySnapshot.bind(store);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const delayed = vi.spyOn(store, "getLibrarySnapshot").mockImplementationOnce(async () => {
+    await gate;
+    return read();
+  });
+  const add = buttonNamed("Попробовать демо");
+  add.focus();
+  await click(add);
+  await vi.waitFor(() => expect(delayed).toHaveBeenCalled());
+  const remove = buttonNamed("Убрать демо");
+  remove.focus();
+  expect(remove.getAttribute("aria-disabled")).toBe("true");
+  await click(remove);
+  expect(buttonsNamed("Да, убрать")).toHaveLength(0);
+  expect(document.activeElement).toBe(remove);
+  release();
+  await vi.waitFor(() => expect(remove.hasAttribute("aria-disabled")).toBe(false));
+  await click(remove);
+  const confirm = buttonNamed("Да, убрать");
+  confirm.focus();
+  await click(confirm);
+  await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
+  expect(document.activeElement).toBe(buttonNamed("Попробовать демо"));
 });
 
 it.each([false, true])(
