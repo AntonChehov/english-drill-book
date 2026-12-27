@@ -24,3 +24,16 @@ Severity: minor
 ### Notes
 
 Vue 3.5, Pinia, Vite. The goal reuses reactive lead counts, keeps absent units in the denominator and leaves drills and demo progress separate. The domain cases cover 259 vs. 260 units and English unit 120 at B2. Review was static; no browser or test suite was run locally.
+
+## Round 2
+
+Reviewed: 29b58df7f781
+Verdict: approved
+
+- F1: fixed
+- F2: fixed
+- F3: fixed
+
+### Notes
+
+The Coach watcher starts settings reads only when a supported book is present and tears down its subscription on removal or unmount. The goal bar uses the exact share and the B1 text stays below 90% at 77 of 86. The desktop and narrow layout checks now assert full width and placement above the topic. No browser or test suite was run locally.
