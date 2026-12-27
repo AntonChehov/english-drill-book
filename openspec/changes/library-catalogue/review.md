@@ -77,3 +77,14 @@ The new guards in `src/ui/components/DemoBooks.vue:77–81,123–129` fix confir
 ### Notes
 
 Reviewed the previously approved full diff against `origin/main` (`5aaec5b`) plus every change through `af84961dc6`. The delayed-read regression proves that removal stays unavailable and focusable until installation IDs are loaded, then succeeds. It does not exercise a concurrent replacement after confirmation. Browser checks were not rerun.
+
+## Round 5
+
+Reviewed: 12d574efdb58
+Verdict: approved
+
+- F7: fixed
+
+### Notes
+
+Reviewed the full diff against `origin/main` (`5aaec5b`) through `8a5b1679be`. A stale delete now reports that nothing was removed when replacement demo packs remain and requires fresh confirmation. A refresh that sees the replacement before submission also invalidates the question and hands off focus when needed. The two-tab browser regression checks that the replacement packs and their attempt survive, the notice is shown, and a fresh confirmation clears it. Browser checks were not rerun in review.
