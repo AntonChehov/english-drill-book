@@ -19,6 +19,10 @@ const levelText = computed(() => {
   return plus ? `почти ${lowest}` : `ниже ${lowest}`;
 });
 const percent = (share: number) => `${Math.round(share * 100)}%`;
+const shareText = (share: number, cutoff: number) =>
+  share < cutoff && Math.round(share * 100) >= cutoff * 100
+    ? `< ${percent(cutoff)}`
+    : percent(share);
 </script>
 
 <template>
@@ -32,7 +36,7 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
       <li v-for="row in shares" :key="row.level" class="rung">
         <span class="rung-level">{{ row.level }}</span>
         <span class="bar" aria-hidden="true">
-          <span class="fill" :style="{ width: percent(row.share) }" />
+          <span class="fill" :style="{ width: `${row.share * 100}%` }" />
           <span
             v-if="!coach || row.level !== target.to"
             class="mark"
@@ -42,7 +46,7 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
         <span class="rung-count"
           >пройдено {{ row.passed }} из
           {{ countOf(row.total, coach ? ["юнита", "юнитов", "юнитов"] : ["темы", "тем", "тем"]) }} ·
-          {{ percent(row.share) }}</span
+          {{ shareText(row.share, coach && row.level === target.to ? 1 : threshold) }}</span
         >
       </li>
     </ul>

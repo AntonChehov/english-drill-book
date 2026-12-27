@@ -109,8 +109,13 @@ test("@req PROG-006 @req PROG-009 @req PROG-013 responsive Coach layout and keyb
   const checklist = page.getByRole("region", { name: "Другие дела дня" });
   const progress = page.getByRole("region", { name: "Прогресс по учебникам" });
   await expect(checklist.getByRole("checkbox")).toHaveCount(5);
+  const goal = page.getByRole("region", { name: "Цель по учебникам Мёрфи" });
+  const goalBox = (await goal.boundingBox())!;
   const todayBox = (await coach.boundingBox())!;
   const checklistBox = (await checklist.boundingBox())!;
+  expect(goalBox.x).toBeCloseTo(todayBox.x, 0);
+  expect(goalBox.x + goalBox.width).toBeCloseTo(checklistBox.x + checklistBox.width, 0);
+  expect(goalBox.y + goalBox.height).toBeLessThanOrEqual(Math.min(todayBox.y, checklistBox.y));
   expect(checklistBox.x).toBeGreaterThan(todayBox.x + todayBox.width - 1);
   await coach.getByRole("link", { name: "другая тема" }).focus();
   await page.keyboard.press("Tab");
@@ -119,6 +124,10 @@ test("@req PROG-006 @req PROG-009 @req PROG-013 responsive Coach layout and keyb
   await expect(coach.getByRole("link", { name: /Упражнение 6.1, не сделано/ })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 800 });
   const narrowToday = (await coach.boundingBox())!;
+  const narrowGoal = (await goal.boundingBox())!;
+  expect(narrowGoal.x).toBeCloseTo(narrowToday.x, 0);
+  expect(narrowGoal.width).toBeCloseTo(narrowToday.width, 0);
+  expect(narrowGoal.y + narrowGoal.height).toBeLessThanOrEqual(narrowToday.y);
   const narrowChecklist = (await checklist.boundingBox())!;
   const narrowProgress = (await progress.boundingBox())!;
   expect(narrowChecklist.y).toBeGreaterThan(narrowToday.y + narrowToday.height - 1);

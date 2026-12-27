@@ -2,8 +2,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { packOf } from "../../storage/db/db.fixture";
 import { getStore } from "../storage";
+import { useLibrary } from "../library/library";
 import {
   demoPacks,
+  demoChecked,
+  flushPromises,
   freshStorage,
   markDoneElsewhere,
   mountApp,
@@ -224,6 +227,42 @@ it("@req PROG-006 @req PROG-013 shows one shared Murphy goal and updates after a
   );
   expect(goal.querySelector(".rung")?.textContent).toContain("1 из 60 юнитов · 2%");
 });
+
+it.each([
+  ["empty", []],
+  ["demo", demoPacks],
+  ["drills", [{ ...packOf("golitsynsky-9"), license: "CC0" }]],
+] as const)(
+  "@req PROG-013 reads Coach settings only after adding Murphy to %s",
+  async (_name, packs) => {
+    const store = await getStore();
+    await store.putPacks(packs);
+    await store.putSetting("coachBook", "english-4");
+    const getSetting = vi.spyOn(store, "getSetting");
+    await mountApp("/");
+    await demoChecked();
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    const coachReads = () =>
+      getSetting.mock.calls.filter(([key]) =>
+        ["coachBook", "coachFocus", "coachExempt"].includes(key),
+      );
+    expect(coachReads()).toHaveLength(0);
+
+    await useLibrary().add([
+      { ...packOf("essential-4"), license: "CC0" },
+      { ...packOf("english-4"), license: "CC0" },
+    ]);
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll(".edition")[1]?.getAttribute("aria-pressed")).toBe("true"),
+    );
+    const reads = coachReads();
+    expect(reads).toHaveLength(3);
+    expect(reads.map(([key]) => key)).toEqual(
+      expect.arrayContaining(["coachBook", "coachExempt", "coachFocus"]),
+    );
+  },
+);
 
 it("@req PROG-006 does not show a Murphy goal for drills alone", async () => {
   const store = await getStore();

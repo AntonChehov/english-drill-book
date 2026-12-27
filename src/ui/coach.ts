@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { coachBooks, coachDrills, coachTopics } from "../domain/programs/coach";
 import { isDone } from "./demo/program";
 import { useLibrary } from "./library/library";
@@ -39,7 +39,7 @@ export function useCoach() {
         (row) => row.topic.id === focus.value[book.value?.id ?? ""] && !row.progress.passed,
       ) ?? rows.value.find((row) => !row.progress.passed),
   );
-  async function read() {
+  async function read(active: () => boolean) {
     try {
       const store = await getStore();
       const [choice, savedFocus, exempt] = await Promise.all([
@@ -47,6 +47,7 @@ export function useCoach() {
         store.getSetting("coachFocus"),
         store.getSetting("coachExempt"),
       ]);
+      if (!active()) return;
       selected.value = choice;
       focus.value = savedFocus ?? {};
       exemptions.value = exempt ?? {};
@@ -64,11 +65,22 @@ export function useCoach() {
     await (await getStore()).putCoachFocus(pack, id, library.installations[pack]);
     focus.value = { ...focus.value, [pack]: id };
   }
-  let stop: (() => void) | undefined;
   onMounted(() => {
-    void read();
-    stop = onStoredDataChange(() => void read());
+    watch(
+      () => books.value.length > 0,
+      (present, _previous, onCleanup) => {
+        if (!present) return;
+        let active = true;
+        const refresh = () => void read(() => active);
+        refresh();
+        const stop = onStoredDataChange(refresh);
+        onCleanup(() => {
+          active = false;
+          stop();
+        });
+      },
+      { immediate: true },
+    );
   });
-  onUnmounted(() => stop?.());
   return { books, book, rows, editions, today, select, choose };
 }
