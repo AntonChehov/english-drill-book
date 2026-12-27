@@ -2,6 +2,9 @@
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useLibrary } from "../library/library";
 import BookCards from "./BookCards.vue";
+import { demoBooks } from "../../domain/books/demo/profiles";
+
+defineProps<{ catalogue?: boolean }>();
 
 const library = useLibrary();
 const emit = defineEmits<{ added: [] }>();
@@ -119,6 +122,13 @@ async function confirm() {
       Две короткие книги, написанные для этого приложения: курс грамматики и сборник упражнений к
       нему. Файлы загружаются с этого сайта, выбирать ничего не нужно.
     </p>
+    <ul v-if="catalogue && showOffer && !library.storedDemoIds.length" class="demo-list">
+      <li v-for="{ profile } in demoBooks" :key="profile.id">
+        <strong lang="en">{{ profile.title }}</strong>
+        <p>{{ profile.source.authors.join(", ") }} · {{ profile.source.edition }}-е издание</p>
+        <p>Не добавлена</p>
+      </li>
+    </ul>
     <p v-if="library.adding.phase === 'failed'" class="failure" role="alert">
       {{ library.adding.message }}
     </p>
@@ -143,6 +153,7 @@ async function confirm() {
       v-if="library.demoBooks.length || demoUnreadable.length"
       :books="library.demoBooks"
       :unreadable="demoUnreadable"
+      :catalogue="catalogue"
     />
     <div v-if="library.storedDemoIds.length" class="removal">
       <button v-if="!confirming" ref="remove" type="button" @click="ask">Убрать демо</button>
@@ -161,6 +172,18 @@ async function confirm() {
 <style scoped>
 .demo {
   margin: 1.5rem 0;
+}
+
+.demo-list {
+  list-style: none;
+  padding: 0;
+}
+.demo-list li {
+  border-top: 1px solid var(--color-border);
+  padding: 0.75rem 0;
+}
+.demo-list p {
+  margin: 0.25rem 0;
 }
 
 .offer {

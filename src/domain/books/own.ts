@@ -2,18 +2,21 @@ export const editions = [
   {
     id: "essential-4",
     title: "Essential Grammar in Use (4-е издание)",
+    author: "Raymond Murphy",
     roles: ["book"],
     level: "Базовый уровень",
   },
   {
     id: "english-4",
     title: "English Grammar in Use (4-е издание)",
+    author: "Raymond Murphy",
     roles: ["book"],
     level: "Средний уровень",
   },
   {
     id: "golitsynsky-9",
     title: "Голицынский (9-е издание)",
+    author: "Ю. Б. Голицынский",
     roles: ["exercises", "keys"],
     level: undefined,
   },

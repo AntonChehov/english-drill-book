@@ -82,6 +82,28 @@ for (const [system, chosen] of [
   });
 }
 
+for (const theme of themes) {
+  test(`@req BOOK-001 @req BOOK-014 catalogue keyboard form and errors are accessible in ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "showOpenFilePicker", { value: async () => [] });
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(addressOf("/library"));
+    const card = page.getByRole("region", { name: "Голицынский (9-е издание)" });
+    const add = card.getByRole("button", { name: "Добавить Голицынский (9-е издание)" });
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Сохранить выбор" }).press("Enter");
+    await expect(page.getByRole("alert")).toHaveCount(2);
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Закрыть" }).press("Enter");
+    await expect(add).toBeFocused();
+  });
+}
+
 test("@req PROD-007 the own-book form has no serious accessibility violations", async ({
   page,
 }) => {
@@ -90,7 +112,7 @@ test("@req PROD-007 the own-book form has no serious accessibility violations", 
   });
   await page.goto(addressOf("/"));
   await page.getByRole("button", { name: "Добавить свою книгу" }).click();
-  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("combobox", { name: "Издание", exact: true }).selectOption("golitsynsky-9");
   await page.getByRole("button", { name: "Сохранить выбор" }).click();
   expect(await seriousViolations(page)).toEqual([]);
 });

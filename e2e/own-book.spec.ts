@@ -50,7 +50,7 @@ test.describe("own book selection", () => {
     });
     await page.goto("/");
     await page.getByRole("button", { name: "Добавить свою книгу" }).click();
-    const select = page.getByLabel("Издание");
+    const select = page.getByRole("combobox", { name: "Издание", exact: true });
     const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
     for (const control of [select, choose]) {
       await control.focus();
@@ -86,7 +86,7 @@ test.describe("own book selection", () => {
     const action = page.getByRole("button", { name: "Добавить свою книгу" });
     await action.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Издание")).toBeFocused();
+    await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeFocused();
     await page.getByRole("button", { name: "Выбрать PDF книги" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("my-original.pdf")).toBeVisible();
@@ -125,6 +125,29 @@ test.describe("own book selection", () => {
     await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Добавить свою книгу" })).toHaveCount(0);
   });
+});
+
+test("@req BOOK-014 @req PROD-002 unsupported catalogue offers the demo pair @demo", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: undefined });
+  });
+  await page.goto("/#/library");
+  await expect(
+    page.getByText("Добавить свои книги можно в Chrome или Edge на компьютере."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Добавить / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Попробовать демо" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Everyday Grammar: A Demo Course" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Everyday Grammar: Demo Drills" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Попробовать демо" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Everyday Grammar: A Demo Course" }),
+  ).toBeVisible();
 });
 
 test.describe("own selection offline", () => {
@@ -286,7 +309,7 @@ test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Ente
   await expect(navigation).toBeFocused();
   await open.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Издание")).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Выбрать PDF книги" }).click();
   const save = page.getByRole("button", { name: "Сохранить выбор" });
   await save.click();
@@ -315,7 +338,7 @@ test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Ente
   await waitForPending();
   await navigation.focus();
   await release();
-  await expect(page.getByLabel("Издание")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeVisible();
   await expect(navigation).toBeFocused();
   await page.getByRole("button", { name: "Выбрать PDF книги" }).click();
   await save.click();
@@ -330,7 +353,9 @@ test("@req PROD-007 @req DATA-004 failed reads and deletes retain focus for Ente
   await expect(navigation).toBeFocused();
 });
 
-test("@req PACK-006 refuses a replacement and allows keyboard recovery", async ({ page }) => {
+test("@req BOOK-001 @req BOOK-002 @req PACK-006 refuses a replacement and allows keyboard recovery", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const names = ["first.pdf", "wrong.pdf", "correct.pdf"];
     Object.defineProperty(window, "showOpenFilePicker", {
@@ -343,7 +368,10 @@ test("@req PACK-006 refuses a replacement and allows keyboard recovery", async (
   });
   await addDemo(page);
   await completeInStore(page, ["demo-course/1.1"]);
-  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
+  await page.getByRole("link", { name: "Библиотека" }).click();
+  await page
+    .getByRole("button", { name: "Добавить Essential Grammar in Use (4-е издание)" })
+    .click();
   const choose = page.getByRole("button", { name: "Выбрать PDF книги" });
   const save = page.getByRole("button", { name: "Сохранить выбор" });
   await choose.click();
@@ -354,6 +382,7 @@ test("@req PACK-006 refuses a replacement and allows keyboard recovery", async (
   await save.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText("PDF книги: Файл не соответствует");
+  await expect(page.getByText("Не добавлена").first()).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Сегодня" }).click();
   await expect(todayCard(page)).toContainText("сделано 1 из 3");
