@@ -18,6 +18,7 @@ const confirming = ref(false);
 let confirmedInstallations: Readonly<Record<string, string | null>> | undefined;
 const removing = ref(false);
 const failed = ref(false);
+const replaced = ref(false);
 const reading = computed(() => library.adding.phase === "reading");
 const retrying = computed(
   () =>
@@ -81,6 +82,7 @@ async function ask() {
   );
   confirming.value = true;
   failed.value = false;
+  replaced.value = false;
   await nextTick();
   cancelButton.value?.focus();
 }
@@ -103,7 +105,7 @@ watch(confirming, (open) => {
 });
 watch(
   () => [library.storedDemoIds, library.installations] as const,
-  ([ids, installations]) => {
+  async ([ids, installations]) => {
     if (confirmedInstallations === undefined) return;
     if (
       ids.length !== Object.keys(confirmedInstallations).length ||
@@ -113,20 +115,38 @@ watch(
           installations[id] !== confirmedInstallations![id],
       )
     ) {
+      const focused =
+        document.activeElement === confirmButton.value ||
+        document.activeElement === cancelButton.value;
       confirming.value = false;
       confirmedInstallations = undefined;
+      if (!removing.value && ids.length) replaced.value = true;
+      await nextTick();
+      if (focused && document.activeElement === document.body) {
+        if (remove.value) remove.value.focus();
+        else if (action.value) action.value.focus();
+        else if (props.catalogue) emit("removed");
+      }
     }
   },
   { flush: "sync" },
 );
 onUnmounted(() => document.removeEventListener("keydown", onKeydown));
+function readFailed() {
+  return library.status === "failed";
+}
 async function confirm() {
   if (removing.value || library.status !== "ready" || confirmedInstallations === undefined) return;
   const expected = confirmedInstallations;
   const focused = document.activeElement === confirmButton.value;
   removing.value = true;
   try {
-    await library.removeDemo(expected);
+    const removed = await library.removeDemo(expected);
+    if (!removed) {
+      await library.load();
+      if (readFailed()) failed.value = true;
+      else replaced.value = library.storedDemoIds.length > 0;
+    }
     confirming.value = false;
     confirmedInstallations = undefined;
     await nextTick();
@@ -221,6 +241,9 @@ async function confirm() {
         </button>
       </template>
       <p v-if="failed" role="alert" class="failure">Демо не удалось убрать. Попробуйте ещё раз.</p>
+      <p v-if="replaced" role="alert" class="failure">
+        Демо изменилось в другой вкладке. Ничего не удалено. Подтвердите удаление ещё раз.
+      </p>
     </div>
   </section>
 </template>
