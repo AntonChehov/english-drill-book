@@ -326,6 +326,33 @@ it("@req BOOK-002 @req PACK-005 an explicit edition overrides a saved choice and
   expect(buttonsNamed("Прочитать и добавить")).toHaveLength(1);
 });
 
+it("@req BOOK-002 @req PACK-005 reopening the current edition keeps unsaved files and focuses the form", async () => {
+  const store = await seededStore();
+  await mountApp("/library");
+  await demoChecked();
+  const trigger = buttonNamed(/Добавить .*9-е издание/);
+  await click(trigger);
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLSelectElement>("#own-edition")?.value).toBe("golitsynsky-9"),
+  );
+  openFile.mockResolvedValueOnce([file("exercises.pdf")]);
+  await click(buttonNamed("Выбрать PDF упражнений"));
+  trigger.focus();
+  await click(trigger);
+  expect(document.activeElement).toBe(document.querySelector("#own-edition"));
+  expect(document.body.textContent).toContain("exercises.pdf");
+
+  openFile.mockResolvedValueOnce([file("keys.pdf")]);
+  await click(buttonNamed("Выбрать PDF ключей"));
+  await click(buttonNamed("Сохранить выбор"));
+  await vi.waitFor(async () =>
+    expect(await store.getOwnBook()).toEqual({
+      edition: "golitsynsky-9",
+      documents: { exercises: file("exercises.pdf"), keys: file("keys.pdf") },
+    }),
+  );
+});
+
 it("@req BOOK-002 @req PACK-005 ignores late and cancelled pickers after an edition change", async () => {
   await today();
   await form();

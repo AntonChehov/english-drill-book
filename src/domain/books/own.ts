@@ -15,7 +15,7 @@ export const editions = [
   },
   {
     id: "golitsynsky-9",
-    title: "Голицынский (9-е издание)",
+    title: "Грамматика. Сборник упражнений (9-е издание)",
     author: "Ю. Б. Голицынский",
     roles: ["exercises", "keys"],
     level: undefined,

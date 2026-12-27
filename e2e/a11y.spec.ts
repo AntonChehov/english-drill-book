@@ -91,8 +91,13 @@ for (const theme of themes) {
     });
     await page.emulateMedia({ colorScheme: theme });
     await page.goto(addressOf("/library"));
-    const card = page.getByRole("region", { name: "Голицынский (9-е издание)" });
-    const add = card.getByRole("button", { name: "Добавить Голицынский (9-е издание)" });
+    const card = page.getByRole("region", {
+      name: "Грамматика. Сборник упражнений (9-е издание)",
+    });
+    const add = card.getByRole("button", {
+      name: "Добавить Грамматика. Сборник упражнений (9-е издание)",
+    });
+    await expect(card).toContainText("Ю. Б. Голицынский");
     await add.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeFocused();

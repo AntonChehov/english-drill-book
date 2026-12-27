@@ -92,7 +92,9 @@ for (const [profile, count] of [
     await context.setOffline(true);
     await page.reload();
     await expect(
-      page.getByText("Добавить свои книги можно в Chrome или Edge на компьютере."),
+      page.getByText(
+        "Этот браузер не может сохранить доступ к файлам. Добавить свои книги можно в Chrome или Edge на компьютере.",
+      ),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Попробовать демо" })).toHaveCount(0);
     await page.getByRole("link", { name: "Сегодня" }).click();

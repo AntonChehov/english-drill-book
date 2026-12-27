@@ -4,11 +4,14 @@ import { useLibrary } from "../library/library";
 import BookCards from "./BookCards.vue";
 import { demoBooks } from "../../domain/books/demo/profiles";
 
-defineProps<{ catalogue?: boolean }>();
+const props = defineProps<{ catalogue?: boolean }>();
 
 const library = useLibrary();
-const emit = defineEmits<{ added: [] }>();
+const emit = defineEmits<{ added: []; removed: [] }>();
+const section = useTemplateRef<HTMLElement>("section");
+const heading = useTemplateRef<HTMLHeadingElement>("heading");
 const action = useTemplateRef<HTMLButtonElement>("action");
+const confirmButton = useTemplateRef<HTMLButtonElement>("confirmButton");
 const remove = useTemplateRef<HTMLButtonElement>("remove");
 const cancelButton = useTemplateRef<HTMLButtonElement>("cancelButton");
 const confirming = ref(false);
@@ -29,25 +32,47 @@ const repairRetry = computed(
     library.adding.phase !== "idle" &&
     (library.adding.phase === "failed" || library.adding.retry) &&
     library.adding.expected !== undefined &&
-    library.status === "ready" &&
+    (library.status === "ready" || (props.catalogue && library.status === "loading")) &&
     library.storedDemoIds.length > 0,
 );
 const showOffer = computed(
   () =>
     library.demoOffered ||
+    (props.catalogue &&
+      library.status === "loading" &&
+      library.storedDemoIds.length === 0 &&
+      library.books.length === 0 &&
+      library.unreadable.length === 0) ||
     repairRetry.value ||
-    (library.status === "ready" &&
+    ((library.status === "ready" || (props.catalogue && library.status === "loading")) &&
       library.program === undefined &&
       library.ownBooks.length === 0 &&
       library.unreadable.length === demoUnreadable.value.length &&
       (library.demoBooks.length > 0 || demoUnreadable.value.length > 0)),
 );
+watch(
+  () => [library.books, library.unreadable] as const,
+  async () => {
+    const focused = document.activeElement;
+    if (!focused || !section.value?.contains(focused)) return;
+    await nextTick();
+    if (focused.isConnected || document.activeElement !== document.body) return;
+    if (action.value) action.value.focus();
+    else if (heading.value) heading.value.focus();
+    else if (props.catalogue) emit("removed");
+  },
+);
 async function add() {
   if (reading.value) return;
+  const focused = document.activeElement === action.value;
   const added = await library.addDemo();
   await nextTick();
-  if (added) emit("added");
-  else action.value?.focus();
+  if (added) {
+    if (props.catalogue && focused && document.activeElement === document.body)
+      heading.value?.focus();
+    emit("added");
+  } else if (!props.catalogue || (focused && document.activeElement === document.body))
+    action.value?.focus();
 }
 async function ask() {
   confirmedInstallations = Object.fromEntries(
@@ -97,11 +122,17 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 async function confirm() {
   if (removing.value || confirmedInstallations === undefined) return;
   const expected = confirmedInstallations;
+  const focused = document.activeElement === confirmButton.value;
   removing.value = true;
   try {
     await library.removeDemo(expected);
     confirming.value = false;
     confirmedInstallations = undefined;
+    await nextTick();
+    if (focused && document.activeElement === document.body) {
+      if (action.value) action.value.focus();
+      else if (props.catalogue) emit("removed");
+    }
   } catch {
     failed.value = true;
   } finally {
@@ -113,11 +144,14 @@ async function confirm() {
 <template>
   <section
     v-if="showOffer || library.storedDemoIds.length"
+    ref="section"
     class="demo"
     :class="{ 'offer card': showOffer }"
     aria-labelledby="demo-heading"
   >
-    <h2 id="demo-heading">{{ library.program ? "Демо-книги добавлены" : "Демо-книги" }}</h2>
+    <h2 id="demo-heading" ref="heading" tabindex="-1">
+      {{ library.program ? "Демо-книги добавлены" : "Демо-книги" }}
+    </h2>
     <p v-if="showOffer">
       Две короткие книги, написанные для этого приложения: курс грамматики и сборник упражнений к
       нему. Файлы загружаются с этого сайта, выбирать ничего не нужно.
@@ -159,7 +193,9 @@ async function confirm() {
       <button v-if="!confirming" ref="remove" type="button" @click="ask">Убрать демо</button>
       <template v-else>
         <p>Убрать демо и его прогресс?</p>
-        <button type="button" :disabled="removing" @click="confirm">Да, убрать</button>
+        <button ref="confirmButton" type="button" :disabled="removing" @click="confirm">
+          Да, убрать
+        </button>
         <button ref="cancelButton" type="button" :disabled="removing" @click="cancel">
           Отмена
         </button>

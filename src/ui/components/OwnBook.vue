@@ -98,6 +98,11 @@ async function open(target?: EditionId, source?: HTMLButtonElement) {
   }
 }
 function openEdition(id: EditionId, source: HTMLButtonElement) {
+  if (opened.value && edition.value === id && !busy.value && library.status === "ready") {
+    trigger = source;
+    editionInput.value?.focus();
+    return;
+  }
   void open(id, source);
 }
 defineExpose({ openEdition });

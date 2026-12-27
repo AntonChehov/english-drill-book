@@ -76,7 +76,9 @@ test("@req BOOK-001 @req BOOK-002 @req PLAY-022 @req PACK-005 @req PACK-006 @req
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const before = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
   await page.getByRole("link", { name: "Библиотека" }).click();
-  await page.getByRole("button", { name: "Добавить Голицынский (9-е издание)" }).click();
+  await page
+    .getByRole("button", { name: "Добавить Грамматика. Сборник упражнений (9-е издание)" })
+    .click();
   await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toHaveValue(
     "golitsynsky-9",
   );
@@ -102,7 +104,7 @@ test("@req BOOK-001 @req BOOK-002 @req PLAY-022 @req PACK-005 @req PACK-006 @req
   await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
   await expect(
     page
-      .getByRole("heading", { level: 3, name: "Голицынский (9-е издание)" })
+      .getByRole("heading", { level: 3, name: "Грамматика. Сборник упражнений (9-е издание)" })
       .locator("span[lang]"),
   ).toHaveAttribute("lang", "ru");
   const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
