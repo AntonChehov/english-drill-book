@@ -64,6 +64,7 @@ const unreadable = computed(() =>
         v-if="supported"
         :books="[]"
         :missing="missing"
+        :add-disabled="library.status !== 'ready'"
         can-add
         catalogue
         @add="(id, trigger) => ownBook?.openEdition(id, trigger)"

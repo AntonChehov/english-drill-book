@@ -239,6 +239,38 @@ test("@req BOOK-001 @req PROD-007 demo actions hand off focus without stealing i
   await expect(navigation).toBeFocused();
 });
 
+test("@req PACK-007 @req PROD-007 failed demo removal keeps focus for Enter retry", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const remove = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (this: IDBObjectStore, key) {
+      const result = remove.call(this, key);
+      const state = window as unknown as { failDemoRemoval?: boolean };
+      if (this.name === "packs" && state.failDemoRemoval) {
+        state.failDemoRemoval = false;
+        queueMicrotask(() => this.transaction.abort());
+      }
+      return result;
+    };
+  });
+  await addDemo(page);
+  await page.getByRole("link", { name: "Библиотека" }).click();
+  await page.getByRole("button", { name: "Убрать демо" }).click();
+  await page.evaluate(() => {
+    (window as unknown as { failDemoRemoval: boolean }).failDemoRemoval = true;
+  });
+  const confirm = page.getByRole("button", { name: "Да, убрать" });
+  await confirm.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Демо не удалось убрать");
+  await expect(confirm).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Демо-книги добавлены" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Демо-книги добавлены" })).toHaveCount(0);
+});
+
 test("@req BOOK-014 @req PROD-002 unsupported catalogue offers the demo pair @demo", async ({
   page,
 }) => {

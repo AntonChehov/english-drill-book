@@ -21,6 +21,7 @@ const props = defineProps<{
   catalogue?: boolean;
   missing?: readonly (typeof editions)[number][];
   canAdd?: boolean;
+  addDisabled?: boolean;
 }>();
 const emit = defineEmits<{ add: [id: EditionId, trigger: HTMLButtonElement] }>();
 function metadata(id: string) {
@@ -120,7 +121,8 @@ onMounted(prefetchStudy);
           type="button"
           class="secondary add"
           :aria-label="`Добавить ${book.title}`"
-          @click="emit('add', book.id, $event.currentTarget as HTMLButtonElement)"
+          :aria-disabled="addDisabled || undefined"
+          @click="!addDisabled && emit('add', book.id, $event.currentTarget as HTMLButtonElement)"
         >
           Добавить
         </button>
@@ -150,6 +152,12 @@ onMounted(prefetchStudy);
 .add {
   margin-bottom: 0.5rem;
   min-height: 2.75rem;
+}
+
+.add[aria-disabled="true"] {
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: default;
 }
 
 .book.finished {

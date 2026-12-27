@@ -69,6 +69,31 @@ it("@req BOOK-001 retains catalogue controls during refresh and reports failure"
   expect(button.isConnected).toBe(true);
 });
 
+it("@req BOOK-001 @req BOOK-002 disables catalogue actions while a read is unavailable", async () => {
+  await mountApp("/library");
+  await demoChecked();
+  const library = useLibrary();
+  const own = buttonNamed("Добавить English Grammar in Use (4-е издание)");
+  const demo = buttonNamed("Попробовать демо");
+  const addDemo = vi.spyOn(library, "addDemo");
+  own.focus();
+  for (const status of ["loading", "failed"] as const) {
+    library.status = status;
+    await vi.waitFor(() => expect(own.getAttribute("aria-disabled")).toBe("true"));
+    expect(demo.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(own);
+    await click(own);
+    await click(demo);
+    expect(document.querySelector("#own-edition")).toBeNull();
+    expect(addDemo).not.toHaveBeenCalled();
+  }
+  library.status = "ready";
+  await vi.waitFor(() => expect(own.hasAttribute("aria-disabled")).toBe(false));
+  expect(demo.hasAttribute("aria-disabled")).toBe(false);
+  await click(own);
+  await vi.waitFor(() => expect(document.querySelector("#own-edition")).not.toBeNull());
+});
+
 it("@req BOOK-001 @req PROD-002 keeps added demo books alongside own books", async () => {
   await seededStore([...demoPacks, packOf("english-4")]);
   await mountApp("/library");
@@ -108,6 +133,40 @@ it("@req PROD-002 moves focus after adding and removing the demo", async () => {
   await click(confirm);
   await vi.waitFor(() => expect(document.activeElement).toBe(buttonNamed("Попробовать демо")));
 });
+
+it.each([false, true])(
+  "@req PROD-002 keeps removal focus on failure without stealing moved focus: %s",
+  async (moved) => {
+    await seededStore();
+    await mountApp("/library");
+    await demoChecked();
+    const library = useLibrary();
+    let reject!: (error: Error) => void;
+    const pending = new Promise<boolean>((_resolve, fail) => (reject = fail));
+    const removal = vi.spyOn(library, "removeDemo").mockReturnValueOnce(pending);
+    await click(buttonNamed("Убрать демо"));
+    const confirm = buttonNamed("Да, убрать");
+    const cancel = buttonNamed("Отмена");
+    confirm.focus();
+    await click(confirm);
+    expect(confirm.disabled).toBe(false);
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(confirm);
+    await click(confirm);
+    await click(cancel);
+    expect(removal).toHaveBeenCalledTimes(1);
+    const elsewhere = document.querySelector<HTMLAnchorElement>("a[href='/']")!;
+    if (moved) elsewhere.focus();
+    reject(new Error("storage failed"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Демо не удалось убрать"));
+    expect(confirm.hasAttribute("aria-disabled")).toBe(false);
+    expect(document.activeElement).toBe(moved ? elsewhere : confirm);
+    confirm.focus();
+    await click(confirm);
+    await vi.waitFor(() => expect(buttonsNamed("Попробовать демо")).toHaveLength(1));
+  },
+);
 
 it("@req BOOK-001 retains the form invoker through a refresh", async () => {
   await mountApp("/library");

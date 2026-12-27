@@ -32,19 +32,19 @@ const repairRetry = computed(
     library.adding.phase !== "idle" &&
     (library.adding.phase === "failed" || library.adding.retry) &&
     library.adding.expected !== undefined &&
-    (library.status === "ready" || (props.catalogue && library.status === "loading")) &&
+    (library.status === "ready" || props.catalogue) &&
     library.storedDemoIds.length > 0,
 );
 const showOffer = computed(
   () =>
     library.demoOffered ||
     (props.catalogue &&
-      library.status === "loading" &&
+      library.status !== "ready" &&
       library.storedDemoIds.length === 0 &&
       library.books.length === 0 &&
       library.unreadable.length === 0) ||
     repairRetry.value ||
-    ((library.status === "ready" || (props.catalogue && library.status === "loading")) &&
+    ((library.status === "ready" || props.catalogue) &&
       library.program === undefined &&
       library.ownBooks.length === 0 &&
       library.unreadable.length === demoUnreadable.value.length &&
@@ -63,7 +63,7 @@ watch(
   },
 );
 async function add() {
-  if (reading.value) return;
+  if (reading.value || (props.catalogue && library.status !== "ready")) return;
   const focused = document.activeElement === action.value;
   const added = await library.addDemo();
   await nextTick();
@@ -131,6 +131,7 @@ async function confirm() {
     await nextTick();
     if (focused && document.activeElement === document.body) {
       if (action.value) action.value.focus();
+      else if (remove.value) remove.value.focus();
       else if (props.catalogue) emit("removed");
     }
   } catch {
@@ -171,7 +172,7 @@ async function confirm() {
       ref="action"
       type="button"
       class="action"
-      :aria-disabled="reading ? 'true' : undefined"
+      :aria-disabled="reading || (catalogue && library.status !== 'ready') || undefined"
       @click="add"
     >
       {{ retrying ? "Попробовать ещё раз" : "Попробовать демо" }}
@@ -193,10 +194,20 @@ async function confirm() {
       <button v-if="!confirming" ref="remove" type="button" @click="ask">Убрать демо</button>
       <template v-else>
         <p>Убрать демо и его прогресс?</p>
-        <button ref="confirmButton" type="button" :disabled="removing" @click="confirm">
+        <button
+          ref="confirmButton"
+          type="button"
+          :aria-disabled="removing || undefined"
+          @click="confirm"
+        >
           Да, убрать
         </button>
-        <button ref="cancelButton" type="button" :disabled="removing" @click="cancel">
+        <button
+          ref="cancelButton"
+          type="button"
+          :aria-disabled="removing || undefined"
+          @click="cancel"
+        >
           Отмена
         </button>
       </template>
@@ -233,6 +244,13 @@ h2 {
 }
 
 .action[aria-disabled="true"] {
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  cursor: progress;
+}
+
+.removal button[aria-disabled="true"] {
+  color: var(--color-muted);
   cursor: progress;
 }
 
