@@ -63,3 +63,17 @@ Verdict: approved
 ### Notes
 
 Reviewed the full diff from `origin/main` (`5aaec5b`) to `54b59ade6d`. Demo removal keeps the confirm button focusable during the write, so Enter can retry a refused transaction without stealing focus from another control. Own-book and demo Add controls stay mounted and expose their disabled state during refresh or read failure; the handlers prevent activation until the read succeeds. New regression tests cover these cases. No change to the learner-progress write path. Browser and visual checks were not rerun.
+
+## Round 4
+
+Reviewed: f8d5786085d8
+Verdict: changes requested
+
+### F7 A stale removal closes silently when the current demo was not removed
+Severity: critical
+
+The new guards in `src/ui/components/DemoBooks.vue:77–81,123–129` fix confirmation before the post-install read completes, but a ready snapshot can still be overtaken by another tab. Open the confirmation, then let another tab remove and reinstall the demo before this tab receives the update or before its delete transaction runs. The installation guard correctly preserves the new packs and progress (`src/storage/db/store.ts:808–820`). `src/ui/library/library.ts:242–248` returns `false` and starts a refresh; `DemoBooks.vue:129–139` ignores `false`, closes the confirmation and never reports the refused removal. The learner sees the demo remain without an explanation, contrary to the PACK-007 refusal scenario. Distinguish a successful delete from a stale refusal; if fresh demo packs remain, explain that nothing was removed and require a fresh confirmation. Preserve the focus handoff and cover the `false` path separately from a rejected transaction.
+
+### Notes
+
+Reviewed the previously approved full diff against `origin/main` (`5aaec5b`) plus every change through `af84961dc6`. The delayed-read regression proves that removal stays unavailable and focusable until installation IDs are loaded, then succeeds. It does not exercise a concurrent replacement after confirmation. Browser checks were not rerun.
