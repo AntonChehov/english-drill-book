@@ -31,3 +31,23 @@ Severity: minor
 ### Notes
 
 Reviewed the full committed diff from `origin/main` (`5aaec5b`) to `775d598b6b`. Stack: Vue 3.5, Pinia, Vue Router, TypeScript and Vite. The add flow reuses the existing local verification and pack transaction; no attempt deletion or storage migration was introduced. The offline Murphy test checks that prior demo progress remains after import and reload. Browser and visual checks were not rerun in this review.
+
+## Round 2
+
+Reviewed: 1a41b1d87fb3
+Verdict: changes requested
+
+- F1: fixed
+- F2: not fixed — successful operations hand off focus, but a refused demo removal leaves keyboard focus on the body. `DemoBooks.vue:122–140,196–199` natively disables the focused confirm button while the write is pending. If the write is refused after the button loses focus, the error branch only sets the alert and re-enables the button. Keep the confirm button focusable while it is busy (the handler already guards against a second submission), or return focus to it on failure if the learner did not move away.
+- F3: fixed
+- F4: fixed
+- F5: fixed
+
+### F6 Enabled Add buttons silently ignore activation during a library refresh
+Severity: critical
+
+After the first successful read, `src/ui/views/LibraryView.vue:57–74` keeps the own-edition Add buttons mounted and enabled during refresh and after a refresh failure. Activate one during a pending read, or after the Library shows «Не удалось прочитать книги»: `src/ui/components/OwnBook.vue:57–74` silently returns without opening the form. The demo offer has the same problem during loading (`src/ui/components/DemoBooks.vue:38–53,170–177`; `src/ui/library/library.ts:105–108`). Keep the controls mounted for focus, but expose that they are disabled while the catalogue cannot act and re-enable them on a successful read.
+
+### Notes
+
+Reviewed the full diff from `origin/main` (`5aaec5b`) to `b66eb17139`. The fixes preserve the PDF handles when returning to the same edition, place import actions before Study links and leave learner progress writes unchanged. Browser and visual checks were not rerun.
