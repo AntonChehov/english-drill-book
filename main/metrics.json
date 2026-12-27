@@ -2,41 +2,41 @@
   "size": {
     "js": {
       "files": [
-        "assets/FailureBoundary-BY8DJXlB.js",
-        "assets/LibraryFailure-BukwLdTI.js",
-        "assets/index-BTcfEH7_.js",
+        "assets/FailureBoundary-DZx6VmO0.js",
+        "assets/LibraryFailure-BFDfuIbl.js",
+        "assets/index-D69p532u.js",
         "assets/preload-helper-7y9sWmk5.js",
         "assets/profiles-CfLYjX26.js",
-        "assets/router-6_9ofvog.js",
+        "assets/router-CLXiHe1F.js",
         "assets/validate-CMKlOwM3.js"
       ],
-      "bytes": 210696,
-      "gzip": 78610,
+      "bytes": 213590,
+      "gzip": 79512,
       "budget": 120000
     },
     "css": {
       "files": [
         "assets/LibraryFailure-Dx1LPTIC.css",
         "assets/index-Dwunqs7-.css",
-        "assets/router-BTF-M1VE.css"
+        "assets/router-ciaUSj8K.css"
       ],
-      "bytes": 14279,
-      "gzip": 3555,
+      "bytes": 14755,
+      "gzip": 3609,
       "budget": 20000
     },
     "later": [
       {
-        "file": "assets/LibraryView-B5Rpa7Ar.js",
-        "bytes": 9496,
-        "gzip": 3556
+        "file": "assets/LibraryView-BLUSeXHD.js",
+        "bytes": 9498,
+        "gzip": 3564
       },
       {
-        "file": "assets/StudyView-BF50sd73.js",
-        "bytes": 60610,
-        "gzip": 20743
+        "file": "assets/StudyView-p2P5tMQb.js",
+        "bytes": 60609,
+        "gzip": 20782
       },
       {
-        "file": "assets/TopicsView-wYqGnwcs.js",
+        "file": "assets/TopicsView-DQg3lhPh.js",
         "bytes": 4730,
         "gzip": 2039
       },
@@ -97,26 +97,26 @@
       }
     ]
   },
-  "sha": "d32dd69373aca1b33d6d35bcf4e28ffb602a8a15",
+  "sha": "5aaec5b057ca189bb5530ccd498d92713aee3459",
   "tests": {
     "unit": {
-      "tests": 1221,
-      "passed": 1221,
+      "tests": 1230,
+      "passed": 1230,
       "failed": 0,
       "skipped": 0
     },
     "e2e": {
-      "tests": 443,
-      "passed": 440,
+      "tests": 444,
+      "passed": 441,
       "failed": 0,
       "skipped": 3
     }
   },
   "coverage": {
-    "lines": 94.55,
-    "branches": 87.92,
-    "functions": 95.53,
-    "statements": 92.87
+    "lines": 94.73,
+    "branches": 88.02,
+    "functions": 95.84,
+    "statements": 93.07
   },
   "lighthouse": {
     "performance": 100,
@@ -125,6 +125,6 @@
     "seo": 91
   },
   "pipeline": {
-    "seconds": 181
+    "seconds": 175
   }
 }
