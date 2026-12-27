@@ -51,3 +51,15 @@ After the first successful read, `src/ui/views/LibraryView.vue:57–74` keeps th
 ### Notes
 
 Reviewed the full diff from `origin/main` (`5aaec5b`) to `b66eb17139`. The fixes preserve the PDF handles when returning to the same edition, place import actions before Study links and leave learner progress writes unchanged. Browser and visual checks were not rerun.
+
+## Round 3
+
+Reviewed: 4ceaf57f35d9
+Verdict: approved
+
+- F2: fixed
+- F6: fixed
+
+### Notes
+
+Reviewed the full diff from `origin/main` (`5aaec5b`) to `54b59ade6d`. Demo removal keeps the confirm button focusable during the write, so Enter can retry a refused transaction without stealing focus from another control. Own-book and demo Add controls stay mounted and expose their disabled state during refresh or read failure; the handlers prevent activation until the read succeeds. New regression tests cover these cases. No change to the learner-progress write path. Browser and visual checks were not rerun.
