@@ -1,12 +1,54 @@
+import levels from "./coach-data/coach-levels.json";
 import map from "./coach-data/coach-map.json";
 import weakMap from "./coach-data/coach-weak-map.json";
-import { topicProgress } from "./progress";
+import { currentLevel, topicProgress } from "./progress";
 import type { Topic } from "./types";
 
 export const coachBooks = ["essential-4", "english-4"] as const;
 export const coachDrills = "golitsynsky-9";
 type CoachBook = (typeof coachBooks)[number];
 type Rows = Readonly<Record<string, readonly string[]>>;
+
+const scale = ["A1", "A2", "B1", "B2"] as const;
+const totals = scale.map((level) =>
+  coachBooks.reduce(
+    (total, book) => total + levels[book].filter((value) => value === level).length,
+    0,
+  ),
+);
+
+export const coachTarget = { from: "A2", to: "B2" } as const;
+
+export function coachGoal(
+  editions: readonly {
+    book: { id: string };
+    rows: readonly { unit: { id: string }; progress: { lead: { done: number; total: number } } }[];
+  }[],
+) {
+  const passed = scale.map(() => 0);
+  for (const { book, rows } of editions) {
+    const assignments = levels[book.id as CoachBook];
+    if (!assignments) continue;
+    for (const {
+      unit,
+      progress: { lead },
+    } of rows) {
+      const index = scale.findIndex((level) => level === assignments[Number(unit.id) - 1]);
+      if (index !== -1 && lead.total > 0 && lead.done === lead.total) passed[index]!++;
+    }
+  }
+  const shares = scale.map((level, index) => ({
+    level,
+    passed: passed[index]!,
+    total: totals[index]!,
+    share: passed[index]! / totals[index]!,
+  }));
+  let level = currentLevel(shares, 0.9, 0.5);
+  if (level.index === scale.length - 1 && shares.some((share) => share.passed < share.total)) {
+    level = { index: scale.length - 2, plus: true };
+  }
+  return { shares, level };
+}
 
 export function coachTopics(
   book: {
@@ -33,7 +75,7 @@ export function coachTopics(
     const topic: Topic = {
       id: unit.id,
       title: unit.title,
-      level: "",
+      level: levels[book.id as CoachBook]?.[Number(unit.id) - 1] ?? "",
       lead: { pack: book.id, unit: unit.id },
       supplements: links,
     };

@@ -4,8 +4,8 @@
 // the focus are read by the start screen.
 import { computed, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
-import { countOf } from "../../domain/plural";
 import { currentLevel, levelShares } from "../../domain/programs";
+import ProgramGoal from "./ProgramGoal.vue";
 import { isDone, useProgram } from "../demo/program";
 import type { BookSummary } from "../library/library";
 
@@ -27,12 +27,7 @@ const {
 const { levelThreshold, plusThreshold } = program.rules;
 
 const shares = computed(() => levelShares(program.scale, program.topics, passed));
-const level = computed(() => {
-  const { index, plus } = currentLevel(shares.value, levelThreshold, plusThreshold);
-  const lowest = program.scale[0]!;
-  if (index >= 0) return `${program.scale[index]}${plus ? "+" : ""}`;
-  return plus ? `почти ${lowest}` : `ниже ${lowest}`;
-});
+const level = computed(() => currentLevel(shares.value, levelThreshold, plusThreshold));
 
 const today = computed(() => {
   const topic = program.topics[todayIndex.value];
@@ -59,32 +54,17 @@ const today = computed(() => {
 });
 
 const stateWords = { new: "не начата", started: "в процессе", passed: "пройдена" } as const;
-const percent = (share: number) => `${Math.round(share * 100)}%`;
 </script>
 
 <template>
-  <section class="goal card" aria-labelledby="goal-heading">
-    <h2 id="goal-heading">Цель</h2>
-    <p class="level">
-      Ваш уровень: <strong class="badge">{{ level }}</strong>
-    </p>
-    <p class="target">{{ program.goal.from }} → {{ program.goal.to }}</p>
-    <ul class="ladder">
-      <li v-for="row in shares" :key="row.level" class="rung">
-        <span class="rung-level">{{ row.level }}</span>
-        <span class="bar" aria-hidden="true">
-          <span class="fill" :style="{ width: percent(row.share) }" />
-          <span class="mark" :style="{ left: percent(levelThreshold) }" />
-        </span>
-        <span class="rung-count"
-          >пройдено {{ row.passed }} из {{ countOf(row.total, ["темы", "тем", "тем"]) }}</span
-        >
-      </li>
-    </ul>
-    <p class="note">
-      Уровень засчитывается, когда пройдено {{ percent(levelThreshold) }} его тем и всех тем ниже.
-    </p>
-  </section>
+  <ProgramGoal
+    heading-id="goal-heading"
+    heading="Цель"
+    :target="program.goal"
+    :shares="shares"
+    :level="level"
+    :threshold="levelThreshold"
+  />
 
   <section class="today card" aria-labelledby="today-heading">
     <div class="today-head">
@@ -174,63 +154,6 @@ p {
   margin: 0;
 }
 
-.badge {
-  background: var(--color-accent-soft);
-  border-radius: 0.375rem;
-  font-size: 1.25rem;
-  padding: 0.125rem 0.5rem;
-}
-
-.target {
-  color: var(--color-muted);
-  margin-top: 0.5rem;
-}
-
-.ladder {
-  list-style: none;
-  margin: 0.75rem 0;
-  padding: 0;
-}
-
-.rung {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  border-radius: 0.375rem;
-  gap: 0.25rem 0.75rem;
-  margin: 0 -0.375rem;
-  padding: 0.25rem 0.375rem;
-}
-
-.rung-level {
-  font-weight: 600;
-  min-width: 2.5rem;
-}
-
-.bar {
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  flex: 1 1 8rem;
-  height: 0.5rem;
-  overflow: hidden;
-  position: relative;
-}
-
-.fill {
-  background: var(--color-accent);
-  display: block;
-  height: 100%;
-}
-
-.mark {
-  border-left: 2px solid var(--color-text);
-  height: 100%;
-  position: absolute;
-  top: 0;
-}
-
-.rung-count,
 .note,
 .where,
 .state {
@@ -306,8 +229,7 @@ p {
 
 /* The item under the pointer is highlighted; no tooltip. */
 @media (hover: hover) {
-  .step:hover,
-  .rung:hover {
+  .step:hover {
     background: var(--color-surface-muted);
   }
 }

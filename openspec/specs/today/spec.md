@@ -75,7 +75,7 @@ Today's topic SHALL be the focus topic if one is set and not passed; otherwise t
 
 ### Requirement: PROG-006 What Today shows
 
-Today SHALL show the full-width demo goal, level ladder with shares, exercise states and checklist. Coach SHALL show topic (PROG-005), book and unit, two steps with states, counts and unit/drill links, «Открыть юнит» at the first unfinished required exercise, total drills if more are listed than needed, and topic status. Weak matches SHALL keep links and a visible note. Coach omits goal, ladder and level tag. Wide screens SHALL show Today beside checklist and book progress; narrow screens stack.
+Today SHALL show full-width goals and ladders above topic and exercise states beside checklist and book progress (stacked on narrow screens). Coach SHALL show one A2 → B2 goal, current level, whole percentages and completed/total Murphy units per level; topic and status without level tag, book, unit, two steps with counts, unit/drill links, total drills if more than needed, weak-match notes and «Открыть юнит» at the first unfinished required exercise.
 
 #### Scenario: A fresh start
 
@@ -146,7 +146,7 @@ Today SHALL show the full-width demo goal, level ladder with shares, exercise st
 
 ### Requirement: PROG-013 One active program
 
-At most one program SHALL be active. Coach SHALL appear when a Murphy book is added without activating a second program and SHALL remember the learner's selected edition across reloads. «Прогресс по учебникам» SHALL show each installed Murphy edition with passed and total topic counts and a bar, offer pointer and keyboard selection, and mark the selection visibly and by accessible name. Without a program, Today SHALL offer added units directly or, with no books, only the PROD-002 offers.
+At most one program SHALL be active. Coach SHALL remember the chosen Murphy book but keep one shared goal independent of selection and demo without activating another program. «Прогресс по учебникам» SHALL show passed/total and a bar per installed Murphy edition, offer keyboard and pointer selection and mark it visibly and by accessible name. Without a program, Today SHALL offer added units directly or, with no books, only PROD-002 offers.
 
 #### Scenario: The demo program is active with the demo books
 
@@ -158,7 +158,7 @@ At most one program SHALL be active. Coach SHALL appear when a Murphy book is ad
 
 - **GIVEN** an own book is stored and the demo is not
 - **WHEN** Today is shown
-- **THEN** its units are listed with their done counts, with no goal card, and the Coach is shown only if a Murphy book is stored
+- **THEN** its units are listed with their done counts, and Coach with its goal appears if and only if a supported Murphy edition is stored
 
 #### Scenario: The demo removed beside an own book
 
@@ -183,6 +183,12 @@ At most one program SHALL be active. Coach SHALL appear when a Murphy book is ad
 - **GIVEN** the browser refuses the edition selection write
 - **WHEN** the learner chooses another edition
 - **THEN** the previous selection remains active and an alert offers another attempt
+
+#### Scenario: Switching between editions with different progress
+
+- **GIVEN** the demo and both Murphy books are installed with 30 completed A1 units across the two books
+- **WHEN** the learner selects the second book and reloads offline
+- **THEN** the Murphy A1 rung stays at 30 of 60 and 50%, and the demo goal is unchanged
 
 ### Requirement: PROG-009 The daily checklist
 

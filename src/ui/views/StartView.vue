@@ -6,7 +6,9 @@ import { useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import DailyChecklist from "../components/DailyChecklist.vue";
 import CoachToday from "../components/CoachToday.vue";
-import { coachBooks } from "../../domain/programs/coach";
+import { coachBooks, coachGoal, coachTarget } from "../../domain/programs/coach";
+import { useCoach } from "../coach";
+import ProgramGoal from "../components/ProgramGoal.vue";
 import { computed } from "vue";
 import DemoBooks from "../components/DemoBooks.vue";
 import LibraryFailure from "../components/LibraryFailure.vue";
@@ -19,6 +21,8 @@ import BookCards from "../components/BookCards.vue";
 const program = useTemplateRef<InstanceType<typeof ProgramToday>>("program");
 
 const library = useLibrary();
+const coach = useCoach();
+const coachProgress = computed(() => coachGoal(coach.editions.value));
 const books = useStoredProgress();
 const router = useRouter();
 const supported = canPickPdf();
@@ -36,10 +40,20 @@ const hasCoach = computed(() =>
   <div
     v-if="books !== undefined || hasCoach"
     class="today-layout"
-    :class="{ 'has-demo': books !== undefined }"
+    :class="{ 'has-demo': books !== undefined, 'has-coach': hasCoach }"
   >
+    <ProgramGoal
+      v-if="hasCoach"
+      heading-id="coach-goal-heading"
+      heading="Цель по учебникам Мёрфи"
+      :target="coachTarget"
+      :shares="coachProgress.shares"
+      :level="coachProgress.level"
+      :threshold="0.9"
+      coach
+    />
     <ProgramToday v-if="books !== undefined" ref="program" :books="books" />
-    <CoachToday v-if="hasCoach">
+    <CoachToday v-if="hasCoach" :coach="coach">
       <DailyChecklist :coach="true" />
     </CoachToday>
     <div v-else class="sidebar"><DailyChecklist /></div>
@@ -82,6 +96,18 @@ const hasCoach = computed(() =>
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+.today-layout :deep(.goal) {
+  order: 0;
+}
+.today-layout :deep(.today) {
+  order: 1;
+}
+.today-layout :deep(.coach) {
+  order: 2;
+}
+.today-layout :deep(.sidebar) {
+  order: 3;
+}
 @media (min-width: 800px) {
   .today-layout {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -96,10 +122,10 @@ const hasCoach = computed(() =>
   }
   .today-layout :deep(.sidebar) {
     grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .today-layout.has-demo :deep(.sidebar) {
     grid-row: 2 / span 2;
+  }
+  .today-layout.has-demo.has-coach :deep(.sidebar) {
+    grid-row: 3 / span 2;
   }
 }
 .own-books {
