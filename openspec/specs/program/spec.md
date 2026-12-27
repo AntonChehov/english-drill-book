@@ -29,7 +29,7 @@ A topic SHALL be passed when every exercise of its lead unit is done and at leas
 
 ### Requirement: PROG-002 Share of a level
 
-The share of a level SHALL be the passed topics of that level divided by all topics of that level. A level with no topics SHALL have share 1.
+The share of a level SHALL be the passed topics of that level divided by all topics of that level. A level with no topics SHALL have share 1. For the shared Murphy goal, count fully completed Murphy units instead of passed topics, irrespective of drills. Include both books in the denominator even if absent.
 
 #### Scenario: Half of a level
 
@@ -45,7 +45,7 @@ The share of a level SHALL be the passed topics of that level divided by all top
 
 ### Requirement: PROG-003 Current level
 
-The current level SHALL be the highest level L such that the share of L and of every level below it is at least `levelThreshold`. If no level qualifies, the current level SHALL be "below" the lowest level of the scale.
+The current level SHALL be the highest level L such that the share of L and of every level below it is at least `levelThreshold`. For Coach, B2 SHALL additionally require every unit of both Murphy books complete. If no level qualifies, the current level SHALL be "below" the lowest level of the scale.
 
 #### Scenario: Below the scale
 
@@ -64,6 +64,12 @@ The current level SHALL be the highest level L such that the share of L and of e
 - **GIVEN** both A2 topics are passed and one A1 topic of two
 - **WHEN** the current level is computed
 - **THEN** it is below A1
+
+#### Scenario: All but one Murphy unit
+
+- **GIVEN** all 260 Murphy units except one A1 unit are complete
+- **WHEN** the learner completes its last exercise with drills outstanding
+- **THEN** the shared level advances from B1+ to B2 without waiting for drills
 
 ### Requirement: PROG-004 The plus
 
@@ -125,7 +131,7 @@ A Coach topic passed on the lead unit alone before Golitsynsky was added SHALL s
 
 ### Requirement: PROG-017 Murphy and Golitsynsky topics
 
-The Coach SHALL use one topic per unit of each supported fourth-edition Murphy book, with identity and progress separate by edition and unit. The accepted map SHALL include all units; 16 weaker matches SHALL retain their linked exercises and be distinguished from reviewed empty `[]` rows. Only distinct mapped exercises present in the added Golitsynsky ninth-edition pack SHALL count as available supplements under PROG-001; `supplementMin` SHALL be 2.
+Coach SHALL track one topic per fourth-edition Murphy unit, separately by book. All 260 units SHALL have a level on the shared A1–B2 scale (English unit 120 at B2) and a drill map entry. The 16 weak matches retain links and differ from reviewed empty rows. Only distinct mapped exercises present in the added ninth-edition Golitsynsky pack SHALL count under PROG-001, with `supplementMin` 2.
 
 #### Scenario: The same unit number in both books
 
@@ -150,3 +156,9 @@ The Coach SHALL use one topic per unit of each supported fourth-edition Murphy b
 - **GIVEN** a Murphy unit whose reviewed map row is `[]`
 - **WHEN** every lead exercise of that unit is done
 - **THEN** the topic passes without drills and is not marked as a weaker match
+
+#### Scenario: Passing a topic before adding drills
+
+- **GIVEN** a topic passed without the optional drill book
+- **WHEN** the learner adds Golitsynsky
+- **THEN** that topic still counts toward its level even if its recommended drills are not done
