@@ -1,0 +1,37 @@
+## Round 1
+Reviewed: b1615ef7b8e7
+Verdict: changes requested
+
+### F1 Domain branch coverage fails C-10
+Severity: critical
+
+The [unit job for `2805f707`](https://github.com/AntonChehov/english-drill-book/actions/runs/52247227631/job/161569987445) passed 1,246 tests but failed domain branch coverage: 93.31%, required 95%. Add behavioral coverage, starting with the shifted calibration and negative cases below. The full-profile synthetic tests in `src/domain/books/murphy/recognise.test.ts:54–86` distribute uniform markers across key pages; they do not exercise the English grid-label or Essential `711` exceptions after shifts (`recognise.ts:148–152,223–230`).
+
+### F2 Inserted key-page text can silently change an answer
+Severity: critical
+
+`src/domain/books/murphy/recognise.ts:160–203` accepts any text in the top key band as a continuation when the previous page had bottom-band text. Its competing-page search stops before the next page with a key label, even though that page can itself open with the real continuation. Extend the existing `recognise.test.ts:89` case: use `keyStarts: [30, 45, 45]`, add a second exercise and its key label below `pear` on page 11, and insert a note at x=45/y=80 on page 10. Recognition consumes the note as a key page, then `reader.ts:79–105` carries that text into the previous answer: `green pear` becomes `green <note> pear` without changing any item ID. Validate continuations against the actual key layout and reject competing interpretations rather than attach unrelated text.
+
+### F3 Missing numbered answers can pass as a text model
+Severity: critical
+
+`src/domain/books/murphy/recognise.ts:219–247` requires the key label, but lets `reader.ts:311–350` accept nonempty, unnumbered text as a model even for a normally numbered exercise. In the shifted browser fixture, keep the `1.1` label and questions but replace the two numbered answer lines with a single unnumbered note: both numbered answer candidates disappear, the note satisfies the nonempty check, and the resulting `text` exercise no longer has the existing item IDs or automatic verdicts. For unknown digests, require the expected numbered pairing and keep genuinely manual, open and text layouts explicit. Test refusal without overwriting the saved choice.
+
+### F4 Visible headings and badges depend on PDF run boundaries
+Severity: critical
+
+`src/domain/books/murphy/recognise.ts:28–37,63–73,99–109` matches theory headings and exercise badges against individual PDF.js runs, not reconstructed local lines. In either full-profile fixture, split the unchanged `Unit 1` heading into same-baseline `Unit` at x=112 and `1` to its right: neither run matches, so the complete shifted copy is rejected. Key labels already reconstruct lines. Do the same inside the heading and badge regions, with a split-run shifted regression for both editions.
+
+### F5 A second tab can make a pending import stale
+Severity: critical
+
+`src/ui/components/OwnBook.vue:234–247` checks only the saved edition and a component-local revision. Tab A can start reading its saved PDF; tab B can then replace that selection with another compatible PDF of the same edition (or remove it). Storage notifications refresh the installed-book list (`src/ui/App.vue:36–40`), but the form's watcher only invalidates work when an edition becomes unavailable, so A still installs the old file and physical page map. Check the saved selection at the atomic install boundary, not just the edition before the read. Cover the two-tab race with shifted copies whose maps differ.
+
+### F6 An ambiguous theory location can be reported as missing practice
+Severity: critical
+
+In `src/domain/books/murphy/recognise.ts:63–93`, the first matching next-unit heading fences off the current unit before uniqueness is checked. Insert a second plausible Unit 2 heading between Unit 1 theory and practice: the first problem becomes missing exercise 1, and the duplicate heading is only the second problem. `src/ui/own/add-own.ts:77–80` displays only the first, so BOOK-004's ambiguity explanation never reaches the learner. Resolve or report competing headings before using one as a boundary, and assert the Russian ambiguity message.
+
+### Notes
+
+Vue 3.5 / Pinia / Vite. Both selection and import hash the bytes they pass to local extraction; Golitsynsky remains digest-only. The browser tests check the actual stored digest and page count, distinct answer keys, physical page mappings and offline verdict persistence for both profiles. The PR is still draft, so the CI evidence gate was skipped as expected. I inspected the CI results; no local builds or product tests were rerun.
