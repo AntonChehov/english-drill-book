@@ -35,3 +35,26 @@ In `src/domain/books/murphy/recognise.ts:63–93`, the first matching next-unit 
 ### Notes
 
 Vue 3.5 / Pinia / Vite. Both selection and import hash the bytes they pass to local extraction; Golitsynsky remains digest-only. The browser tests check the actual stored digest and page count, distinct answer keys, physical page mappings and offline verdict persistence for both profiles. The PR is still draft, so the CI evidence gate was skipped as expected. I inspected the CI results; no local builds or product tests were rerun.
+
+## Round 2
+Reviewed: 45dc301720a8
+Verdict: changes requested
+
+- F1: fixed
+- F2: not fixed — the competing-page scan only checks the first key column; continuation text in a later column can still be combined with an inserted note.
+- F3: not fixed — a partially missing numbered key can still turn an unanswered item into a supposed worked example.
+- F4: not fixed — a heading split across the artificial x=100 boundary still fails even with identical glyph positions.
+- F5: fixed
+- F6: fixed
+
+### Notes
+
+Fix of F1: [CI on `bf9594e`](https://github.com/AntonChehov/english-drill-book/actions/runs/52312500805/job/161786349555) passes the domain gate; `recognise.ts` reports 98.02% branch coverage. Tests now cover the three shifted printed-label calibrations.
+
+F2 remaining: In the new regression at `src/domain/books/murphy/recognise.test.ts:210–233`, move all three runs on page 11 to x=195, the next calibrated column (`start=45`, `pitch=150`). Leave the page 10 note at x=45. The lookahead at `recognise.ts:182–200` filters out page 11's continuation and label, so it takes page 10 as a continuation. The ordinary marker scan accepts page 11, and `reader.ts:79–105` appends both texts to item 2 before it opens key `1.2`. The accepted answer still changes from `green pear` to `green A note pear`. Use the same calibrated column scan for both decisions.
+
+F3 remaining: In `e2e/murphy-fixture.ts:52–59,71–79`, remove only `2 cat` from key `1.1`, leaving the blank for item 2 and the numbered answer `3 dog`. The new `reader.ts:317–324` guard sees a nonempty numbered map. `matchingIds` at lines 249–259 treats both items 1 and 2 as examples because the first remaining answer is 3, so import keeps only item 3. Preserve confirmed examples but refuse a missing answer for a numbered prompt that still needs a response.
+
+F4 remaining: The split-run regression at `recognise.test.ts:177–194` keeps both heading runs right of x=100. Compare a single `Unit 1` run starting at x=90 with the same visible heading using `Unit` at x=90 and `1` at x=150. The first matches; `recognise.ts:42–54` puts the split runs in separate reconstruction groups and neither matches. Reconstruct named headings across the heading region and use the left-hand boundary only for standalone numeric badges.
+
+Fix of F5: The install checks file-handle identity in the same transaction as the pack write (`src/storage/db/store.ts:606–652`). The two-tab browser regression covers replacement with a differently shifted copy and removal. Fix of F6: heading uniqueness is checked before setting practice boundaries, and the browser regression requires the Russian ambiguity message. No local product tests rerun.
