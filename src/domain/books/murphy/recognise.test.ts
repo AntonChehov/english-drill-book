@@ -193,6 +193,16 @@ it.each(["essential-4", "english-4"] as const)(
   },
 );
 
+it.each(["essential-4", "english-4"] as const)(
+  "@req BOOK-004 joins a unit heading split across the badge boundary for %s",
+  (id) => {
+    const input = pages.map((p) =>
+      p.page === 3 ? page(3, run("Unit", 90, 60, 29), run("1", 150, 60, 29)) : p,
+    );
+    expect(recogniseMurphy({ ...profile, id }, input, document).ok).toBe(true);
+  },
+);
+
 it("@req BOOK-004 reports a competing heading before missing practice", () => {
   const result = recogniseMurphy(
     profile,
@@ -209,29 +219,47 @@ it("@req BOOK-004 reports a competing heading before missing practice", () => {
   });
 });
 
-it("@req BOOK-004 rejects a note competing with a continuation before a key label", () => {
-  const edition = { ...profile, badges: [[100, 200]], keyStarts: [30, 45, 45] };
-  const input = [
-    page(3, run("Unit 1", 112, 60, 29)),
-    page(
-      5,
-      run("1.1", 90, 91),
-      run("Choose", 125, 91),
-      run("1. fruit ___", 125, 110),
-      run("2. fruit ___", 125, 120),
-      run("1.2", 90, 191),
-      run("Choose", 125, 191),
-      run("1. colour ___", 125, 210),
-    ),
-    page(9, run("1.1", 30, 80), run("1. apple", 30, 100), run("2. green", 30, 1060)),
-    page(10, run("A note", 45, 80)),
-    page(11, run("pear", 45, 80), run("1.2", 45, 120), run("1. blue", 45, 135)),
-  ];
-  expect(recogniseMurphy(edition, input, document)).toMatchObject({
-    ok: false,
-    problems: expect.arrayContaining([{ kind: "key-repeated", id: "", page: 10 }]),
-  });
-});
+it.each([45, 195, 345])(
+  "@req BOOK-004 rejects a competing note before a key continuation at x=%i",
+  (x) => {
+    const edition = { ...profile, badges: [[100, 200]], keyStarts: [30, 45, 45] };
+    const input = [
+      page(3, run("Unit 1", 112, 60, 29)),
+      page(
+        5,
+        run("1.1", 90, 91),
+        run("Choose", 125, 91),
+        run("1. fruit ___", 125, 110),
+        run("2. fruit ___", 125, 120),
+        run("1.2", 90, 191),
+        run("Choose", 125, 191),
+        run("1. colour ___", 125, 210),
+      ),
+      page(9, run("1.1", 30, 80), run("1. apple", 30, 100), run("2. green", 30, 1060)),
+      page(10, run("A note", 45, 80)),
+      page(11, run("pear", x, 80), run("1.2", x, 120), run("1. blue", x, 135)),
+    ];
+    expect(recogniseMurphy(edition, input, document)).toMatchObject({
+      ok: false,
+      problems: expect.arrayContaining([{ kind: "key-repeated", id: "", page: 10 }]),
+    });
+    const result = recogniseMurphy(
+      edition,
+      input.filter((candidate) => candidate.page !== 10),
+      document,
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+      items: [
+        { id: "1", accept: ["apple"] },
+        { id: "2", accept: ["green pear"] },
+      ],
+    });
+    expect(result.pack.units[0]?.exercises[1]).toMatchObject({
+      items: [{ id: "1", accept: ["blue"] }],
+    });
+  },
+);
 
 it("@req PACK-006 refuses unnumbered notes in place of numbered answers", () => {
   const input = pages.map((p) =>
@@ -245,6 +273,65 @@ it("@req PACK-006 refuses unnumbered notes in place of numbered answers", () => 
   expect(manual.ok && manual.pack.units[0]?.exercises[0]).toMatchObject({
     type: "text",
     model: "A note",
+  });
+});
+
+it.each(["___", "...", "…", "□□", "＿＿"])(
+  "@req PACK-006 refuses missing answers for a preceding %s blank",
+  (blank) => {
+    const input = pages.map((p) =>
+      p.page === 5
+        ? page(
+            5,
+            run("1.1", 90, 91),
+            run("Choose", 125, 91),
+            run("1. solved example", 125, 110),
+            run(`2. first ${blank}`, 125, 120),
+            run("3. second ___", 125, 130),
+          )
+        : p.page === 11
+          ? page(11, run("1.1", 30, 80), run("3. pear", 30, 110))
+          : p,
+    );
+    expect(recogniseMurphy(profile, input, document)).toMatchObject({
+      ok: false,
+      problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+    });
+    const complete = input.map((p) =>
+      p.page === 11
+        ? page(11, run("1.1", 30, 80), run("2. apple", 30, 95), run("3. pear", 30, 110))
+        : p,
+    );
+    const result = recogniseMurphy(profile, complete, document);
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+      items: [
+        { id: "2", accept: ["apple"] },
+        { id: "3", accept: ["pear"] },
+      ],
+    });
+  },
+);
+
+it("@req PACK-006 retains completed examples before the first keyed item", () => {
+  const input = pages.map((p) =>
+    p.page === 5
+      ? page(
+          5,
+          run("1.1", 90, 91),
+          run("Choose", 125, 91),
+          run("1. completed one", 125, 110),
+          run("2. completed two", 125, 120),
+          run("3. answer ___", 125, 130),
+        )
+      : p.page === 11
+        ? page(11, run("1.1", 30, 80), run("3. pear", 30, 110))
+        : p,
+  );
+  const result = recogniseMurphy(profile, input, document);
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    items: [{ id: "3", accept: ["pear"] }],
   });
 });
 

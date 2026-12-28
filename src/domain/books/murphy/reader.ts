@@ -245,12 +245,19 @@ function taskLines(lines: readonly Line[], from: number, to: number): string[] {
 function matchingIds(
   questions: Map<string, string>,
   answers: Map<string, string>,
+  requireNumberedKeys: boolean,
 ): string[] | undefined {
   const numbers = [...answers.keys()].map(Number);
   const first = Math.min(...numbers);
   const last = Math.max(...numbers);
   const examples = Array.from({ length: first - 1 }, (_, index) => String(index + 1));
-  if (examples.some((key) => !questions.has(key))) return;
+  if (
+    examples.some(
+      (key) =>
+        !questions.has(key) || (requireNumberedKeys && /[_…＿□]|\.{3,}/u.test(questions.get(key)!)),
+    )
+  )
+    return;
   if (numbers.length !== last - first + 1) return;
   if (numbers.some((value) => !questions.has(String(value)))) return;
   const extras = [...questions.keys()].map(Number).filter((value) => value > last);
@@ -328,7 +335,7 @@ export function readMurphy(
       if (!open && questionCandidates.length && answerCandidates.length) {
         for (const questions of questionCandidates)
           for (const answers of answerCandidates) {
-            const questionIds = matchingIds(questions, answers);
+            const questionIds = matchingIds(questions, answers, requireNumberedKeys);
             if (!questionIds) continue;
             if (!questionIds.every((key) => compileKey([answers.get(key)!]).ok)) {
               exercises.push({ ...common, type: "text", model: answer! });

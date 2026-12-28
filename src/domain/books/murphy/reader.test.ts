@@ -81,6 +81,23 @@ it("@req PACK-005 pairs numbered keys by ID, keeps wrapped prompts and allows a 
   expect(result.pack.units[0]?.pages).toEqual([{ document: "book", from: 2, to: 3 }]);
 });
 
+it("@req PACK-006 applies blank-prefix verification only to recognised copies", () => {
+  const single = { ...profile, badges: [[100]], open: [] };
+  const practice = page(
+    3,
+    line("Choose", 125, 90),
+    line("1. solved example", 125, 110),
+    line("2. missing ___", 125, 120),
+    line("3. another ___", 125, 130),
+  );
+  const answer = page(4, line("1.1", 30, 80), line("3. pear", 40, 100));
+  expect(readMurphy(single, [practice, answer], document).ok).toBe(true);
+  expect(readMurphy(single, [practice, answer], document, true)).toMatchObject({
+    ok: false,
+    problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+  });
+});
+
 it("@req PACK-005 rejects missing, repeated, unexpected and unpaired keys", () => {
   const broken = page(
     4,

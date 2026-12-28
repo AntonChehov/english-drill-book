@@ -4,6 +4,7 @@ import { murphyFixture } from "./murphy-fixture";
 
 for (const [kind, message] of [
   ["unnumbered", "ключ"],
+  ["missing first answer", "ключ"],
   ["ambiguous", "неоднозначное расположение"],
 ] as const) {
   test(`@req BOOK-004 @req PACK-006 rejects ${kind} without replacing a saved choice`, async ({
@@ -17,6 +18,7 @@ for (const [kind, message] of [
       await murphyFixture(essentialProfile, {
         beforeUnits: 1,
         unnumberedFirstKey: kind === "unnumbered",
+        missingFirstAnswer: kind === "missing first answer",
         duplicateUnit2: kind === "ambiguous",
       }),
     ).toString("base64");

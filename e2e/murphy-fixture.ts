@@ -13,6 +13,7 @@ export async function murphyFixture(
     betweenUnits?: number;
     beforeKeys?: number;
     unnumberedFirstKey?: boolean;
+    missingFirstAnswer?: boolean;
     duplicateUnit2?: boolean;
   } = {},
 ) {
@@ -70,7 +71,8 @@ export async function murphyFixture(
     if (id === "1.1" && shifts.unnumberedFirstKey) {
       draw(bookPage, "An original unnumbered note", x, y + 14);
     } else if (id === "1.1" || (essential && id === "1.2")) {
-      draw(bookPage, `2 ${id === "1.1" ? "cat" : "owl"}`, x, y + 14);
+      if (id !== "1.1" || !shifts.missingFirstAnswer)
+        draw(bookPage, `2 ${id === "1.1" ? "cat" : "owl"}`, x, y + 14);
       draw(
         bookPage,
         `3 ${id === "1.1" ? "dog" : "hen"}`,

@@ -1,9 +1,24 @@
 import { linesFromRuns } from "../lines";
-import type { DocumentInfo, PageText, ReadProblem, ReadResult } from "../types";
+import type { DocumentInfo, Line, PageText, ReadProblem, ReadResult } from "../types";
 import type { MurphyProfile } from "./profiles";
 import { readMurphy } from "./reader";
 
-const label = (text: string) => /^\d+\s*\.\s*\d+$/u.test(text.trim());
+function keyLabel(profile: MurphyProfile, index: number, start: number, line: Line): boolean {
+  const { text, x, y } = line;
+  const column = Math.round((x - start) / profile.keyPitch);
+  return (
+    y >= 40 &&
+    y < 1090 &&
+    column >= 0 &&
+    column < 3 &&
+    Math.abs(x - start - column * profile.keyPitch) < 9 &&
+    (/^\d+\s*\.\s*\d+$/u.test(text.trim()) ||
+      (profile.id === "english-4" &&
+        /^\d+\.\d+\s+\d+$/u.test(text.trim()) &&
+        ((profile.keyFrom + index === 345 && Math.abs(y - 665.28) < 2) ||
+          (profile.keyFrom + index === 348 && Math.abs(y - 239.03) < 2))))
+  );
+}
 
 function badgeOccurrences(text: string, id: string, ordinal: number): number {
   const marker = text.replace(/\s+/gu, "");
@@ -39,21 +54,18 @@ export function recogniseMurphy(
     physical.set(number, page.page);
   };
   const headings = profile.badges.map((_, index) =>
-    sorted.flatMap((page) =>
-      [true, false].flatMap((left) =>
-        linesFromRuns(
-          page.runs.filter(
-            ({ x, y, size }) => x < 200 && x < 100 === left && y < 110 && size >= 20,
-          ),
-        ).flatMap(({ text, size }) => {
-          const matches = [
-            ...text.matchAll(new RegExp(`(?:^|\\s)unit\\s*${index + 1}(?=\\s|$)`, "giu")),
-          ];
-          if (left && size >= 24 && text === String(index + 1)) return [page];
-          return matches.map(() => page);
-        }),
-      ),
-    ),
+    sorted.flatMap((page) => {
+      const runs = page.runs.filter(({ x, y, size }) => x < 200 && y < 110 && size >= 20);
+      const named = linesFromRuns(runs).flatMap(({ text }) =>
+        [...text.matchAll(new RegExp(`(?:^|\\s)unit\\s*${index + 1}(?=\\s|$)`, "giu"))].map(
+          () => page,
+        ),
+      );
+      const numeric = linesFromRuns(runs.filter(({ x }) => x < 100)).filter(
+        ({ text, size }) => size >= 24 && text === String(index + 1),
+      );
+      return [...named, ...numeric.map(() => page)];
+    }),
   );
   for (const [index, matches] of headings.entries())
     if (matches.length > 1) problems.push({ kind: "unit-repeated", id: String(index + 1) });
@@ -145,21 +157,7 @@ export function recogniseMurphy(
                   runs.filter(({ x }) => x >= left && x < (boundaries[index] ?? Infinity)),
                 ),
               )
-              .filter(({ text, x, y }) => {
-                const column = Math.round((x - start) / profile.keyPitch);
-                return (
-                  y >= 40 &&
-                  y < 1090 &&
-                  column >= 0 &&
-                  column < 3 &&
-                  Math.abs(x - start - column * profile.keyPitch) < 9 &&
-                  (/^\d+\s*\.\s*\d+$/u.test(text.trim()) ||
-                    (profile.id === "english-4" &&
-                      /^\d+\.\d+\s+\d+$/u.test(text.trim()) &&
-                      ((profile.keyFrom + keyIndex === 345 && Math.abs(y - 665.28) < 2) ||
-                        (profile.keyFrom + keyIndex === 348 && Math.abs(y - 239.03) < 2))))
-                );
-              });
+              .filter((line) => keyLabel(profile, keyIndex, start, line));
           })
           .map((line) => [`${line.x}:${line.y}`, line] as const),
       ).values(),
@@ -180,24 +178,25 @@ export function recogniseMurphy(
       ) {
         const later = sorted.filter((candidate) => candidate.page > page.page);
         const keyLines = (candidate: (typeof sorted)[number]) =>
-          linesFromRuns(
-            candidate.runs.filter(({ x }) => x >= start - 10 && x < start + profile.keyPitch - 10),
-          );
+          Array.from({ length: 3 }, (_, column) =>
+            linesFromRuns(
+              candidate.runs.filter(
+                ({ x }) =>
+                  x >= start + column * profile.keyPitch - 10 &&
+                  x < start + (column + 1) * profile.keyPitch - 10,
+              ),
+            ),
+          ).flat();
         const nextLabel = later.findIndex((candidate) =>
-          keyLines(candidate).some(({ text }) => label(text)),
+          keyLines(candidate).some((line) => keyLabel(profile, keyIndex, start, line)),
         );
         if (
           later.slice(0, nextLabel < 0 ? undefined : nextLabel + 1).some((candidate) => {
             const lines = keyLines(candidate);
-            const firstLabel = lines.find(({ text }) => label(text));
-            return lines.some(
-              ({ text, y }) =>
-                !!text.trim() &&
-                !label(text) &&
-                y >= 40 &&
-                y < 150 &&
-                (firstLabel === undefined || y < firstLabel.y),
-            );
+            const firstLabel = lines.findIndex((line) => keyLabel(profile, keyIndex, start, line));
+            return lines
+              .slice(0, firstLabel < 0 ? undefined : firstLabel)
+              .some(({ text, y }) => !!text.trim() && y >= 40 && y < 150);
           })
         ) {
           problems.push({ kind: "key-repeated", id: "", page: page.page });
