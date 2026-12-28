@@ -1,8 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../digest";
 import { verifyOwn } from "./verify-own";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
+it("@req PACK-006 recognises the same unfamiliar snapshot without weakening Golitsynsky", async () => {
+  const content = new TextEncoder().encode("new copy");
+  const file = handle("new copy");
+  const getFile = vi.spyOn(file, "getFile");
+  const recognise = vi.fn<(data: Uint8Array, hash: string) => Promise<void>>().mockResolvedValue();
+  const expected = {
+    "essential-4": { book: "expected" },
+    "english-4": { book: "expected" },
+    "golitsynsky-9": { exercises: "expected", keys: "expected" },
+  };
+  await expect(
+    verifyOwn("essential-4", { book: file }, expected, recognise),
+  ).resolves.toBeUndefined();
+  expect(recognise).toHaveBeenCalledWith(content, await sha256Hex(content));
+  expect(getFile).toHaveBeenCalledTimes(1);
+  recognise.mockClear();
+  await expect(
+    verifyOwn("golitsynsky-9", { exercises: file, keys: file }, expected, recognise),
+  ).resolves.toEqual({ role: "exercises", reason: "mismatch" });
+  expect(recognise).not.toHaveBeenCalled();
+});
+
 const handle = (text: string) =>
   ({
     getFile: async () => ({ arrayBuffer: async () => bytes(text).buffer }),

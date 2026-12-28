@@ -26,6 +26,7 @@ export async function extractText(
   data: Uint8Array,
   worker?: PdfWorker,
   columns: readonly ColumnRegion[] = [],
+  retainRuns = false,
 ): Promise<PageText[]> {
   const task = pdfjs.getDocument({
     data,
@@ -64,7 +65,7 @@ export async function extractText(
             ),
           )
         : linesFromRuns(runs);
-      pages.push({ page: number, lines, ...(columns.length && { runs }) });
+      pages.push({ page: number, lines, ...((columns.length || retainRuns) && { runs }) });
       page.cleanup();
     }
     return pages;

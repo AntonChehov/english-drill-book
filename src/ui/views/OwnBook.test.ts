@@ -84,6 +84,24 @@ it("@req PROD-002 @req PACK-005 the form keeps complete selection, rejects a par
   expect(document.body.textContent).not.toContain("book.pdf");
 });
 
+it("@req PACK-006 rejects an incompatible replacement without losing the saved choice and allows retry", async () => {
+  const store = await seededStore();
+  await store.putOwnBook({ edition: "essential-4", documents: { book: file("saved.pdf") } });
+  await today();
+  await form();
+  openFile.mockResolvedValueOnce([file("new.pdf")]);
+  await click(buttonNamed("Выбрать PDF книги"));
+  vi.mocked(verifyOwn).mockRejectedValueOnce({ details: "не найден раздел 1" });
+  await click(buttonNamed("Сохранить выбор"));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Файл не соответствует выбранному изданию"),
+  );
+  expect((await store.getOwnBook())?.documents.book?.name).toBe("saved.pdf");
+  await click(buttonNamed("Сохранить выбор"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
+  expect((await store.getOwnBook())?.documents.book?.name).toBe("new.pdf");
+});
+
 it.each(["essential-4", "english-4"] as const)(
   "@req PACK-005 %s offers import after reopening the saved selection",
   async (edition) => {
@@ -184,11 +202,12 @@ it.each([false, true])(
       moved ? navigation : document.querySelector("#own-books-heading"),
     );
     finish(undefined);
-    await vi.waitFor(() => expect(document.body.textContent).toContain("Выбор сохранён"));
+    await Promise.resolve();
+    await Promise.resolve();
     expect(document.activeElement).toBe(
       moved ? navigation : document.querySelector("#own-books-heading"),
     );
-    expect((await store.getOwnBook())?.edition).toBe("essential-4");
+    expect(await store.getOwnBook()).toBeUndefined();
   },
 );
 

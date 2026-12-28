@@ -67,13 +67,14 @@ export async function loadPdfLibrary(): Promise<typeof import("pdfjs-dist")> {
 export async function loadPdfText(
   data: Uint8Array,
   columns?: readonly ColumnRegion[],
+  retainRuns = false,
 ): Promise<PageText[]> {
   const pdfjs = await loadPdfLibrary();
   const port = await startWorker();
   // The types of pdf.js 6.5 declare `port` as null only; the code takes a Worker there.
   const worker = new pdfjs.PDFWorker({ port: port as unknown as null });
   try {
-    return await extractText(pdfjs, data, worker, columns);
+    return await extractText(pdfjs, data, worker, columns, retainRuns);
   } finally {
     worker.destroy();
     port.terminate();

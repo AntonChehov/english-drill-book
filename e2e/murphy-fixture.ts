@@ -5,14 +5,33 @@ const { PDFDocument, StandardFonts } = createRequire(import.meta.url)(
   "pdf-lib",
 ) as typeof import("pdf-lib");
 
-export async function murphyFixture(profile: MurphyProfile) {
+export async function murphyFixture(
+  profile: MurphyProfile,
+  shifts: {
+    beforeUnits?: number;
+    afterUnit?: number;
+    betweenUnits?: number;
+    beforeKeys?: number;
+  } = {},
+) {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
   const height = 1023.75;
   const last = profile.id === "essential-4" ? 294 : 364;
-  const pages = Array.from({ length: last }, () => document.addPage([768, height]));
+  const beforeUnits = shifts.beforeUnits ?? 0;
+  const afterUnit = shifts.afterUnit ?? 1;
+  const betweenUnits = shifts.betweenUnits ?? 0;
+  const beforeKeys = shifts.beforeKeys ?? 0;
+  const pages = Array.from({ length: last + beforeUnits + betweenUnits + beforeKeys }, () =>
+    document.addPage([768, height]),
+  );
+  const physicalPage = (page: number) =>
+    page +
+    beforeUnits +
+    (page > 2 * afterUnit + 1 ? betweenUnits : 0) +
+    (page >= profile.keyFrom ? beforeKeys : 0);
   const draw = (page: number, text: string, x: number, y: number, size = 11) =>
-    pages[page - 1]!.drawText(text, { x, y: height - y, size, font });
+    pages[physicalPage(page) - 1]!.drawText(text, { x, y: height - y, size, font });
   const keys: string[] = [];
   const essential = profile.id === "essential-4";
   profile.badges.forEach((badges, index) => {
@@ -20,8 +39,9 @@ export async function murphyFixture(profile: MurphyProfile) {
     draw(2 * unit, `Unit ${unit}`, 112, 60, 29);
     badges.forEach((bottom, exercise) => {
       const page = 2 * unit + 1;
-      draw(page, "Write the missing animal.", 125, bottom - 9);
       const id = `${unit}.${exercise + 1}`;
+      draw(page, id, 90, bottom - 9);
+      draw(page, "Write the missing animal.", 125, bottom - 12);
       if (id === "1.1" || (essential && id === "1.2")) {
         draw(page, "1 A fox", 125, bottom + 3);
         const second = essential && id === "1.1" ? 318.4 : 125;
@@ -42,11 +62,16 @@ export async function murphyFixture(profile: MurphyProfile) {
     const y = essential && id === "1.2" ? 174 : 90 + (index % 6) * 150;
     draw(bookPage, id, x, y);
     if (id === "1.1" || (essential && id === "1.2")) {
-      draw(bookPage, "2 cat", x, y + 14);
-      draw(bookPage, "3 dog", essential && id === "1.2" ? 100.7 : x, y + 28);
+      draw(bookPage, `2 ${id === "1.1" ? "cat" : "owl"}`, x, y + 14);
+      draw(
+        bookPage,
+        `3 ${id === "1.1" ? "dog" : "hen"}`,
+        essential && id === "1.2" ? 100.7 : x,
+        y + 28,
+      );
     } else {
-      draw(bookPage, "1 cat", x, y + 14);
-      draw(bookPage, "2 dog", x, y + 28);
+      draw(bookPage, "1 owl", x, y + 14);
+      draw(bookPage, "2 hen", x, y + 28);
     }
   });
   return document.save();

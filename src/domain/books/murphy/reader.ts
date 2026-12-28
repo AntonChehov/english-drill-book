@@ -44,6 +44,7 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
       const text = line.text.trim();
       const unreadableHeading =
         profile.id === "english-4" &&
+        !/^\d+\s*\.\s*\d+$/u.test(text) &&
         englishHeadings.some(
           ([number, x, y]) =>
             page.page === number && Math.abs(line.x - x) < 1 && Math.abs(line.y - y) < 1,

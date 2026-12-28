@@ -530,7 +530,7 @@ test("@req BOOK-001 @req BOOK-002 @req PACK-006 refuses a replacement and allows
   await choose.click();
   await save.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("PDF книги: Файл не соответствует");
+  await expect(page.getByRole("alert")).toContainText("не удалось прочитать текст");
   await expect(page.getByText("Не добавлена").first()).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Сегодня" }).click();

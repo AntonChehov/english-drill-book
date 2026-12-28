@@ -1,0 +1,172 @@
+import { expect, it } from "vitest";
+import type { TextRun } from "../lines";
+import type { PageText } from "../types";
+import { englishProfile, essentialProfile, type MurphyProfile } from "./profiles";
+import { recogniseMurphy } from "./recognise";
+
+const run = (text: string, x: number, y: number, size = 10): TextRun => ({
+  text,
+  x,
+  y,
+  size,
+  width: text.length * 4,
+});
+const page = (number: number, ...runs: TextRun[]): PageText => ({ page: number, runs, lines: [] });
+const profile: MurphyProfile = {
+  id: "essential-4",
+  title: "Original",
+  badges: [[100], [110]],
+  keyFrom: 6,
+  keyStarts: [30, 45],
+  keyPitch: 150,
+  open: [],
+  selfCheck: [],
+  manualKeys: [],
+};
+const document = { sha256: "a".repeat(64), pages: 15 };
+const pages = [
+  page(3, run("Unit 1", 112, 60, 29)),
+  page(5, run("1.1", 90, 91), run("Choose", 125, 91), run("1. fruit ___", 125, 110)),
+  page(7, run("Unit 2", 112, 60, 29)),
+  page(8, run("2.1", 90, 101), run("Choose", 125, 101), run("1. colour ___", 125, 120)),
+  page(11, run("1.1", 30, 80), run("1. apple", 30, 100)),
+  page(14, run("2.1", 45, 80), run("1. blue", 45, 100)),
+];
+
+it.each(["essential-4", "english-4"] as const)(
+  "@req BOOK-004 @req PACK-005 locates independently shifted units and keys for %s",
+  (id) => {
+    const result = recogniseMurphy({ ...profile, id }, pages, document);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.pack.units.map((unit) => unit.pages)).toEqual([
+      [{ document: "book", from: 3, to: 5 }],
+      [{ document: "book", from: 7, to: 8 }],
+    ]);
+    expect(result.pack.units[1]?.exercises[0]).toMatchObject({
+      pages: [{ document: "book", from: 8, to: 8 }],
+      items: [{ id: "1", accept: ["blue"] }],
+    });
+  },
+);
+
+it.each([essentialProfile, englishProfile])(
+  "@req BOOK-004 recognises the complete $id numbering",
+  (edition) => {
+    const input: PageText[] = [];
+    const ids: string[] = [];
+    for (const [index, badges] of edition.badges.entries()) {
+      const unit = index + 1;
+      input.push(page(unit * 3, run(`Unit ${unit}`, 112, 60, 29)));
+      const exerciseRuns: TextRun[] = [];
+      for (const [position, bottom] of badges.entries()) {
+        const id = `${unit}.${position + 1}`;
+        exerciseRuns.push(
+          run(id, 90, bottom - 9),
+          run("Choose", 125, bottom - 12),
+          run("1. original ___", 125, bottom + 5),
+        );
+        if (!edition.open.includes(id)) ids.push(id);
+      }
+      input.push(page(unit * 3 + 1, ...exerciseRuns));
+    }
+    for (let offset = 0; offset < ids.length; offset += 18) {
+      const index = offset / 18;
+      const keyRuns: TextRun[] = [];
+      for (const [position, id] of ids.slice(offset, offset + 18).entries()) {
+        const x = edition.keyStarts[index]! + Math.floor(position / 6) * edition.keyPitch;
+        const y = 80 + (position % 6) * 150;
+        keyRuns.push(run(id, x, y), run("1. original", x, y + 15));
+      }
+      input.push(page(edition.badges.length * 3 + 10 + index * 2, ...keyRuns));
+    }
+    const result = recogniseMurphy(edition, input, document);
+    if (!result.ok) throw new Error(JSON.stringify(result.problems.slice(0, 10)));
+    expect(result.pack.units).toHaveLength(edition.badges.length);
+  },
+);
+
+it("@req BOOK-004 keeps a shifted key continuation on the next logical page", () => {
+  const single = { ...profile, badges: [[100]], keyStarts: [30, 45] };
+  const input = [
+    page(3, run("Unit 1", 112, 60, 29)),
+    page(
+      5,
+      run("1.1", 90, 91),
+      run("Choose", 125, 91),
+      run("1. first ___", 125, 110),
+      run("2. second ___", 125, 120),
+    ),
+    page(9, run("1.1", 30, 80), run("1. apple", 30, 100), run("2. green", 30, 1060)),
+    page(11, run("pear", 45, 80)),
+  ];
+  const result = recogniseMurphy(single, input, document);
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    items: [
+      { id: "1", accept: ["apple"] },
+      { id: "2", accept: ["green pear"] },
+    ],
+  });
+});
+
+it.each(["essential-4", "english-4"] as const)(
+  "@req PACK-006 @req BOOK-004 rejects missing and ambiguous evidence for %s",
+  (id) => {
+    const selected = { ...profile, id };
+    expect(recogniseMurphy(selected, [], document).ok).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        pages.filter((p) => p.page !== 7),
+        document,
+      ).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(selected, [...pages, page(4, run("Unit 1", 112, 60, 29))], document).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        pages.map((p) => (p.page === 5 ? page(5, run("Choose", 125, 91)) : p)),
+        document,
+      ).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        pages.map((p) => (p.page === 5 ? page(5, ...p.runs!, run("1.1", 90, 92)) : p)),
+        document,
+      ).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        pages.map((p) =>
+          p.page === 14 ? page(14, run("1.1", 45, 80), run("1. blue", 45, 100)) : p,
+        ),
+        document,
+      ).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        pages.map((p) =>
+          p.page === 14 ? page(14, run("2.1", 90, 80), run("1. blue", 90, 100)) : p,
+        ),
+        document,
+      ).ok,
+    ).toBe(false);
+    expect(
+      recogniseMurphy(
+        selected,
+        [
+          ...pages.filter((p) => p.page < 11),
+          page(11, run("2.1", 30, 80), run("1. blue", 30, 100)),
+          page(14, run("1.1", 45, 80), run("1. apple", 45, 100)),
+        ],
+        document,
+      ).ok,
+    ).toBe(false);
+  },
+);
