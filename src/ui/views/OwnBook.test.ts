@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StorageError } from "../../storage/db/errors";
-import { attemptOf, packOf } from "../../storage/db/db.fixture";
+import { attemptOf, packOf, stubFileIdentity } from "../../storage/db/db.fixture";
 import { verifyOwn } from "../../storage/pdf/verify-own";
 import { getStore } from "../storage";
 import * as storage from "../storage";
@@ -38,6 +38,7 @@ beforeEach(async () => {
   stubScreen(false);
   openFile.mockReset();
   vi.stubGlobal("showOpenFilePicker", openFile);
+  stubFileIdentity();
 });
 afterEach(() => {
   resetApp();
@@ -208,6 +209,39 @@ it.each([false, true])(
       moved ? navigation : document.querySelector("#own-books-heading"),
     );
     expect(await store.getOwnBook()).toBeUndefined();
+  },
+);
+
+it.each(["replace", "remove"] as const)(
+  "@req PACK-006 rejects an import if another tab changes the saved choice (%s)",
+  async (change) => {
+    const store = await seededStore();
+    const selected = { edition: "essential-4" as const, documents: { book: file("first.pdf") } };
+    await store.putOwnBook(selected);
+    let finish!: (pack: unknown) => void;
+    readOwnPack.mockClear();
+    readOwnPack.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await today();
+    await form();
+    await click(buttonNamed("Прочитать и добавить"));
+    await vi.waitFor(() => expect(readOwnPack).toHaveBeenCalled());
+    if (change === "replace")
+      await store.putOwnBook({ ...selected, documents: { book: file("second.pdf") } });
+    else await store.clearOwnBook();
+    finish({ ...packOf("essential-4"), license: "MIT" });
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Сохранённый выбор изменился"),
+    );
+    expect(await store.getPacks()).not.toContainEqual(
+      expect.objectContaining({ id: "essential-4" }),
+    );
+    expect((await store.getOwnBook())?.documents.book?.name).toBe(
+      change === "replace" ? "second.pdf" : undefined,
+    );
   },
 );
 

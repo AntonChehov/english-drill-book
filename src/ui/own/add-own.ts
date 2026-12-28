@@ -16,7 +16,7 @@ export class OwnPackError extends Error {
 
 const problems: Record<ReadProblemKind, string> = {
   "unit-missing": "не найден раздел",
-  "unit-repeated": "раздел повторяется",
+  "unit-repeated": "неоднозначное расположение раздела",
   "unit-unexpected": "неожиданный раздел",
   "exercise-missing": "не найдено упражнение",
   "exercise-repeated": "упражнение повторяется",
@@ -25,7 +25,7 @@ const problems: Record<ReadProblemKind, string> = {
   "item-sequence": "неверный порядок пунктов",
   "key-section-missing": "не найден раздел ключей",
   "key-missing": "не найден ключ",
-  "key-repeated": "ключ повторяется",
+  "key-repeated": "неоднозначное расположение ключа",
   "key-unexpected": "неожиданный ключ",
   "key-mismatch": "ключ не совпадает с упражнением",
 };
@@ -76,7 +76,9 @@ export async function recogniseOwnBytes(
 function validated(read: ReadResult) {
   if (!read.ok) {
     const first = read.problems[0]!;
-    throw new OwnPackError(`${problems[first.kind]} ${first.id} (ошибок: ${read.problems.length})`);
+    throw new OwnPackError(
+      `${problems[first.kind]}${first.id ? ` ${first.id}` : ""} (ошибок: ${read.problems.length})`,
+    );
   }
   const validation = validatePack(read.pack);
   if (!validation.ok)

@@ -3,6 +3,17 @@ import type { DocumentInfo, PageText, ReadProblem, ReadResult } from "../types";
 import type { MurphyProfile } from "./profiles";
 import { readMurphy } from "./reader";
 
+const label = (text: string) => /^\d+\s*\.\s*\d+$/u.test(text.trim());
+
+function badgeOccurrences(text: string, id: string, ordinal: number): number {
+  const marker = text.replace(/\s+/gu, "");
+  for (const token of [id, String(ordinal)]) {
+    const count = marker.length / token.length;
+    if (Number.isInteger(count) && count > 0 && token.repeat(count) === marker) return count;
+  }
+  return 0;
+}
+
 /** Locate the calibrated layout without assuming that PDF pages have one common offset. */
 export function recogniseMurphy(
   profile: MurphyProfile,
@@ -12,46 +23,58 @@ export function recogniseMurphy(
   const problems: ReadProblem[] = [];
   const logical: PageText[] = [];
   const physical = new Map<number, number>();
-  const sorted = pages.toSorted((a, b) => a.page - b.page);
+  const sorted = pages
+    .toSorted((a, b) => a.page - b.page)
+    .map((page) => ({
+      ...page,
+      runs: page.runs ?? [],
+    }));
   const expected = new Set(
     profile.badges.flatMap((badges, unit) =>
       badges.map((_, exercise) => `${unit + 1}.${exercise + 1}`),
     ),
   );
-  const add = (number: number, page: PageText, lines = linesFromRuns(page.runs ?? [])) => {
+  const add = (number: number, page: (typeof sorted)[number], lines = linesFromRuns(page.runs)) => {
     logical.push({ ...page, page: number, lines });
     physical.set(number, page.page);
   };
+  const headings = profile.badges.map((_, index) =>
+    sorted.flatMap((page) =>
+      [true, false].flatMap((left) =>
+        linesFromRuns(
+          page.runs.filter(
+            ({ x, y, size }) => x < 200 && x < 100 === left && y < 110 && size >= 20,
+          ),
+        ).flatMap(({ text, size }) => {
+          const matches = [
+            ...text.matchAll(new RegExp(`(?:^|\\s)unit\\s*${index + 1}(?=\\s|$)`, "giu")),
+          ];
+          if (left && size >= 24 && text === String(index + 1)) return [page];
+          return matches.map(() => page);
+        }),
+      ),
+    ),
+  );
+  for (const [index, matches] of headings.entries())
+    if (matches.length > 1) problems.push({ kind: "unit-repeated", id: String(index + 1) });
+  if (problems.length) return { ok: false, problems };
   let previous = 0;
   for (const [index, badges] of profile.badges.entries()) {
     const unit = index + 1;
-    const headings = sorted.filter((page) =>
-      (page.runs ?? []).some(({ text, x, y, size }) => {
-        const heading = text.trim().replace(/\s+/gu, " ");
-        return (
-          y < 110 &&
-          ((x < 200 && size >= 20 && new RegExp(`^unit\\s*${unit}$`, "iu").test(heading)) ||
-            (x < 100 && size >= 24 && heading === String(unit)))
-        );
-      }),
-    );
-    if (headings.length !== 1) {
-      problems.push({ kind: headings.length ? "unit-repeated" : "unit-missing", id: String(unit) });
+    const theory = headings[index]![0];
+    if (!theory) {
+      problems.push({ kind: "unit-missing", id: String(unit) });
       continue;
     }
-    const theory = headings[0]!;
     const candidates = sorted.filter(
       (page) =>
         page.page > theory.page &&
         badges.some(
           (bottom, position) =>
-            (page.runs ?? []).some(
-              ({ text, x, y }) =>
-                x < 110 &&
-                Math.abs(y - bottom) <= 25 &&
-                (text.trim() === String(position + 1) || text.trim() === `${unit}.${position + 1}`),
-            ) &&
-            (page.runs ?? []).some(
+            linesFromRuns(
+              page.runs.filter(({ x, y }) => x < 110 && Math.abs(y - bottom) <= 25),
+            ).some(({ text }) => badgeOccurrences(text, `${unit}.${position + 1}`, position + 1)) &&
+            page.runs.some(
               ({ text, x, y }) =>
                 x >= 100 &&
                 y >= bottom - 22 &&
@@ -60,27 +83,19 @@ export function recogniseMurphy(
             ),
         ),
     );
-    const nextHeading = sorted.find(
-      (page) =>
-        page.page > theory.page &&
-        (page.runs ?? []).some(
-          ({ text, x, y, size }) =>
-            y < 110 &&
-            ((x < 200 &&
-              size >= 20 &&
-              new RegExp(`^unit\\s*${unit + 1}$`, "iu").test(text.trim())) ||
-              (x < 100 && size >= 24 && text.trim() === String(unit + 1))),
-        ),
-    );
+    const nextHeading = headings[index + 1]?.[0];
     const firstKey =
       index === profile.badges.length - 1
         ? sorted.find(
             (page) =>
               page.page > theory.page &&
-              (page.runs ?? []).some(
+              linesFromRuns(
+                page.runs.filter(
+                  ({ x }) => x >= profile.keyStarts[0]! - 9 && x < profile.keyStarts[0]! + 60,
+                ),
+              ).some(
                 ({ text, x }) =>
-                  text.trim().replace(/\s+/gu, "") === "1.1" &&
-                  Math.abs(x - profile.keyStarts[0]!) < 9,
+                  text.replace(/\s+/gu, "") === "1.1" && Math.abs(x - profile.keyStarts[0]!) < 9,
               ),
           )
         : undefined;
@@ -96,25 +111,18 @@ export function recogniseMurphy(
     const exercisePage = within[0]!;
     for (const [position, bottom] of badges.entries()) {
       const id = `${unit}.${position + 1}`;
-      const markers = (exercisePage.runs ?? []).filter(
-        ({ text, x, y }) =>
-          x < 110 &&
-          Math.abs(y - bottom) <= 25 &&
-          (text.trim() === String(position + 1) || text.trim() === id),
-      );
-      if (markers.length !== 1)
+      const markers = linesFromRuns(
+        exercisePage.runs.filter(({ x, y }) => x < 110 && Math.abs(y - bottom) <= 25),
+      ).reduce((count, { text }) => count + badgeOccurrences(text, id, position + 1), 0);
+      if (markers !== 1)
         problems.push({
-          kind: markers.length ? "exercise-repeated" : "exercise-missing",
+          kind: markers ? "exercise-repeated" : "exercise-missing",
           id,
           page: exercisePage.page,
         });
     }
     add(unit * 2, theory);
-    add(
-      unit * 2 + 1,
-      exercisePage,
-      linesFromRuns((exercisePage.runs ?? []).filter(({ x }) => x >= 100)),
-    );
+    add(unit * 2 + 1, exercisePage, linesFromRuns(exercisePage.runs.filter(({ x }) => x >= 100)));
     previous = exercisePage.page;
   }
   if (problems.length) return { ok: false, problems };
@@ -125,7 +133,7 @@ export function recogniseMurphy(
   const order = new Map([...expected].map((id, index) => [id, index]));
   const seen = new Set<string>();
   for (const page of sorted.filter((item) => item.page > previous)) {
-    const runs = page.runs ?? [];
+    const runs = page.runs;
     const possible = [
       ...new Map(
         [...new Set(profile.keyStarts)]
@@ -171,22 +179,26 @@ export function recogniseMurphy(
         )
       ) {
         const later = sorted.filter((candidate) => candidate.page > page.page);
+        const keyLines = (candidate: (typeof sorted)[number]) =>
+          linesFromRuns(
+            candidate.runs.filter(({ x }) => x >= start - 10 && x < start + profile.keyPitch - 10),
+          );
         const nextLabel = later.findIndex((candidate) =>
-          (candidate.runs ?? []).some(({ text }) => /^\d+\s*\.\s*\d+$/u.test(text.trim())),
+          keyLines(candidate).some(({ text }) => label(text)),
         );
         if (
-          later
-            .slice(0, nextLabel < 0 ? undefined : nextLabel)
-            .some((candidate) =>
-              (candidate.runs ?? []).some(
-                ({ text, x, y }) =>
-                  text.trim() &&
-                  y >= 40 &&
-                  y < 150 &&
-                  x >= start - 10 &&
-                  x < start + 3 * profile.keyPitch,
-              ),
-            )
+          later.slice(0, nextLabel < 0 ? undefined : nextLabel + 1).some((candidate) => {
+            const lines = keyLines(candidate);
+            const firstLabel = lines.find(({ text }) => label(text));
+            return lines.some(
+              ({ text, y }) =>
+                !!text.trim() &&
+                !label(text) &&
+                y >= 40 &&
+                y < 150 &&
+                (firstLabel === undefined || y < firstLabel.y),
+            );
+          })
         ) {
           problems.push({ kind: "key-repeated", id: "", page: page.page });
           continuation = false;
@@ -245,7 +257,7 @@ export function recogniseMurphy(
   for (const id of expected)
     if (!seen.has(id) && !profile.open.includes(id)) problems.push({ kind: "key-missing", id });
   if (problems.length) return { ok: false, problems };
-  const result = readMurphy(profile, logical, document);
+  const result = readMurphy(profile, logical, document, true);
   if (!result.ok)
     return {
       ok: false,

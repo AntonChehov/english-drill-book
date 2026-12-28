@@ -38,6 +38,21 @@ it("@req PACK-001 @req PACK-005 refuses an invalid pack with the JSON path and r
   });
 });
 
+it.each([
+  ["unit-repeated", "2", "неоднозначное расположение раздела 2"],
+  ["key-repeated", "", "неоднозначное расположение ключа"],
+] as const)("@req BOOK-004 explains ambiguous %s", async (kind, id, message) => {
+  mocked.readPdf.mockResolvedValue({
+    pages: [{ page: 1, lines: [] }],
+    sha256: "hash",
+    exact: true,
+  });
+  mocked.readBook.mockReturnValue({ ok: false, problems: [{ kind, id }] });
+  await expect(readOwnPack({ edition: "golitsynsky-9", documents: {} })).rejects.toMatchObject({
+    details: `${message} (ошибок: 1)`,
+  });
+});
+
 it("@req PACK-005 refuses unpaired or unreadable entries before storage", async () => {
   mocked.readPdf.mockResolvedValue({
     pages: [{ page: 1, lines: [] }],

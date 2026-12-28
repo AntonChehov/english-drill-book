@@ -18,6 +18,13 @@ test.beforeEach(async ({ page }) => {
     };
     // The fake handles survive IndexedDB cloning; their test-only method must survive too.
     // eslint-disable-next-line no-extend-native
+    Object.defineProperty(Object.prototype, "isSameEntry", {
+      configurable: true,
+      value: async function (this: { name: string }, other: { name: string }) {
+        return this.name === other.name;
+      },
+    });
+    // eslint-disable-next-line no-extend-native
     Object.defineProperty(Object.prototype, "getFile", {
       configurable: true,
       value: async function (this: { name: string }) {

@@ -12,6 +12,8 @@ export async function murphyFixture(
     afterUnit?: number;
     betweenUnits?: number;
     beforeKeys?: number;
+    unnumberedFirstKey?: boolean;
+    duplicateUnit2?: boolean;
   } = {},
 ) {
   const document = await PDFDocument.create();
@@ -22,16 +24,20 @@ export async function murphyFixture(
   const afterUnit = shifts.afterUnit ?? 1;
   const betweenUnits = shifts.betweenUnits ?? 0;
   const beforeKeys = shifts.beforeKeys ?? 0;
-  const pages = Array.from({ length: last + beforeUnits + betweenUnits + beforeKeys }, () =>
-    document.addPage([768, height]),
+  const pages = Array.from(
+    { length: last + beforeUnits + betweenUnits + beforeKeys + Number(!!shifts.duplicateUnit2) },
+    () => document.addPage([768, height]),
   );
   const physicalPage = (page: number) =>
     page +
     beforeUnits +
+    (page > 2 && shifts.duplicateUnit2 ? 1 : 0) +
     (page > 2 * afterUnit + 1 ? betweenUnits : 0) +
     (page >= profile.keyFrom ? beforeKeys : 0);
   const draw = (page: number, text: string, x: number, y: number, size = 11) =>
     pages[physicalPage(page) - 1]!.drawText(text, { x, y: height - y, size, font });
+  if (shifts.duplicateUnit2)
+    pages[physicalPage(2)]!.drawText("Unit 2", { x: 112, y: height - 60, size: 29, font });
   const keys: string[] = [];
   const essential = profile.id === "essential-4";
   profile.badges.forEach((badges, index) => {
@@ -61,7 +67,9 @@ export async function murphyFixture(
     const bookPage = profile.keyFrom + page;
     const y = essential && id === "1.2" ? 174 : 90 + (index % 6) * 150;
     draw(bookPage, id, x, y);
-    if (id === "1.1" || (essential && id === "1.2")) {
+    if (id === "1.1" && shifts.unnumberedFirstKey) {
+      draw(bookPage, "An original unnumbered note", x, y + 14);
+    } else if (id === "1.1" || (essential && id === "1.2")) {
       draw(bookPage, `2 ${id === "1.1" ? "cat" : "owl"}`, x, y + 14);
       draw(
         bookPage,

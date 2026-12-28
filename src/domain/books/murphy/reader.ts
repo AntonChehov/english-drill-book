@@ -262,6 +262,7 @@ export function readMurphy(
   profile: MurphyProfile,
   pages: readonly PageText[],
   document: DocumentInfo,
+  requireNumberedKeys = false,
 ): ReadResult {
   const problems: ReadProblem[] = [];
   const keys = readKeys(profile, pages, problems);
@@ -312,7 +313,15 @@ export function readMurphy(
       const answerCandidates = (keyRuns === undefined ? [keyLines] : [keyRuns]).filter(
         (candidate) => candidate instanceof Map,
       );
-      if (!open && (keyRuns === null || (keyRuns === undefined && keyLines === null))) {
+      if (
+        !open &&
+        (keyRuns === null ||
+          (keyRuns === undefined && keyLines === null) ||
+          (requireNumberedKeys &&
+            questionCandidates.length > 0 &&
+            answerCandidates.length === 0 &&
+            !profile.selfCheck.includes(id)))
+      ) {
         problems.push({ kind: "key-mismatch", id });
         return;
       }

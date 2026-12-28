@@ -244,8 +244,11 @@ async function importBook() {
     try {
       const pack = await readOwnPack(selection);
       if (!active || revision !== currentRevision) return;
-      await library.addOwn(pack, selection.documents);
-      if (active) message.value = "Книга добавлена в библиотеку.";
+      const installed = await library.addOwn(pack, selection);
+      if (active) {
+        if (installed) message.value = "Книга добавлена в библиотеку.";
+        else error.value = "Сохранённый выбор изменился. Откройте форму заново.";
+      }
     } catch (caught) {
       if (!active || revision !== currentRevision) return;
       if (caught instanceof OwnPackError)

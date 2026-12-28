@@ -25,6 +25,13 @@ for (const profile of [essentialProfile, englishProfile]) {
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
       // The handle's test-only method survives IndexedDB cloning.
       // eslint-disable-next-line no-extend-native
+      Object.defineProperty(Object.prototype, "isSameEntry", {
+        configurable: true,
+        value: async function (this: { name: string }, other: { name: string }) {
+          return this.name === other.name;
+        },
+      });
+      // eslint-disable-next-line no-extend-native
       Object.defineProperty(Object.prototype, "getFile", {
         configurable: true,
         value: async () => new File([bytes], "shifted.pdf"),
@@ -136,6 +143,13 @@ test("@req BOOK-004 @req PACK-005 @req PACK-006 rejects another profile and chan
   );
   await page.addInitScript(
     (files) => {
+      // eslint-disable-next-line no-extend-native
+      Object.defineProperty(Object.prototype, "isSameEntry", {
+        configurable: true,
+        value: async function (this: { name: string }, other: { name: string }) {
+          return this.name === other.name;
+        },
+      });
       // eslint-disable-next-line no-extend-native
       Object.defineProperty(Object.prototype, "getFile", {
         configurable: true,
