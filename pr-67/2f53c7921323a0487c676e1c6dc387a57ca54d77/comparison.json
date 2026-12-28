@@ -236,8 +236,8 @@
   },
   {
     "file": "study-checked-light-390.png",
-    "status": "changed",
-    "share": 0.011358860660880698
+    "status": "unchanged",
+    "share": 0
   },
   {
     "file": "study-course-done-dark-1280.png",
@@ -251,8 +251,8 @@
   },
   {
     "file": "study-course-done-light-1280.png",
-    "status": "changed",
-    "share": 0.015180381029590595
+    "status": "unchanged",
+    "share": 0
   },
   {
     "file": "study-course-done-light-390.png",
@@ -297,7 +297,7 @@
   {
     "file": "study-not-kept-light-390.png",
     "status": "changed",
-    "share": 1
+    "share": 0.027093118404684535
   },
   {
     "file": "study-pages-collapsed-dark-1280.png",
@@ -397,7 +397,7 @@
   {
     "file": "topics-demo-dark-390.png",
     "status": "unchanged",
-    "share": 0
+    "share": 0.000022435897435897437
   },
   {
     "file": "topics-demo-light-1280.png",
