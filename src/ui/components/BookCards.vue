@@ -5,6 +5,8 @@
 import { computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import type { UnreadableBook } from "../../domain/books/demo/kept";
+import { demoBooks } from "../../domain/books/demo/profiles";
+import { editions, type EditionId } from "../../domain/books/own";
 import { continueAt, isFinished, progressOf } from "../../domain/study/progress";
 import { doneExercises, doneKey } from "../demo/progress";
 import type { BookSummary } from "../library/library";
@@ -16,7 +18,23 @@ const props = defineProps<{
   books: readonly Pick<BookSummary, "id" | "title" | "titleLanguage" | "units">[];
   /** Books whose stored pack fails validation: a card that says so. */
   unreadable?: readonly UnreadableBook[];
+  catalogue?: boolean;
+  missing?: readonly (typeof editions)[number][];
+  canAdd?: boolean;
+  addDisabled?: boolean;
 }>();
+const emit = defineEmits<{ add: [id: EditionId, trigger: HTMLButtonElement] }>();
+function metadata(id: string) {
+  const edition = editions.find((item) => item.id === id);
+  if (edition) return { title: edition.title, author: edition.author };
+  const demo = demoBooks.find(({ profile }) => profile.id === id)?.profile;
+  return demo
+    ? {
+        title: demo.title,
+        author: `${demo.source.authors.join(", ")} · ${demo.source.edition}-е издание`,
+      }
+    : undefined;
+}
 
 const cards = computed(() =>
   props.books.map((book) => {
@@ -53,10 +71,14 @@ onMounted(prefetchStudy);
   <ul class="books">
     <li v-for="book in cards" :key="book.id" class="book card" :class="{ finished: book.finished }">
       <h3>
-        <span :lang="book.titleLanguage">{{ book.title }}</span>
+        <span :lang="book.titleLanguage">{{
+          catalogue ? (metadata(book.id)?.title ?? book.title) : book.title
+        }}</span>
         <CheckMark :done="book.finished" still />
       </h3>
+      <p v-if="catalogue && metadata(book.id)" class="metadata">{{ metadata(book.id)?.author }}</p>
       <BookLevel :id="book.id" />
+      <p v-if="catalogue" class="state">Добавлена</p>
       <p class="total">
         {{ book.done }} из {{ book.total }} {{ exercisesAfter(book.total) }} сделано
       </p>
@@ -82,9 +104,29 @@ onMounted(prefetchStudy);
       </ol>
     </li>
     <li v-for="book in unreadable" :key="book.id" class="book card">
-      <h3 lang="en">{{ book.title }}</h3>
+      <h3>{{ catalogue ? (metadata(book.id)?.title ?? book.title) : book.title }}</h3>
+      <p v-if="catalogue && metadata(book.id)" class="metadata">{{ metadata(book.id)?.author }}</p>
       <BookLevel :id="book.id" />
+      <p v-if="catalogue" class="state">Требует внимания</p>
       <p class="unreadable">Книгу не удалось прочитать</p>
+    </li>
+    <li v-for="book in missing" :key="book.id" class="book card">
+      <section :aria-label="book.title">
+        <h3>{{ book.title }}</h3>
+        <p class="metadata">{{ book.author }}</p>
+        <BookLevel :id="book.id" />
+        <p class="state">Не добавлена</p>
+        <button
+          v-if="canAdd"
+          type="button"
+          class="secondary add"
+          :aria-label="`Добавить ${book.title}`"
+          :aria-disabled="addDisabled || undefined"
+          @click="!addDisabled && emit('add', book.id, $event.currentTarget as HTMLButtonElement)"
+        >
+          Добавить
+        </button>
+      </section>
     </li>
   </ul>
 </template>
@@ -100,6 +142,22 @@ onMounted(prefetchStudy);
 
 .book {
   padding: 1rem 1rem 0.5rem;
+}
+
+.metadata,
+.state {
+  margin: 0.5rem 0;
+}
+
+.add {
+  margin-bottom: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.add[aria-disabled="true"] {
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: default;
 }
 
 .book.finished {

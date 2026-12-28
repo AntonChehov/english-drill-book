@@ -13,7 +13,7 @@ import { getStore, noteStorageFailure } from "../storage";
 import { useLibrary } from "../library/library";
 import BookLevel from "./BookLevel.vue";
 
-const props = defineProps<{ openOnReady?: boolean }>();
+const props = defineProps<{ openOnReady?: boolean; catalogue?: boolean }>();
 let active = true;
 let revision = 0;
 onBeforeUnmount(() => {
@@ -53,24 +53,40 @@ const labels: Record<DocumentRole, string> = {
   keys: "PDF ключей",
 };
 
-async function open() {
-  if (busy.value || library.status !== "ready" || !available.value.length) return;
+let trigger: HTMLButtonElement | undefined;
+async function open(target?: EditionId, source?: HTMLButtonElement) {
+  if (
+    !supported ||
+    busy.value ||
+    library.status !== "ready" ||
+    !available.value.length ||
+    (target && !available.value.some((item) => item.id === target))
+  )
+    return;
+  const focused = document.activeElement === (source ?? action.value);
+  const currentRevision = ++revision;
   busy.value = true;
   error.value = "";
   try {
     const selection = await (await getStore()).getOwnBook();
+    if (!active || revision !== currentRevision || library.status !== "ready") return;
+    if (target && !available.value.some((item) => item.id === target)) return;
+    if (!available.value.length) return;
     const restored = available.value.some((item) => item.id === selection?.edition);
-    edition.value = restored ? selection!.edition : available.value[0]!.id;
-    documents.value = restored ? selection!.documents : {};
+    edition.value = target ?? (restored ? selection!.edition : available.value[0]!.id);
+    documents.value = selection?.edition === edition.value ? selection.documents : {};
     saved.value = selection !== undefined;
     savedEdition.value = selection?.edition;
     attempted.value = false;
     message.value = "";
-    const focused = document.activeElement === action.value;
+    trigger = source;
     opened.value = true;
     busy.value = false;
     await nextTick();
-    if ((focused || props.openOnReady) && document.activeElement === document.body)
+    if (
+      (focused || props.openOnReady) &&
+      (document.activeElement === document.body || document.activeElement === source)
+    )
       editionInput.value?.focus();
   } catch (caught) {
     noteStorageFailure(caught);
@@ -81,6 +97,15 @@ async function open() {
     busy.value = false;
   }
 }
+function openEdition(id: EditionId, source: HTMLButtonElement) {
+  if (opened.value && edition.value === id && !busy.value && library.status === "ready") {
+    trigger = source;
+    editionInput.value?.focus();
+    return;
+  }
+  void open(id, source);
+}
+defineExpose({ openEdition });
 let autoOpened = false;
 watch(
   () => library.status,
@@ -112,7 +137,11 @@ async function close() {
   opened.value = false;
   error.value = "";
   await nextTick();
-  action.value?.focus();
+  if (trigger) {
+    if (trigger.isConnected) trigger.focus();
+    else heading.value?.focus();
+  } else if (action.value) action.value.focus();
+  else heading.value?.focus();
 }
 function changeEdition(event: Event) {
   const input = event.target as HTMLSelectElement;
@@ -257,8 +286,8 @@ async function clear() {
 <template>
   <section class="own-books card" aria-labelledby="own-books-heading">
     <h2 id="own-books-heading" ref="heading" tabindex="-1">Свои книги</h2>
-    <p v-if="!supported">Выбор файлов доступен в Chrome и Edge на компьютере.</p>
-    <template v-else-if="library.status === 'ready' || opened">
+    <p v-if="!supported && !catalogue">Выбор файлов доступен в Chrome и Edge на компьютере.</p>
+    <template v-else-if="supported && (library.status === 'ready' || opened)">
       <p v-if="!available.length">Все поддерживаемые книги добавлены.</p>
       <button
         v-else-if="!opened"
@@ -266,7 +295,7 @@ async function clear() {
         class="action"
         type="button"
         :aria-disabled="busy"
-        @click="open"
+        @click="open()"
       >
         Добавить свою книгу
       </button>

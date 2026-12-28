@@ -507,6 +507,11 @@ it("@req PACK-007 a stale question cannot remove a newly installed demo", async 
   await vi.waitFor(async () => expect(await store.getPacks()).toHaveLength(2));
   expect(await store.getAttempts("demo-course", "1.1")).toHaveLength(1);
   await vi.waitFor(() => expect(buttonsNamed("Да, убрать")).toHaveLength(0));
+  await vi.waitFor(() => expect(alertText()).toContain("Ничего не удалено"));
+  expect(buttonsNamed("Убрать демо")).toHaveLength(1);
+  await click(buttonNamed("Убрать демо"));
+  expect(buttonsNamed("Да, убрать")).toHaveLength(1);
+  expect(document.body.textContent).not.toContain("Ничего не удалено");
 });
 
 it("@req PACK-007 a question closes when a different installation is read", async () => {
@@ -518,6 +523,7 @@ it("@req PACK-007 a question closes when a different installation is read", asyn
   await useLibrary().refresh();
   expect(buttonsNamed("Да, убрать")).toHaveLength(0);
   expect(buttonsNamed("Убрать демо")).toHaveLength(1);
+  expect(alertText()).toContain("Ничего не удалено");
 });
 
 it("@req DATA-004 an older demo whose repair could not be saved offers a guarded retry", async () => {

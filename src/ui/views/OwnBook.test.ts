@@ -302,6 +302,134 @@ it("@req PACK-006 does not save after the form unmounts during verification", as
   expect(await store.getOwnBook()).toBeUndefined();
 });
 
+it("@req BOOK-002 @req PACK-005 an explicit edition overrides a saved choice and closing preserves it", async () => {
+  const store = await seededStore();
+  const selection = { edition: "essential-4" as const, documents: { book: file("saved.pdf") } };
+  await store.putOwnBook(selection);
+  await mountApp("/library");
+  await demoChecked();
+  const trigger = buttonNamed("Добавить English Grammar in Use (4-е издание)");
+  trigger.focus();
+  await click(trigger);
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLSelectElement>("#own-edition")?.value).toBe("english-4"),
+  );
+  expect(document.activeElement).toBe(document.querySelector("#own-edition"));
+  expect(document.body.textContent).not.toContain("saved.pdf");
+  expect(buttonsNamed("Прочитать и добавить")).toHaveLength(0);
+  await click(buttonNamed("Закрыть"));
+  expect(document.activeElement).toBe(trigger);
+  expect(await store.getOwnBook()).toEqual(selection);
+
+  await click(buttonNamed("Добавить Essential Grammar in Use (4-е издание)"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("saved.pdf"));
+  expect(buttonsNamed("Прочитать и добавить")).toHaveLength(1);
+});
+
+it("@req BOOK-002 @req PACK-005 reopening the current edition keeps unsaved files and focuses the form", async () => {
+  const store = await seededStore();
+  await mountApp("/library");
+  await demoChecked();
+  const trigger = buttonNamed(/Добавить .*9-е издание/);
+  await click(trigger);
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLSelectElement>("#own-edition")?.value).toBe("golitsynsky-9"),
+  );
+  openFile.mockResolvedValueOnce([file("exercises.pdf")]);
+  await click(buttonNamed("Выбрать PDF упражнений"));
+  trigger.focus();
+  await click(trigger);
+  expect(document.activeElement).toBe(document.querySelector("#own-edition"));
+  expect(document.body.textContent).toContain("exercises.pdf");
+
+  openFile.mockResolvedValueOnce([file("keys.pdf")]);
+  await click(buttonNamed("Выбрать PDF ключей"));
+  await click(buttonNamed("Сохранить выбор"));
+  await vi.waitFor(async () =>
+    expect(await store.getOwnBook()).toEqual({
+      edition: "golitsynsky-9",
+      documents: { exercises: file("exercises.pdf"), keys: file("keys.pdf") },
+    }),
+  );
+});
+
+it("@req BOOK-002 @req PACK-005 ignores late and cancelled pickers after an edition change", async () => {
+  await today();
+  await form();
+  let resolve!: (handles: FileSystemFileHandle[]) => void;
+  openFile.mockReturnValueOnce(
+    new Promise((finish) => {
+      resolve = finish;
+    }),
+  );
+  buttonNamed("Выбрать PDF книги").click();
+  changeEdition("golitsynsky-9");
+  await vi.waitFor(() => expect(buttonsNamed("Выбрать PDF упражнений")).toHaveLength(1));
+  resolve([file("late.pdf")]);
+  openFile.mockRejectedValueOnce(new DOMException("Cancelled", "AbortError"));
+  await click(buttonNamed("Выбрать PDF упражнений"));
+  expect(document.body.textContent).not.toContain("late.pdf");
+  expect(document.body.textContent).not.toContain("Не удалось выбрать файл");
+  await click(buttonNamed("Сохранить выбор"));
+  expect(document.body.textContent).toContain("Выберите PDF упражнений");
+  expect(document.body.textContent).toContain("Выберите PDF ключей");
+});
+
+it("@req BOOK-002 @req PACK-005 discards a picker result when another tab adds the selected edition", async () => {
+  const store = await seededStore();
+  await today();
+  await form();
+  let resolve!: (handles: FileSystemFileHandle[]) => void;
+  openFile.mockReturnValueOnce(
+    new Promise((finish) => {
+      resolve = finish;
+    }),
+  );
+  buttonNamed("Выбрать PDF книги").click();
+  await store.putPacks([packOf("essential-4")]);
+  await useLibrary().refresh();
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLSelectElement>("#own-edition")?.value).toBe("english-4"),
+  );
+  resolve([file("late.pdf")]);
+  await click(buttonNamed("Сохранить выбор"));
+  expect(document.body.textContent).not.toContain("late.pdf");
+  expect(await store.getOwnBook()).toBeUndefined();
+});
+
+it("@req BOOK-002 @req BOOK-001 stores both Golitsynsky file roles and preserves progress on failed import", async () => {
+  const store = await seededStore();
+  const attempt = attemptOf(1, { "1": "ok" }, "demo-course");
+  await store.appendAttempt(attempt);
+  readOwnPack.mockResolvedValue({ ...packOf("golitsynsky-9"), license: "MIT" });
+  await today();
+  await form();
+  changeEdition("golitsynsky-9");
+  await vi.waitFor(() => expect(buttonsNamed("Выбрать PDF упражнений")).toHaveLength(1));
+  openFile.mockResolvedValueOnce([file("exercises.pdf")]).mockResolvedValueOnce([file("keys.pdf")]);
+  await click(buttonNamed("Выбрать PDF упражнений"));
+  await click(buttonNamed("Выбрать PDF ключей"));
+  await click(buttonNamed("Сохранить выбор"));
+  await vi.waitFor(() => expect(buttonsNamed("Прочитать и добавить")).toHaveLength(1));
+  vi.spyOn(store, "putOwnPack").mockRejectedValueOnce(new StorageError("quota"));
+  await click(buttonNamed("Прочитать и добавить"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Не удалось добавить книгу"));
+  expect(await store.getAttempts("demo-course", "1.1")).toEqual([attempt]);
+  expect((await store.getOwnBook())?.documents).toEqual({
+    exercises: file("exercises.pdf"),
+    keys: file("keys.pdf"),
+  });
+  await click(buttonNamed("Прочитать и добавить"));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Книга добавлена в библиотеку"),
+  );
+  expect(await store.getPackDocuments("golitsynsky-9")).toEqual({
+    exercises: file("exercises.pdf"),
+    keys: file("keys.pdf"),
+  });
+  expect(await store.getAttempts("demo-course", "1.1")).toEqual([attempt]);
+});
+
 it("@req PACK-006 does not save after the form unmounts while storage opens", async () => {
   const store = await seededStore();
   const put = vi.spyOn(store, "putOwnBook");

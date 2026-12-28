@@ -109,6 +109,10 @@ test("@req PACK-007 an old confirmation cannot erase a new installation @demo", 
   expect(data.stores["attempts"]).toHaveLength(1);
   await old.bringToFront();
   await expect(old.getByRole("button", { name: "Да, убрать" })).toHaveCount(0);
+  await expect(old.getByRole("alert")).toContainText("Ничего не удалено");
+  await old.getByRole("button", { name: "Убрать демо" }).click();
+  await expect(old.getByRole("button", { name: "Да, убрать" })).toBeVisible();
+  await expect(old.getByRole("alert")).toHaveCount(0);
 });
 
 test("@req DATA-004 an outdated demo offers to retry a failed repair write @demo", async ({

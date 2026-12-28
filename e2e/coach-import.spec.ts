@@ -62,7 +62,7 @@ test("@req PROG-016 @req PROG-008 manual credit remains passed through a real dr
   await expect(coach).toContainText("Добавьте Голицынского");
   await page.getByRole("link", { name: "Библиотека", exact: true }).click();
   await page.getByRole("button", { name: "Добавить свою книгу" }).click();
-  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("combobox", { name: "Издание", exact: true }).selectOption("golitsynsky-9");
   await page.getByRole("button", { name: "Выбрать PDF упражнений" }).click();
   await page.getByRole("button", { name: "Выбрать PDF ключей" }).click();
   await page.getByRole("button", { name: "Сохранить выбор" }).click();

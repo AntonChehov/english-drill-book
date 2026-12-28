@@ -5,7 +5,7 @@ import { failNextAttempts, refuseAttempts } from "./study";
 
 test.use({ serviceWorkers: "allow" });
 
-test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
+test("@req BOOK-001 @req BOOK-002 @req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 imports original synthetic PDFs, retains references offline and stays within storage budget", async ({
   page,
   context,
 }) => {
@@ -59,7 +59,7 @@ test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 import
           return result;
         },
       });
-      const names = ["practice.pdf", "answers.pdf"];
+      const names = ["answers.pdf", "practice.pdf", "practice.pdf", "answers.pdf"];
       Object.defineProperty(window, "showOpenFilePicker", {
         value: async () => [{ kind: "file", name: names.shift() }],
       });
@@ -75,26 +75,36 @@ test("@req PLAY-022 @req PACK-005 @req PACK-006 @req DOC-001 @req DOC-007 import
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const before = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
-  await page.getByRole("button", { name: "Добавить свою книгу" }).click();
-  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("link", { name: "Библиотека" }).click();
+  await page
+    .getByRole("button", { name: "Добавить Грамматика. Сборник упражнений (9-е издание)" })
+    .click();
+  await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toHaveValue(
+    "golitsynsky-9",
+  );
+  await page.getByRole("button", { name: "Выбрать PDF упражнений" }).click();
+  await page.getByRole("button", { name: "Выбрать PDF ключей" }).click();
+  await page.getByRole("button", { name: "Сохранить выбор" }).click();
+  await expect(page.getByRole("alert")).toContainText("Файл не соответствует");
+  await expect(page.getByText("Выбор сохранён")).toHaveCount(0);
   await page.getByRole("button", { name: "Выбрать PDF упражнений" }).click();
   await page.getByRole("button", { name: "Выбрать PDF ключей" }).click();
   await page.getByRole("button", { name: "Сохранить выбор" }).click();
   await expect(page.getByText("Выбор сохранён")).toBeVisible();
-  await page.getByLabel("Издание").selectOption("essential-4");
+  await page.getByRole("combobox", { name: "Издание", exact: true }).selectOption("essential-4");
   await expect(page.getByRole("button", { name: "Прочитать и добавить" })).toHaveCount(0);
-  await page.getByLabel("Издание").selectOption("golitsynsky-9");
+  await page.getByRole("combobox", { name: "Издание", exact: true }).selectOption("golitsynsky-9");
   const add = page.getByRole("button", { name: "Прочитать и добавить" });
   await add.focus();
   await page.keyboard.press("Enter");
   const success = page.getByRole("status").filter({ hasText: "Книга добавлена" });
   await expect(success.or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
   await expect(success).toBeVisible();
-  await expect(page.getByLabel("Издание")).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Издание", exact: true })).toBeFocused();
   await expect(page.getByText("0 из 567 упражнений сделано")).toBeVisible();
   await expect(
     page
-      .getByRole("heading", { level: 3, name: "Голицынский (9-е издание)" })
+      .getByRole("heading", { level: 3, name: "Грамматика. Сборник упражнений (9-е издание)" })
       .locator("span[lang]"),
   ).toHaveAttribute("lang", "ru");
   const after = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);

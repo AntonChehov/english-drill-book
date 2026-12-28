@@ -45,6 +45,7 @@ After 1.0, not scheduled: DATA-006 Mistakes, DATA-010 erase all data, PLAY-014 c
 ### M3 — Catalogue, recognition, audio
 
 Done in [#66](https://github.com/AntonChehov/english-drill-book/pull/66): one Study Coach goal. On «Сегодня», show A2 → B2, the current level including «+» when earned, and the percentage of Murphy units completed at each level from A1 through B2. Reaching B2 requires both books, not Golitsynsky practice.
+Done in [#67](https://github.com/AntonChehov/english-drill-book/pull/67): «Библиотека» shows supported editions and their state, opens local PDF selection from each missing edition and explains when only the demo is available (BOOK-001, BOOK-002, BOOK-014).
 
 The catalogue, adding a book by pointing to its file, recognition by content, more profiles, audio, key pages, the real program.
 BOOK-001 – BOOK-016, PROG-011, PROG-012, PROG-016, PROG-017, PLAY-016, PLAY-019, DOC-007 for other source files.
