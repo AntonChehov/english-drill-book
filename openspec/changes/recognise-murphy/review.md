@@ -97,3 +97,20 @@ Severity: critical
 Reviewed the whole diff against `origin/main` at `460c6e0`; CI run `52485574956` was green. No local product tests rerun.
 
 Fix of F2: the competing-page scan now uses the same pre-label text as the key reader; the y=160 and multi-column cases exercise the reported corruption. Fix of F3: the drawn-blank fixture refuses the missing answer and preserves the saved choice. Fix of F4: both profiles now cover reconstruction across the x=200 heading and x=110 badge cutoffs, including the title and exercise task.
+
+## Round 5
+Reviewed: ea3f6674d2c7
+Verdict: changes requested
+
+- F7: fixed
+
+### F8 Missing numbered prompts can pass as a text exercise
+Severity: critical
+
+In the positive shifted Essential fixture, remove all three numbered prompt runs from exercise `1.1`, leaving its badge, instruction, and numbered key intact (`e2e/murphy-fixture.ts:48–84`). `src/domain/books/murphy/reader.ts:349–407` finds no numbered questions but does find numbered answers, bypasses the mismatch guard, and emits a valid `text` exercise with an empty prompt and the numbered answers as its model. Both selection and import accept the incomplete copy; Study loses item IDs 2 and 3 and their automatic checks. For recognition, reject this inverse pairing mismatch outside explicit manual, open and self-check layouts. Cover refusal without replacing a saved choice.
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at `ecf3ba1`; CI run `52488272060` passed on that SHA after the unrelated PROD-005 reload failure. No local product tests rerun.
+
+Fix of F7: both shifted browser fixtures again use the original completed `1 A fox` without an invented label and check verdicts for items 2 and 3. The refusal fixture instead leaves a real blank in item 1; the separately tested missing second answer still has a vector-drawn blank.
