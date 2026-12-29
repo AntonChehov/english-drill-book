@@ -255,6 +255,32 @@ function taskLines(lines: readonly Line[], from: number, to: number): string[] {
     .filter(Boolean);
 }
 
+function workedExample(
+  prompt: string,
+  questions: ReadonlyMap<string, string>,
+  answers: ReadonlyMap<string, string>,
+  templateAllowed: boolean,
+): boolean {
+  const gap = /[_…＿□]+|\.{3,}/gu;
+  if (gap.test(prompt)) return false;
+  if (/^(?:solved\s+)?example(?:\b|:)/iu.test(prompt)) return true;
+  if (!templateAllowed) return false;
+  for (const id of answers.keys()) {
+    const sibling = questions.get(id);
+    if (!sibling) continue;
+    gap.lastIndex = 0;
+    const match = gap.exec(sibling);
+    if (!match || gap.exec(sibling)) continue;
+    const before = sibling.slice(0, match.index);
+    const after = sibling.slice(match.index + match[0].length);
+    if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) continue;
+    if (!prompt.startsWith(before) || !prompt.endsWith(after)) continue;
+    if (prompt.length < before.length + after.length) continue;
+    if (prompt.slice(before.length, prompt.length - after.length).trim()) return true;
+  }
+  return false;
+}
+
 function matchingIds(
   questions: Map<string, string>,
   answers: Map<string, string>,
@@ -264,13 +290,18 @@ function matchingIds(
   const first = Math.min(...numbers);
   const last = Math.max(...numbers);
   const examples = Array.from({ length: first - 1 }, (_, index) => String(index + 1));
+  // A matching completed template is evidence only for a single leading example.
   if (
     examples.some(
       (key) =>
         !questions.has(key) ||
         (requireNumberedKeys &&
-          (!/^(?:solved\s+)?example(?:\b|:)/iu.test(questions.get(key)!) ||
-            /[_…＿□]|\.{3,}/u.test(questions.get(key)!))),
+          !workedExample(
+            questions.get(key)!,
+            questions,
+            answers,
+            examples.length === 1 && key === "1",
+          )),
     )
   )
     return;

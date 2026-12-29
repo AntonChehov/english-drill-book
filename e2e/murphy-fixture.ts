@@ -17,7 +17,7 @@ export async function murphyFixture(
     duplicateUnit2?: boolean;
     vectorFirstBlank?: boolean;
     splitFirstMarkers?: boolean;
-    unmarkedFirstExample?: boolean;
+    unansweredFirstItem?: boolean;
   } = {},
 ) {
   const document = await PDFDocument.create();
@@ -61,7 +61,7 @@ export async function murphyFixture(
       if (id === "1.1" || (essential && id === "1.2")) {
         draw(
           page,
-          id === "1.1" && shifts.unmarkedFirstExample ? "1 A fox" : "1 Example A fox",
+          id === "1.1" && shifts.unansweredFirstItem ? "1 A ___" : "1 A fox",
           125,
           bottom + 3,
         );

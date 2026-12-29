@@ -426,6 +426,71 @@ it("@req PACK-006 retains completed examples before the first keyed item", () =>
   });
 });
 
+it.each([
+  ["essential-4", "1.1", 5, 11, 91, 30],
+  ["english-4", "2.1", 8, 14, 101, 45],
+] as const)(
+  "@req PACK-006 recognises one completed unmarked example for %s exercise %s",
+  (edition, id, exercisePage, keyPage, y, keyX) => {
+    const input = (first: string, second: string, third: string, omitSecond = false) =>
+      pages.map((p) =>
+        p.page === exercisePage
+          ? page(
+              exercisePage,
+              run(id, 90, y),
+              run("Choose", 125, y),
+              run(`1. ${first}`, 125, y + 19),
+              run(`2. ${second}`, 125, y + 29),
+              run(`3. ${third}`, 125, y + 39),
+            )
+          : p.page === keyPage
+            ? page(
+                keyPage,
+                run(id, keyX, 80),
+                ...(omitSecond ? [] : [run("2. cat", keyX, 100)]),
+                run("3. dog", keyX, 110),
+              )
+            : p,
+      );
+
+    const result = recogniseMurphy(
+      { ...profile, id: edition },
+      input("A fox", "A", "A ___"),
+      document,
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    const exercise = result.pack.units.flatMap((unit) => unit.exercises).find((e) => e.id === id);
+    expect(exercise).toMatchObject({
+      type: "items",
+      items: [
+        { id: "2", accept: ["cat"] },
+        { id: "3", accept: ["dog"] },
+      ],
+    });
+
+    for (const [first, second, third, omitSecond] of [
+      ["A", "A", "A ___", false],
+      ["A ___", "A", "A ___", false],
+      ["B fox", "A", "A ___", false],
+      ["A fox", "A", "___", false],
+      ["A fox", "A", "A ___ ___", false],
+      ["A fox", "A", "A ___", true],
+      ["A fox", "A dog", "A ___", true],
+    ] as const) {
+      expect(
+        recogniseMurphy(
+          { ...profile, id: edition },
+          input(first, second, third, omitSecond),
+          document,
+        ),
+      ).toMatchObject({
+        ok: false,
+        problems: expect.arrayContaining([{ kind: "key-mismatch", id }]),
+      });
+    }
+  },
+);
+
 it("@req PACK-006 refuses unmarked or absent examples even without visible blanks", () => {
   for (const first of ["1. A fox", ""]) {
     const input = pages.map((p) =>
