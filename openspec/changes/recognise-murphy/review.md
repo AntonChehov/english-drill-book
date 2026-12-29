@@ -78,3 +78,22 @@ F3 remaining: In the missing-first-answer regression, render the second prompt a
 F4 remaining: In `src/domain/books/murphy/recognise.test.ts:177–204`, a single `Unit 1` at x=170 is accepted, but the identical heading in two runs (`Unit` at x=170 and `1` at x=220) is not. Likewise a single `1.1` badge at x=98 is accepted, but `1.` at x=98 and its final `1` at x=112 are not. `recognise.ts:58–68,84–90,124–128` clips runs before rebuilding the marker. Apply the position bound to the marker start, not every fragment.
 
 Minor: The new x=100 split-heading test checks recognition, but its extracted title is just `1`: `reader.ts:374–382` drops `Unit` at x=90. The transactions and browser tests still cover F5's pending-read replacement and removal; the Russian ambiguity regression covers F6.
+
+## Round 4
+Reviewed: 26e3bb10da11
+Verdict: changes requested
+
+- F2: fixed
+- F3: fixed
+- F4: fixed
+
+### F7 Complete shifted copies now require an invented example label
+Severity: critical
+
+`src/domain/books/murphy/reader.ts:258–276` now refuses every omitted leading item unless its extracted prompt begins with `Example` or `Solved example`. For a concrete regression, use the positive shifted Essential fixture with `unmarkedFirstExample: true` and leave both numbered answers present. Item 1 is still the completed example `1 A fox` used by the original fixture on `main`; only items 2 and 3 need answers. The exact reader keeps both keyed items, but the shifted reader rejects the whole book. Round 4 makes the positive fixtures pass by adding `Example` to the original exercise and turns the original wording into a negative case (`e2e/murphy-fixture.ts:59–79`, `e2e/murphy-review.spec.ts:5–30`). This breaks BOOK-004 parity. Use calibrated evidence for which leading item IDs are worked examples, not a mandatory word in the prompt. Keep the vector-blank refusal and add a positive test with the unchanged example.
+
+### Notes
+
+Reviewed the whole diff against `origin/main` at `460c6e0`; CI run `52485574956` was green. No local product tests rerun.
+
+Fix of F2: the competing-page scan now uses the same pre-label text as the key reader; the y=160 and multi-column cases exercise the reported corruption. Fix of F3: the drawn-blank fixture refuses the missing answer and preserves the saved choice. Fix of F4: both profiles now cover reconstruction across the x=200 heading and x=110 badge cutoffs, including the title and exercise task.
