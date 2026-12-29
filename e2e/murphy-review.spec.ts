@@ -6,6 +6,7 @@ for (const [kind, message] of [
   ["unnumbered", "ключ"],
   ["missing first answer", "ключ"],
   ["unanswered first item", "ключ"],
+  ["missing numbered prompts", "ключ"],
   ["ambiguous", "неоднозначное расположение"],
 ] as const) {
   test(`@req BOOK-004 @req PACK-006 rejects ${kind} without replacing a saved choice`, async ({
@@ -26,6 +27,7 @@ for (const [kind, message] of [
         duplicateUnit2: kind === "ambiguous",
         vectorFirstBlank: kind === "missing first answer",
         unansweredFirstItem: kind === "unanswered first item",
+        missingFirstPrompts: kind === "missing numbered prompts",
       }),
     ).toString("base64");
     await page.addInitScript(

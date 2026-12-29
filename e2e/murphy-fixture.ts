@@ -18,6 +18,7 @@ export async function murphyFixture(
     vectorFirstBlank?: boolean;
     splitFirstMarkers?: boolean;
     unansweredFirstItem?: boolean;
+    missingFirstPrompts?: boolean;
   } = {},
 ) {
   const document = await PDFDocument.create();
@@ -58,28 +59,30 @@ export async function murphyFixture(
         draw(page, "1", 112, bottom - 9);
       } else draw(page, id, 90, bottom - 9);
       draw(page, "Write the missing animal.", 125, bottom - 12);
-      if (id === "1.1" || (essential && id === "1.2")) {
-        draw(
-          page,
-          id === "1.1" && shifts.unansweredFirstItem ? "1 A ___" : "1 A fox",
-          125,
-          bottom + 3,
-        );
-        const second = essential && id === "1.1" ? 318.4 : 125;
-        const secondY = essential && id === "1.1" ? bottom + 3 : bottom + 17;
-        if (id === "1.1" && shifts.vectorFirstBlank) {
-          draw(page, "2 A", second, secondY);
-          pages[physicalPage(page) - 1]!.drawLine({
-            start: { x: second + 24, y: height - secondY - 2 },
-            end: { x: second + 75, y: height - secondY - 2 },
-            thickness: 1,
-          });
-        } else draw(page, "2 A ___", second, secondY);
-        const third = essential ? (id === "1.1" ? 508.6 : 338.1) : 125;
-        draw(page, "3 A ___", third, essential ? bottom + 3 : bottom + 31);
-      } else {
-        draw(page, "1 A ___", 125, bottom + 3);
-        draw(page, "2 A ___", 125, bottom + 10);
+      if (id !== "1.1" || !shifts.missingFirstPrompts) {
+        if (id === "1.1" || (essential && id === "1.2")) {
+          draw(
+            page,
+            id === "1.1" && shifts.unansweredFirstItem ? "1 A ___" : "1 A fox",
+            125,
+            bottom + 3,
+          );
+          const second = essential && id === "1.1" ? 318.4 : 125;
+          const secondY = essential && id === "1.1" ? bottom + 3 : bottom + 17;
+          if (id === "1.1" && shifts.vectorFirstBlank) {
+            draw(page, "2 A", second, secondY);
+            pages[physicalPage(page) - 1]!.drawLine({
+              start: { x: second + 24, y: height - secondY - 2 },
+              end: { x: second + 75, y: height - secondY - 2 },
+              thickness: 1,
+            });
+          } else draw(page, "2 A ___", second, secondY);
+          const third = essential ? (id === "1.1" ? 508.6 : 338.1) : 125;
+          draw(page, "3 A ___", third, essential ? bottom + 3 : bottom + 31);
+        } else {
+          draw(page, "1 A ___", 125, bottom + 3);
+          draw(page, "2 A ___", 125, bottom + 10);
+        }
       }
       if (!profile.open.includes(id)) keys.push(id);
     });

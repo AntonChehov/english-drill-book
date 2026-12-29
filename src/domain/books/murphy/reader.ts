@@ -372,9 +372,8 @@ export function readMurphy(
         (keyRuns === null ||
           (keyRuns === undefined && keyLines === null) ||
           (requireNumberedKeys &&
-            questionCandidates.length > 0 &&
-            answerCandidates.length === 0 &&
-            !profile.selfCheck.includes(id)))
+            !profile.selfCheck.includes(id) &&
+            Boolean(questionCandidates.length) !== Boolean(answerCandidates.length)))
       ) {
         problems.push({ kind: "key-mismatch", id });
         return;

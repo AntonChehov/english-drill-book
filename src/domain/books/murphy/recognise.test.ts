@@ -614,6 +614,75 @@ it("@req BOOK-004 reports the physical page of an empty exercise", () => {
   });
 });
 
+it.each(["essential-4", "english-4"] as const)(
+  "@req PACK-006 rejects missing numbered prompts for %s without falling back to text",
+  (id) => {
+    for (const prompt of [[], [run("A free-text prompt", 125, 110)]]) {
+      const input = pages.map((p) =>
+        p.page === 5 ? page(5, run("1.1", 90, 91), run("Choose", 125, 91), ...prompt) : p,
+      );
+      expect(recogniseMurphy({ ...profile, id }, input, document)).toMatchObject({
+        ok: false,
+        problems: expect.arrayContaining([{ kind: "key-mismatch", id: "1.1" }]),
+      });
+    }
+  },
+);
+
+it("@req PACK-006 retains unnumbered text layouts and explicit exceptions", () => {
+  const input = pages.map((p) =>
+    p.page === 5
+      ? page(5, run("1.1", 90, 91), run("Write a message", 125, 91))
+      : p.page === 11
+        ? page(11, run("1.1", 30, 80), run("A short note", 30, 100))
+        : p,
+  );
+  const oneLine = recogniseMurphy(profile, input, document);
+  if (!oneLine.ok) throw new Error(JSON.stringify(oneLine.problems));
+  expect(oneLine.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "text",
+    task: "Write a message",
+    model: "A short note",
+  });
+  const genuine = input.map((p) =>
+    p.page === 5 ? page(5, ...p.runs!, run("Your friend writes to you.", 125, 110)) : p,
+  );
+  const result = recogniseMurphy(profile, genuine, document);
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  expect(result.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "text",
+    prompt: "Your friend writes to you.",
+    model: "A short note",
+  });
+  for (const edition of [
+    { ...profile, manualKeys: ["1.1"] },
+    { ...profile, selfCheck: ["1.1"] },
+  ]) {
+    const exception = recogniseMurphy(edition, input, document);
+    if (!exception.ok) throw new Error(JSON.stringify(exception.problems));
+    expect(exception.pack.units[0]?.exercises[0]).toMatchObject({
+      type: "text",
+      model: "A short note",
+    });
+  }
+  const open = recogniseMurphy({ ...profile, open: ["1.1"] }, input, document);
+  if (!open.ok) throw new Error(JSON.stringify(open.problems));
+  expect(open.pack.units[0]?.exercises[0]).toMatchObject({ type: "open" });
+
+  const numberedKey = input.map((p) =>
+    p.page === 11 ? page(11, run("1.1", 30, 80), run("1. apple", 30, 100)) : p,
+  );
+  for (const [edition, type] of [
+    [{ ...profile, manualKeys: ["1.1"] }, "text"],
+    [{ ...profile, selfCheck: ["1.1"] }, "text"],
+    [{ ...profile, open: ["1.1"] }, "open"],
+  ] as const) {
+    const exception = recogniseMurphy(edition, numberedKey, document);
+    if (!exception.ok) throw new Error(JSON.stringify(exception.problems));
+    expect(exception.pack.units[0]?.exercises[0]).toMatchObject({ type });
+  }
+});
+
 it("@req PACK-006 keeps explicit self-check models and open exercises", () => {
   const input = pages
     .map((p) => (p.page === 11 ? page(11, run("1.1", 30, 80), run("A note", 30, 100)) : p))

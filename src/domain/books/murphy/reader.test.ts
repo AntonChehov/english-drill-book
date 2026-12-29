@@ -98,6 +98,21 @@ it("@req PACK-006 applies blank-prefix verification only to recognised copies", 
   });
 });
 
+it("@req PACK-006 keeps the exact reader fallback but rejects inverse numbered pairing", () => {
+  const single = { ...profile, badges: [[100]], open: [] };
+  const practice = page(3, line("Choose", 125, 90));
+  const answer = page(4, line("1.1", 30, 80), line("1. apple", 40, 100));
+  const exact = readMurphy(single, [practice, answer], document);
+  expect(exact.ok && exact.pack.units[0]?.exercises[0]).toMatchObject({
+    type: "text",
+    model: "1. apple",
+  });
+  expect(readMurphy(single, [practice, answer], document, true)).toMatchObject({
+    ok: false,
+    problems: [{ kind: "key-mismatch", id: "1.1" }],
+  });
+});
+
 it("@req PACK-005 rejects missing, repeated, unexpected and unpaired keys", () => {
   const broken = page(
     4,
