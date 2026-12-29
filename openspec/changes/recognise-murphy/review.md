@@ -58,3 +58,23 @@ F3 remaining: In `e2e/murphy-fixture.ts:52–59,71–79`, remove only `2 cat` fr
 F4 remaining: The split-run regression at `recognise.test.ts:177–194` keeps both heading runs right of x=100. Compare a single `Unit 1` run starting at x=90 with the same visible heading using `Unit` at x=90 and `1` at x=150. The first matches; `recognise.ts:42–54` puts the split runs in separate reconstruction groups and neither matches. Reconstruct named headings across the heading region and use the left-hand boundary only for standalone numeric badges.
 
 Fix of F5: The install checks file-handle identity in the same transaction as the pack write (`src/storage/db/store.ts:606–652`). The two-tab browser regression covers replacement with a differently shifted copy and removal. Fix of F6: heading uniqueness is checked before setting practice boundaries, and the browser regression requires the Russian ambiguity message. No local product tests rerun.
+
+## Round 3
+Reviewed: b7f9ac009710
+Verdict: changes requested
+
+- F2: not fixed — the scan covers all three columns, but ignores real continuation text below its fixed top band and can still attach an inserted note.
+- F3: not fixed — a missing leading answer is still treated as a worked example when the exercise requires a response but its blank is not an extracted character.
+- F4: not fixed — the x=100 heading case is fixed, but the x=200 heading and x=110 badge cutoffs still split visible markers before reconstruction.
+
+### Notes
+
+Fresh replacement reviewer after the previous review could not be resumed following a long gap. Reviewed the whole diff against `origin/main` at `4302958`. CI run `52482597659` passed on that SHA after the unrelated light-theme reload failure. No local product tests rerun.
+
+F2 remaining: In `src/domain/books/murphy/recognise.test.ts:223–261`, keep the inserted note at y=80 and move page 11's `pear`, `1.2` label and answer to y=160, 200 and 215 respectively. Without the note, the labelled page still gives `green pear`. With the note, `recognise.ts:190–214` ignores the real pre-label continuation because it is below y=150, then `reader.ts:79–105,149–179` yields `green A note pear`. Check competing pre-label text across the same key region the reader actually consumes.
+
+F3 remaining: In the missing-first-answer regression, render the second prompt as `2 A` followed by a drawn answer line rather than underscore glyphs (`e2e/murphy-fixture.ts:51–58,71–80`). The complete version still pairs items 2 and 3. Without answer 2, `src/domain/books/murphy/reader.ts:245–263,335–353` accepts items 1 and 2 as examples and imports only item 3. The absence of a blank glyph is not evidence of a completed example; require positive evidence for omitted leading items or refuse the incomplete key.
+
+F4 remaining: In `src/domain/books/murphy/recognise.test.ts:177–204`, a single `Unit 1` at x=170 is accepted, but the identical heading in two runs (`Unit` at x=170 and `1` at x=220) is not. Likewise a single `1.1` badge at x=98 is accepted, but `1.` at x=98 and its final `1` at x=112 are not. `recognise.ts:58–68,84–90,124–128` clips runs before rebuilding the marker. Apply the position bound to the marker start, not every fragment.
+
+Minor: The new x=100 split-heading test checks recognition, but its extracted title is just `1`: `reader.ts:374–382` drops `Unit` at x=90. The transactions and browser tests still cover F5's pending-read replacement and removal; the Russian ambiguity regression covers F6.
