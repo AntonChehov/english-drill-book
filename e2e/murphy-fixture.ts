@@ -15,6 +15,9 @@ export async function murphyFixture(
     unnumberedFirstKey?: boolean;
     missingFirstAnswer?: boolean;
     duplicateUnit2?: boolean;
+    vectorFirstBlank?: boolean;
+    splitFirstMarkers?: boolean;
+    unmarkedFirstExample?: boolean;
   } = {},
 ) {
   const document = await PDFDocument.create();
@@ -43,16 +46,35 @@ export async function murphyFixture(
   const essential = profile.id === "essential-4";
   profile.badges.forEach((badges, index) => {
     const unit = index + 1;
-    draw(2 * unit, `Unit ${unit}`, 112, 60, 29);
+    if (unit === 1 && shifts.splitFirstMarkers) {
+      draw(2 * unit, "Unit", 170, 60, 29);
+      draw(2 * unit, "1", 220, 60, 29);
+    } else draw(2 * unit, `Unit ${unit}`, 112, 60, 29);
     badges.forEach((bottom, exercise) => {
       const page = 2 * unit + 1;
       const id = `${unit}.${exercise + 1}`;
-      draw(page, id, 90, bottom - 9);
+      if (id === "1.1" && shifts.splitFirstMarkers) {
+        draw(page, "1.", 98, bottom - 9);
+        draw(page, "1", 112, bottom - 9);
+      } else draw(page, id, 90, bottom - 9);
       draw(page, "Write the missing animal.", 125, bottom - 12);
       if (id === "1.1" || (essential && id === "1.2")) {
-        draw(page, "1 A fox", 125, bottom + 3);
+        draw(
+          page,
+          id === "1.1" && shifts.unmarkedFirstExample ? "1 A fox" : "1 Example A fox",
+          125,
+          bottom + 3,
+        );
         const second = essential && id === "1.1" ? 318.4 : 125;
-        draw(page, "2 A ___", second, essential && id === "1.1" ? bottom + 3 : bottom + 17);
+        const secondY = essential && id === "1.1" ? bottom + 3 : bottom + 17;
+        if (id === "1.1" && shifts.vectorFirstBlank) {
+          draw(page, "2 A", second, secondY);
+          pages[physicalPage(page) - 1]!.drawLine({
+            start: { x: second + 24, y: height - secondY - 2 },
+            end: { x: second + 75, y: height - secondY - 2 },
+            thickness: 1,
+          });
+        } else draw(page, "2 A ___", second, secondY);
         const third = essential ? (id === "1.1" ? 508.6 : 338.1) : 125;
         draw(page, "3 A ___", third, essential ? bottom + 3 : bottom + 31);
       } else {

@@ -22,10 +22,18 @@ const englishTextNumerals = [
   ["95.2", 347, 195.4, 164.5],
 ] as const;
 
-function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: ReadProblem[]) {
+function readKeys(
+  profile: MurphyProfile,
+  pages: readonly PageText[],
+  problems: ReadProblem[],
+  continuation = false,
+) {
   type Segment = { page: number; band: number; runs: TextRun[] };
   const keys = new Map<string, { id: string; lines: string[]; segments: Segment[] }>();
-  let current: { id: string; lines: string[]; segments: Segment[] } | undefined;
+  let current: { id: string; lines: string[]; segments: Segment[] } | undefined = continuation
+    ? { id: "", lines: [], segments: [] }
+    : undefined;
+  if (current) keys.set("", current);
   for (const page of pages) {
     const start = profile.keyStarts[page.page - profile.keyFrom];
     if (start === undefined) continue;
@@ -106,6 +114,11 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
     }
   }
   return keys;
+}
+
+/** Text the key reader would attach before the next key or unit boundary. */
+export function keyContinuation(profile: MurphyProfile, page: PageText): readonly string[] {
+  return readKeys(profile, [{ ...page, runs: [] }], [], true).get("")!.lines;
 }
 
 function columnAnchors(runs: readonly TextRun[]): number[] {
@@ -254,7 +267,10 @@ function matchingIds(
   if (
     examples.some(
       (key) =>
-        !questions.has(key) || (requireNumberedKeys && /[_…＿□]|\.{3,}/u.test(questions.get(key)!)),
+        !questions.has(key) ||
+        (requireNumberedKeys &&
+          (!/^(?:solved\s+)?example(?:\b|:)/iu.test(questions.get(key)!) ||
+            /[_…＿□]|\.{3,}/u.test(questions.get(key)!))),
     )
   )
     return;
@@ -370,10 +386,13 @@ export function readMurphy(
       title:
         linesFromRuns(
           (pages.find((candidate) => candidate.page === unit * 2)?.runs ?? []).filter(
-            ({ x, y, size }) => x >= 100 && y <= 85 && size >= 24.5,
+            ({ x, y, size }) => (requireNumberedKeys || x >= 100) && y <= 85 && size >= 24.5,
           ),
         )
-          .map(({ text }) => text)
+          .map(({ text, x }) =>
+            requireNumberedKeys && x < 100 ? text.replace(/^\d+(?:\s+|$)/u, "") : text,
+          )
+          .filter(Boolean)
           .join(" ") || `Unit ${unit}`,
       pages: [{ document: "book", from: unit * 2, to: pageNumber }],
       exercises,

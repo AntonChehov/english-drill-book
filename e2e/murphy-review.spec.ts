@@ -5,21 +5,27 @@ import { murphyFixture } from "./murphy-fixture";
 for (const [kind, message] of [
   ["unnumbered", "ключ"],
   ["missing first answer", "ключ"],
+  ["unmarked first example", "ключ"],
   ["ambiguous", "неоднозначное расположение"],
 ] as const) {
   test(`@req BOOK-004 @req PACK-006 rejects ${kind} without replacing a saved choice`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
-    const good = Buffer.from(await murphyFixture(essentialProfile, { beforeUnits: 1 })).toString(
-      "base64",
-    );
+    const good = Buffer.from(
+      await murphyFixture(essentialProfile, {
+        beforeUnits: 1,
+        vectorFirstBlank: kind === "missing first answer",
+      }),
+    ).toString("base64");
     const bad = Buffer.from(
       await murphyFixture(essentialProfile, {
         beforeUnits: 1,
         unnumberedFirstKey: kind === "unnumbered",
         missingFirstAnswer: kind === "missing first answer",
         duplicateUnit2: kind === "ambiguous",
+        vectorFirstBlank: kind === "missing first answer",
+        unmarkedFirstExample: kind === "unmarked first example",
       }),
     ).toString("base64");
     await page.addInitScript(

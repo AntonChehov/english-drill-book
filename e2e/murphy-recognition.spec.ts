@@ -17,6 +17,8 @@ for (const profile of [essentialProfile, englishProfile]) {
         afterUnit: 1,
         betweenUnits: 2,
         beforeKeys: 3,
+        vectorFirstBlank: true,
+        splitFirstMarkers: true,
       }),
     );
     const sha256 = createHash("sha256").update(pdf).digest("hex");
