@@ -2,6 +2,7 @@
 // versions, the shape of a schema, and a next version that exists only in tests.
 
 import { IDBFactory } from "fake-indexeddb";
+import { vi } from "vitest";
 import { newAttempt, type Attempt } from "../../domain/progress";
 import type { Pack } from "../../domain/packs/types";
 import { DATABASE_NAME, MIGRATIONS } from "./schema";
@@ -9,6 +10,29 @@ import type { Migration } from "./idb";
 import version1 from "./fixtures/version-1.json";
 import version2 from "./fixtures/version-2.json";
 import version3 from "./fixtures/version-3.json";
+
+/** Fake IndexedDB clones plain records, unlike Chrome which preserves file handle methods. */
+export function stubFileIdentity() {
+  const same = vi.fn<FileSystemFileHandle["isSameEntry"]>(async function (
+    this: FileSystemFileHandle,
+    other,
+  ) {
+    return this.name === other.name;
+  });
+  const clone = globalThis.structuredClone;
+  vi.spyOn(globalThis, "structuredClone").mockImplementation(
+    <T>(value: T, options?: StructuredSerializeOptions) => {
+      const result = clone(value, options);
+      const selection = result as
+        { edition?: string; documents?: Record<string, FileSystemFileHandle> } | undefined;
+      if (selection?.edition && selection.documents)
+        for (const handle of Object.values(selection.documents))
+          Object.defineProperty(handle, "isSameEntry", { value: same });
+      return result;
+    },
+  );
+  return same;
+}
 
 /** A database as an earlier version of the app wrote it. */
 export interface DatabaseFixture {

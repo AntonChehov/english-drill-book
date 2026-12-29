@@ -38,6 +38,22 @@ describe("extractText", () => {
     await expect(extractText(pdfjs, bytes)).rejects.toThrow("Invalid PDF structure");
   });
 
+  it("@req PACK-006 retains uncolumned runs only when requested", async () => {
+    const document = await PDFDocument.create();
+    const page = document.addPage([600, 800]);
+    page.drawText("left", { x: 40, y: 700 });
+    page.drawText("right", { x: 240, y: 700 });
+    const bytes = await document.save();
+    const plain = await extractText(pdfjs, bytes.slice());
+    const retained = await extractText(pdfjs, bytes.slice(), undefined, undefined, true);
+    expect(plain[0]?.runs).toBeUndefined();
+    expect(retained[0]?.lines).toEqual(plain[0]?.lines);
+    expect(retained[0]?.runs?.filter(({ text }) => text.trim()).map(({ text }) => text)).toEqual([
+      "left",
+      "right",
+    ]);
+  });
+
   it("@req PACK-005 reads same-baseline key columns in column order", async () => {
     const document = await PDFDocument.create();
     const font = await document.embedFont(StandardFonts.Helvetica);

@@ -22,10 +22,18 @@ const englishTextNumerals = [
   ["95.2", 347, 195.4, 164.5],
 ] as const;
 
-function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: ReadProblem[]) {
+function readKeys(
+  profile: MurphyProfile,
+  pages: readonly PageText[],
+  problems: ReadProblem[],
+  continuation = false,
+) {
   type Segment = { page: number; band: number; runs: TextRun[] };
   const keys = new Map<string, { id: string; lines: string[]; segments: Segment[] }>();
-  let current: { id: string; lines: string[]; segments: Segment[] } | undefined;
+  let current: { id: string; lines: string[]; segments: Segment[] } | undefined = continuation
+    ? { id: "", lines: [], segments: [] }
+    : undefined;
+  if (current) keys.set("", current);
   for (const page of pages) {
     const start = profile.keyStarts[page.page - profile.keyFrom];
     if (start === undefined) continue;
@@ -44,6 +52,7 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
       const text = line.text.trim();
       const unreadableHeading =
         profile.id === "english-4" &&
+        !/^\d+\s*\.\s*\d+$/u.test(text) &&
         englishHeadings.some(
           ([number, x, y]) =>
             page.page === number && Math.abs(line.x - x) < 1 && Math.abs(line.y - y) < 1,
@@ -105,6 +114,11 @@ function readKeys(profile: MurphyProfile, pages: readonly PageText[], problems: 
     }
   }
   return keys;
+}
+
+/** Text the key reader would attach before the next key or unit boundary. */
+export function keyContinuation(profile: MurphyProfile, page: PageText): readonly string[] {
+  return readKeys(profile, [{ ...page, runs: [] }], [], true).get("")!.lines;
 }
 
 function columnAnchors(runs: readonly TextRun[]): number[] {
@@ -241,15 +255,56 @@ function taskLines(lines: readonly Line[], from: number, to: number): string[] {
     .filter(Boolean);
 }
 
+function workedExample(
+  prompt: string,
+  questions: ReadonlyMap<string, string>,
+  answers: ReadonlyMap<string, string>,
+  templateAllowed: boolean,
+): boolean {
+  const gap = /[_…＿□]+|\.{3,}/gu;
+  if (gap.test(prompt)) return false;
+  if (/^(?:solved\s+)?example(?:\b|:)/iu.test(prompt)) return true;
+  if (!templateAllowed) return false;
+  for (const id of answers.keys()) {
+    const sibling = questions.get(id);
+    if (!sibling) continue;
+    gap.lastIndex = 0;
+    const match = gap.exec(sibling);
+    if (!match || gap.exec(sibling)) continue;
+    const before = sibling.slice(0, match.index);
+    const after = sibling.slice(match.index + match[0].length);
+    if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) continue;
+    if (!prompt.startsWith(before) || !prompt.endsWith(after)) continue;
+    if (prompt.length < before.length + after.length) continue;
+    if (prompt.slice(before.length, prompt.length - after.length).trim()) return true;
+  }
+  return false;
+}
+
 function matchingIds(
   questions: Map<string, string>,
   answers: Map<string, string>,
+  requireNumberedKeys: boolean,
 ): string[] | undefined {
   const numbers = [...answers.keys()].map(Number);
   const first = Math.min(...numbers);
   const last = Math.max(...numbers);
   const examples = Array.from({ length: first - 1 }, (_, index) => String(index + 1));
-  if (examples.some((key) => !questions.has(key))) return;
+  // A matching completed template is evidence only for a single leading example.
+  if (
+    examples.some(
+      (key) =>
+        !questions.has(key) ||
+        (requireNumberedKeys &&
+          !workedExample(
+            questions.get(key)!,
+            questions,
+            answers,
+            examples.length === 1 && key === "1",
+          )),
+    )
+  )
+    return;
   if (numbers.length !== last - first + 1) return;
   if (numbers.some((value) => !questions.has(String(value)))) return;
   const extras = [...questions.keys()].map(Number).filter((value) => value > last);
@@ -261,6 +316,7 @@ export function readMurphy(
   profile: MurphyProfile,
   pages: readonly PageText[],
   document: DocumentInfo,
+  requireNumberedKeys = false,
 ): ReadResult {
   const problems: ReadProblem[] = [];
   const keys = readKeys(profile, pages, problems);
@@ -311,14 +367,21 @@ export function readMurphy(
       const answerCandidates = (keyRuns === undefined ? [keyLines] : [keyRuns]).filter(
         (candidate) => candidate instanceof Map,
       );
-      if (!open && (keyRuns === null || (keyRuns === undefined && keyLines === null))) {
+      if (
+        !open &&
+        (keyRuns === null ||
+          (keyRuns === undefined && keyLines === null) ||
+          (requireNumberedKeys &&
+            !profile.selfCheck.includes(id) &&
+            Boolean(questionCandidates.length) !== Boolean(answerCandidates.length)))
+      ) {
         problems.push({ kind: "key-mismatch", id });
         return;
       }
       if (!open && questionCandidates.length && answerCandidates.length) {
         for (const questions of questionCandidates)
           for (const answers of answerCandidates) {
-            const questionIds = matchingIds(questions, answers);
+            const questionIds = matchingIds(questions, answers, requireNumberedKeys);
             if (!questionIds) continue;
             if (!questionIds.every((key) => compileKey([answers.get(key)!]).ok)) {
               exercises.push({ ...common, type: "text", model: answer! });
@@ -353,10 +416,13 @@ export function readMurphy(
       title:
         linesFromRuns(
           (pages.find((candidate) => candidate.page === unit * 2)?.runs ?? []).filter(
-            ({ x, y, size }) => x >= 100 && y <= 85 && size >= 24.5,
+            ({ x, y, size }) => (requireNumberedKeys || x >= 100) && y <= 85 && size >= 24.5,
           ),
         )
-          .map(({ text }) => text)
+          .map(({ text, x }) =>
+            requireNumberedKeys && x < 100 ? text.replace(/^\d+(?:\s+|$)/u, "") : text,
+          )
+          .filter(Boolean)
           .join(" ") || `Unit ${unit}`,
       pages: [{ document: "book", from: unit * 2, to: pageNumber }],
       exercises,

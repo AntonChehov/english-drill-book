@@ -180,11 +180,20 @@ async function save() {
   message.value = "";
   if (missing.value.length) return;
   busy.value = true;
-  revision++;
+  const currentRevision = ++revision;
   const selection = { edition: edition.value, documents: documents.value };
   try {
-    const failure = await verifyOwn(selection.edition, selection.documents);
-    if (!active) return;
+    const failure = await verifyOwn(
+      selection.edition,
+      selection.documents,
+      undefined,
+      async (bytes, sha256) => {
+        if (selection.edition === "golitsynsky-9") return;
+        const { recogniseOwnBytes } = await import("../own/add-own");
+        await recogniseOwnBytes(selection.edition, bytes, sha256);
+      },
+    );
+    if (!active || revision !== currentRevision) return;
     if (failure) {
       const detail = {
         unavailable: "Проверка этого издания пока недоступна.",
@@ -195,14 +204,21 @@ async function save() {
       return;
     }
     const store = await getStore();
-    if (!active) return;
+    if (!active || revision !== currentRevision) return;
     await store.putOwnBook(selection);
     saved.value = true;
     savedEdition.value = selection.edition;
     message.value = "Выбор сохранён.";
   } catch (caught) {
-    noteStorageFailure(caught);
-    error.value = "Не удалось сохранить выбор. Попробуйте ещё раз.";
+    if (!active || revision !== currentRevision) return;
+    if (caught && typeof caught === "object" && "details" in caught)
+      error.value = `Файл не соответствует выбранному изданию: ${caught.details}. Выберите другой файл.`;
+    else if (caught && typeof caught === "object" && "reason" in caught)
+      error.value = "PDF книги: не удалось прочитать текст. Выберите PDF с текстовым слоем.";
+    else {
+      noteStorageFailure(caught);
+      error.value = "Не удалось сохранить выбор. Попробуйте ещё раз.";
+    }
   } finally {
     busy.value = false;
   }
@@ -210,6 +226,7 @@ async function save() {
 async function importBook() {
   if (busy.value || library.status !== "ready") return;
   const focused = document.activeElement === importButton.value;
+  const currentRevision = ++revision;
   busy.value = true;
   error.value = "";
   message.value = "Читаем файлы…";
@@ -226,18 +243,24 @@ async function importBook() {
     const { readOwnPack, OwnPackError } = await import("../own/add-own");
     try {
       const pack = await readOwnPack(selection);
-      await library.addOwn(pack, selection.documents);
-      if (active) message.value = "Книга добавлена в библиотеку.";
+      if (!active || revision !== currentRevision) return;
+      const installed = await library.addOwn(pack, selection);
+      if (active) {
+        if (installed) message.value = "Книга добавлена в библиотеку.";
+        else error.value = "Сохранённый выбор изменился. Откройте форму заново.";
+      }
     } catch (caught) {
-      if (!active) return;
+      if (!active || revision !== currentRevision) return;
       if (caught instanceof OwnPackError)
-        error.value = `Не удалось прочитать книгу: ${caught.details}`;
+        error.value = `Не удалось прочитать книгу: ${caught.details}. Проверьте издание и выберите другой файл.`;
       else if (caught && typeof caught === "object" && "role" in caught && "reason" in caught) {
         const role = caught.role as DocumentRole;
         const detail =
           caught.reason === "mismatch"
-            ? "Файл не соответствует выбранному изданию."
-            : "Не удалось прочитать файл.";
+            ? "Файл не соответствует выбранному изданию. Выберите другой файл."
+            : caught.reason === "text"
+              ? "Не удалось прочитать текст. Выберите PDF с текстовым слоем."
+              : "Не удалось прочитать файл. Выберите его ещё раз.";
         error.value = `${labels[role]}: ${detail}`;
       } else {
         noteStorageFailure(caught);

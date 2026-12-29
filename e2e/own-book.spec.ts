@@ -18,6 +18,13 @@ test.beforeEach(async ({ page }) => {
     };
     // The fake handles survive IndexedDB cloning; their test-only method must survive too.
     // eslint-disable-next-line no-extend-native
+    Object.defineProperty(Object.prototype, "isSameEntry", {
+      configurable: true,
+      value: async function (this: { name: string }, other: { name: string }) {
+        return this.name === other.name;
+      },
+    });
+    // eslint-disable-next-line no-extend-native
     Object.defineProperty(Object.prototype, "getFile", {
       configurable: true,
       value: async function (this: { name: string }) {
@@ -530,7 +537,7 @@ test("@req BOOK-001 @req BOOK-002 @req PACK-006 refuses a replacement and allows
   await choose.click();
   await save.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("PDF книги: Файл не соответствует");
+  await expect(page.getByRole("alert")).toContainText("не удалось прочитать текст");
   await expect(page.getByText("Не добавлена").first()).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Сегодня" }).click();

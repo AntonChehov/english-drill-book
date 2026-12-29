@@ -88,7 +88,7 @@ export interface Store {
   putOwnBook(selection: OwnBook<FileSystemFileHandle>): Promise<void>;
   clearOwnBook(): Promise<void>;
   getPackDocuments(pack: string): Promise<Documents<FileSystemFileHandle> | undefined>;
-  putOwnPack(pack: Pack, documents: Documents<FileSystemFileHandle>): Promise<void>;
+  putOwnPack(pack: Pack, selection: OwnBook<FileSystemFileHandle>): Promise<boolean>;
   /** Every stored pack, as stored: the caller validates each before it uses it. */
   getPacks(): Promise<unknown[]>;
   getLibrarySnapshot(): Promise<LibrarySnapshot>;
@@ -603,15 +603,54 @@ export async function openStore(options: StoreOptions = {}): Promise<Store> {
       }),
     getPackDocuments: (pack) =>
       getOne<Documents<FileSystemFileHandle>>(STORES.ownBook, ["pack", pack]),
-    putOwnPack: (pack, documents) =>
+    putOwnPack: (pack, selection) =>
       write(
         [STORES.packs, STORES.settings, STORES.ownBook, STORES.derived, STORES.attempts],
         (tx) => {
-          tx.store(STORES.ownBook).put(documents, ["pack", pack.id]);
-          tx.after(tx.store(STORES.packs).getAll(), (stored) =>
-            installations(tx, (ids) => install(tx, [pack], stored, ids)),
+          let installed = false;
+          const own = tx.store(STORES.ownBook);
+          tx.after(
+            own.get("selection") as IDBRequest<OwnBook<FileSystemFileHandle> | undefined>,
+            (current) => {
+              if (!current || current.edition !== selection.edition) return;
+              const roles = Object.keys(
+                selection.documents,
+              ) as (keyof Documents<FileSystemFileHandle>)[];
+              if (
+                roles.length !== Object.keys(current.documents).length ||
+                roles.some((role) => !current.documents[role] || !selection.documents[role])
+              )
+                return;
+              let outcome: { matches: boolean } | { error: unknown } | undefined;
+              Promise.all(
+                roles.map((role) =>
+                  current.documents[role]!.isSameEntry(selection.documents[role]!),
+                ),
+              ).then(
+                (matches) => {
+                  outcome = { matches: matches.every(Boolean) };
+                },
+                (error: unknown) => {
+                  outcome = { error };
+                },
+              );
+              // IndexedDB must keep this transaction active until the handle comparisons settle.
+              const finish = () => {
+                tx.after(own.getKey("selection"), () => {
+                  if (outcome === undefined) return finish();
+                  if ("error" in outcome) throw outcome.error;
+                  if (!outcome.matches) return;
+                  own.put(selection.documents, ["pack", pack.id]);
+                  tx.after(tx.store(STORES.packs).getAll(), (stored) =>
+                    installations(tx, (ids) => install(tx, [pack], stored, ids)),
+                  );
+                  installed = true;
+                });
+              };
+              finish();
+            },
           );
-          return () => undefined;
+          return () => installed;
         },
       ),
     getLibrarySnapshot: () =>

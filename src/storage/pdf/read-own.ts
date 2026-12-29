@@ -19,17 +19,31 @@ export async function readOwnPdf(
   handle: FileSystemFileHandle,
   expected: string,
   columns?: readonly ColumnRegion[],
-): Promise<PageText[]> {
+  allowMismatch = false,
+): Promise<{ pages: PageText[]; sha256: string; exact: boolean }> {
   let bytes: Uint8Array<ArrayBuffer>;
+  let sha256: string;
   try {
     bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-    if ((await sha256Hex(bytes)) !== expected) throw new OwnPdfError(role, "mismatch");
+    sha256 = await sha256Hex(bytes);
+    if (sha256 !== expected && !allowMismatch) throw new OwnPdfError(role, "mismatch");
   } catch (error) {
     if (error instanceof OwnPdfError) throw error;
     throw new OwnPdfError(role, "read");
   }
+  const exact = sha256 === expected;
+  const pages = await readOwnText(role, bytes, exact ? columns : undefined, !exact);
+  return { pages, sha256, exact };
+}
+
+export async function readOwnText(
+  role: DocumentRole,
+  bytes: Uint8Array,
+  columns?: readonly ColumnRegion[],
+  retainRuns = false,
+): Promise<PageText[]> {
   try {
-    const pages = await loadPdfText(bytes, columns);
+    const pages = await loadPdfText(bytes, columns, retainRuns);
     if (!pages.some(({ lines }) => lines.length)) throw new Error("empty text");
     return pages;
   } catch {
